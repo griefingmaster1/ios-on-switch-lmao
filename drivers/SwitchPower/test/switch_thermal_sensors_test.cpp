@@ -9,7 +9,7 @@
 //     thermistors from the PCB channel, tcal from the identity calibration;
 //   * unit conversions (SOC_THERM readback, MAX17050 TEMP, IOFixed, thermalmonitord's centi-degree validity window),
 //     the MAX17050 alert window;
-//   * SOC_THERM's T210B01 fuse calibration against an independent model of L4T's tsensor-fuse.c;
+//   * SOC_THERM's T210 and T210B01 fuse calibration against an independent model of L4T's tsensor-fuse.c;
 //   * CLTM's CPU ceiling: the DVD factor keys, the lowest-contributor rule and the governor index it maps to.
 // The HID shapes and vtable slots the kernel side relies on: switch_sensors_hid_source_test.cpp.
 #include <gtest/gtest.h>
@@ -66,20 +66,22 @@ const std::vector<std::string> kCltmKeys = {
     "AppleARMPerformanceControllerDVDFactor1-slowloop", "AppleARMPerformanceControllerDVDFactor1-hip",
     "AppleARMPerformanceControllerDVDFactor1-upo", "AppleARMPerformanceControllerDVDFactor1-lpm"};
 
-// L4T tegra210-soctherm.c tegra210b01_tsensors / tegra210b01_tsensor_config.
+// L4T tegra210-soctherm.c: tegra210_tsensors and tegra210b01_tsensors agree, their configurations differ.
 struct Tsensor {
     const char *name;
     uint32_t base, fuse;
     int64_t alpha, beta;
 };
 
-constexpr Tsensor kB01Tsensors[] = {{"cpu0", 0xc0, 0x098, 1085000, 3244200},  {"cpu1", 0xe0, 0x084, 1126200, -67500},
-                                    {"cpu2", 0x100, 0x088, 1098400, 2251100}, {"cpu3", 0x120, 0x12c, 1108000, 602700},
-                                    {"gpu", 0x180, 0x154, 1074300, 2734900},  {"pllx", 0x1a0, 0x160, 1039700, 6829100}};
+constexpr Tsensor kTsensors[] = {{"cpu0", 0xc0, 0x098, 1085000, 3244200},  {"cpu1", 0xe0, 0x084, 1126200, -67500},
+                                 {"cpu2", 0x100, 0x088, 1098400, 2251100}, {"cpu3", 0x120, 0x12c, 1108000, 602700},
+                                 {"gpu", 0x180, 0x154, 1074300, 2734900},  {"pllx", 0x1a0, 0x160, 1039700, 6829100}};
 
-constexpr struct {
-    int64_t tall = 16300, tiddqEn = 1, tenCount = 1, tsample = 240, tsampleAte = 480, pdiv = 12, pdivAte = 6;
-} kB01;
+struct TsensorConfig {
+    int64_t tall, tiddqEn, tenCount, tsample, tsampleAte, pdiv, pdivAte;
+};
+
+constexpr TsensorConfig kConfigs[] = {{16300, 1, 1, 120, 480, 8, 8}, {16300, 1, 1, 240, 480, 12, 6}};  // T210, T210B01
 
 int64_t s32(int64_t x)
 {
@@ -104,8 +106,9 @@ int64_t div64S64Precise(int64_t a, int64_t b)
     return (a * 65536 * 2 + 1) / (2 * b) >> 16;
 }
 
-// tegra_calc_shared_calib + tegra_calc_tsensor_calib, tegra210_soctherm_fuse, T210B01 config.
-std::optional<uint32_t> l4tCalib(uint32_t common, uint32_t fuse, int64_t alpha, int64_t beta)
+// tegra_calc_shared_calib + tegra_calc_tsensor_calib, tegra210_soctherm_fuse.
+std::optional<uint32_t> l4tCalib(const TsensorConfig &config, uint32_t common, uint32_t fuse, int64_t alpha,
+                                 int64_t beta)
 {
     const int64_t baseCp = (common & (0x3ffu << 11)) >> 11;
     const int64_t baseFt = (common & (0x7ffu << 21)) >> 21;
@@ -117,7 +120,7 @@ std::optional<uint32_t> l4tCalib(uint32_t common, uint32_t fuse, int64_t alpha, 
     const int64_t deltaSens = ft - cp, deltaTemp = actualFt - actualCp;
     if (deltaSens == 0)
         return std::nullopt;
-    const int64_t mult = kB01.pdiv * kB01.tsampleAte, div = kB01.tsample * kB01.pdivAte;
+    const int64_t mult = config.pdiv * config.tsampleAte, div = config.tsample * config.pdivAte;
     int64_t therma = s16(div64S64Precise(deltaTemp * (1 << 13) * mult, deltaSens * div));
     int64_t thermb = s16(div64S64Precise(ft * actualCp - cp * actualFt, deltaSens));
     therma = s16(div64S64Precise(therma * alpha, 1000000));
@@ -273,14 +276,18 @@ TEST(SwitchThermalSensors, Max17050)
 
 TEST(SwitchThermalSensors, TsensorLayout)
 {
-    for (unsigned i = 0; i < std::size(kB01Tsensors); ++i) {
-        EXPECT_STREQ(tsensor_name(i), kB01Tsensors[i].name);
-        EXPECT_EQ(tsensor_base(i), kB01Tsensors[i].base) << kB01Tsensors[i].name;
-        EXPECT_EQ(tsensor_fuse(i), kB01Tsensors[i].fuse) << kB01Tsensors[i].name;
+    for (unsigned i = 0; i < std::size(kTsensors); ++i) {
+        EXPECT_STREQ(tsensor_name(i), kTsensors[i].name);
+        EXPECT_EQ(tsensor_base(i), kTsensors[i].base) << kTsensors[i].name;
+        EXPECT_EQ(tsensor_fuse(i), kTsensors[i].fuse) << kTsensors[i].name;
     }
-    EXPECT_EQ(tsensor_config0(), (uint32_t)(kB01.tall << 8));
-    EXPECT_EQ(tsensor_config1(),
-              (uint32_t)((kB01.tsample - 1) | kB01.tiddqEn << 15 | kB01.tenCount << 24 | int64_t{1} << 31));
+    for (int b01 = 0; b01 < 2; ++b01) {
+        const TsensorConfig &want = kConfigs[b01];
+        EXPECT_EQ(tsensor_config0(b01), (uint32_t)(want.tall << 8));
+        EXPECT_EQ(tsensor_config1(b01),
+                  (uint32_t)((want.tsample - 1) | want.tiddqEn << 15 | want.tenCount << 24 | int64_t{1} << 31));
+        EXPECT_EQ(tsensor_pdiv(b01), want.pdiv);
+    }
 }
 
 TEST(SwitchThermalSensors, FuseCalibrationMatchesL4t)
@@ -293,18 +300,21 @@ TEST(SwitchThermalSensors, FuseCalibrationMatchesL4t)
     }
     unsigned checked = 0;
     for (const auto &[common, fuse] : cases) {
-        for (unsigned i = 0; i < std::size(kB01Tsensors); ++i) {
-            const std::optional<uint32_t> want = l4tCalib(common, fuse, kB01Tsensors[i].alpha, kB01Tsensors[i].beta);
-            const uint32_t got = tsensor_calib(common, fuse, i);
-            if (!want) {
-                EXPECT_EQ(got, 0u);
-                continue;
+        for (unsigned i = 0; i < std::size(kTsensors); ++i) {
+            for (int b01 = 0; b01 < 2; ++b01) {
+                const std::optional<uint32_t> want =
+                    l4tCalib(kConfigs[b01], common, fuse, kTsensors[i].alpha, kTsensors[i].beta);
+                const uint32_t got = tsensor_calib(b01, common, fuse, i);
+                if (!want) {
+                    EXPECT_EQ(got, 0u);
+                    continue;
+                }
+                ASSERT_EQ(got, *want) << std::hex << common << " " << fuse << " " << i;
+                ++checked;
             }
-            ASSERT_EQ(got, *want) << std::hex << common << " " << fuse << " " << i;
-            ++checked;
         }
     }
-    EXPECT_GT(checked, 20000u);
+    EXPECT_GT(checked, 40000u);
 }
 
 // ---- mitigation -----------------------------------------------------------------------------------------------------

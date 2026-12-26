@@ -32,6 +32,7 @@ bool gSensorEntered = false;
 bool gSensorResult = true;
 const char *gSensorWhy = "missing sensor";
 unsigned gSensorWaitCalls = 0;
+bool gSocThermDead = false;
 
 void reset()
 {
@@ -50,6 +51,7 @@ void reset()
     }
     gOriginalStartSucceeds = true;
     gWillShutdown = false;
+    gSocThermDead = false;
     gHeartbeatArmResult = true;
     gObservedGlobalAtRegister = false;
     gObservedIokitOffAtRegister = false;
@@ -128,6 +130,13 @@ IONotifier *registerPrioritySleepWakeInterest(IOServiceInterestHandler handler, 
     auto *notifier = new IONotifier;
     notifier->heapOwned_ = true;
     return notifier;
+}
+
+int switch_sensors_soctherm_dead(char *why, unsigned long len)
+{
+    if (wd_test::gSocThermDead)
+        snprintf(why, len, "SOC_THERM is not up");
+    return wd_test::gSocThermDead ? 1 : 0;
 }
 
 int switch_sensors_wait_ready(unsigned int, char *why, unsigned long len)
@@ -274,6 +283,24 @@ TEST(NativeSwitchWatchdogTest, AsyncVerdictFailureTurnsUserspaceMonitoringOff)
     EXPECT_EQ(wd.checkinDeadline(), 0ULL);
     wd.stop(&provider);
     EXPECT_EQ(watchdog_stub::gDoubleRemoveCalls, 0u);
+    wd.free();
+}
+
+TEST(NativeSwitchWatchdogTest, DeadDieSensorsTurnMonitoringOffBeforeWatchdogdsOpenReturns)
+{
+    wd_test::reset();
+    wd_test::gSocThermDead = true;
+    NativeSwitchWatchdog wd;
+    IOService provider;
+    ASSERT_TRUE(wd.start(&provider));
+    EXPECT_TRUE(wd.userspaceMonitoring());
+
+    IOUserClient *client = nullptr;
+    ASSERT_EQ(wd.newUserClient(nullptr, nullptr, 0, nullptr, &client), kIOReturnSuccess);
+    EXPECT_FALSE(wd.userspaceMonitoring());
+    EXPECT_EQ(wd.checkinDeadline(), 0ULL);
+    EXPECT_EQ(wd_test::gSensorWaitCalls, 0u);
+    wd.stop(&provider);
     wd.free();
 }
 

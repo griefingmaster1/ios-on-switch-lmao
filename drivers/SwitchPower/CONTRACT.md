@@ -152,7 +152,8 @@ How each is read, on thermalmonitord's own 5 s cadence (it calls in; no timer of
 
 - **SOC_THERM** (`SwitchSensors.cpp`): brought up once, as L4T `soctherm.c` for `nvidia,tegra210b01-soctherm`:
   fuse clock visible; per-sensor calibration from FUSE_TSENSOR_COMMON (0x180) and each sensor's calibration fuse
-  (`tsensor-fuse.c`, T210B01 config tall 16300, tsample 240, pdiv 12, pdiv_ate 6, tsample_ate 480; alpha/beta from
+  (`tsensor-fuse.c`, T210B01 config tall 16300, tsample 240, pdiv 12, pdiv_ate 6, tsample_ate 480, or on a T210
+  tsample 120, pdiv 8, pdiv_ate 8; alpha/beta from
   `tegra210b01_tsensors`); SOC_THERM (peripheral 78) under reset, clock 51 MHz from PLLP (CLK_SOURCE_SOC_THERM
   0x644 = 0x4000000e), TSENSOR (peripheral 100) 400 kHz from CLK_M (0x3b8 = 0x8000005e), out of reset; CONFIG0/1/2 per
   sensor, SENSOR_PDIV and HOTSPOT_OFF (cpu 10, gpu 5). A read is `TS_x_STATUS1` (valid bit 31, readback 15:0 =

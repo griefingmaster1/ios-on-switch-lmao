@@ -153,13 +153,16 @@ static inline uint16_t switch_max17050_talrt(int32_t milli_c)
     return (uint16_t)((unsigned)(uint8_t)(int8_t)hi << 8 | (uint8_t)(int8_t)lo);
 }
 
-// --- SOC_THERM fuse calibration (Linux drivers/thermal/tegra/tsensor-fuse.c and tegra210-soctherm.c, T210B01) ----
+// --- SOC_THERM fuse calibration (Linux drivers/thermal/tegra/tsensor-fuse.c and tegra210-soctherm.c) --------------
 
 struct switch_tsensor_config {
     uint32_t tall, tiddq_en, ten_count, tsample, tsample_ate, pdiv, pdiv_ate;
 };
 // tegra210b01_tsensor_config
 static const struct switch_tsensor_config switch_tsensor_b01 = {16300, 1, 1, 240, 480, 12, 6};
+// tegra210_tsensor_config and its groups' pdiv. The calibration word is the same under both, but a T210 sampled as a
+// T210B01 counts a third too high: hundreds of degrees.
+static const struct switch_tsensor_config switch_tsensor_t210 = {16300, 1, 1, 120, 480, 8, 8};
 
 struct switch_tsensor_desc {
     const char *name;
@@ -167,7 +170,7 @@ struct switch_tsensor_desc {
     uint32_t calib_fuse;  // FUSE_TSENSORn_CALIB, from the fuse cache (fuse block + 0x100)
     int32_t alpha, beta;  // fuse_corr
 };
-// tegra210b01_tsensors, in SWITCH_SRC_SOC_* order.
+// tegra210_tsensors and tegra210b01_tsensors, in SWITCH_SRC_SOC_* order.
 static const struct switch_tsensor_desc switch_tsensors[SWITCH_SOCTHERM_SENSORS] = {
     {"cpu0", 0xc0, 0x098, 1085000, 3244200},  {"cpu1", 0xe0, 0x084, 1126200, -67500},
     {"cpu2", 0x100, 0x088, 1098400, 2251100}, {"cpu3", 0x120, 0x12c, 1108000, 602700},

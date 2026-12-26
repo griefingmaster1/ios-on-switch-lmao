@@ -28,7 +28,9 @@
 // r7u, before the sensors existed). watchdogd's first open starts an async sensor verdict worker (at most
 // kSensorWaitMS, woken as sensors come up and as thermalmonitord first reads each one) without blocking
 // newUserClient(): kernel deadline monitoring stays off until switch_sensors_wait_ready() reports ready, and if it
-// times out userspace monitoring is turned off for the boot with one line naming what is missing.
+// times out userspace monitoring is turned off for the boot with one line naming what is missing. watchdogd is already
+// monitoring by then and can panic through its user client before that verdict, so a die sensor that is dead when it
+// connects turns monitoring off before the open returns: watchdogd reads "disabled" and exits.
 // A late object (static initializer staged): NativeSwitchWatchdogPublish.cpp registers both classes.
 #include "OriginalIOWatchdog.h"
 #include <IOKit/IOLib.h>
@@ -349,6 +351,9 @@ IOReturn NativeSwitchWatchdog::connectedGated(OSObject *owner, void *, void *, v
     auto *self = static_cast<NativeSwitchWatchdog *>(owner);
     if (self->stopped_)
         return kIOReturnSuccess;
+    char dead[96] = "";
+    if (self->verdictState_ == kVerdictPending && switch_sensors_soctherm_dead(dead, sizeof(dead)))
+        (void)thermalOffGated(self, dead, nullptr, nullptr, nullptr);
 #if DEVELOPMENT || DEBUG
     if (self->off_ && !self->connected_ && !self->heartbeatTried_)
         IOLog("SwitchWatchdog: watchdogd connected; userspace watchdog off for this boot; %s\n", self->armHeartbeat());

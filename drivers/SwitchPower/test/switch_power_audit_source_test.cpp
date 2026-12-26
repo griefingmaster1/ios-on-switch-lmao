@@ -57,6 +57,7 @@ TEST(SwitchPowerAuditSource, SocThermAndSensorsProtectMmioAcrossSc7)
     EXPECT_THAT(Body(sensors, "extern \"C\" void switch_sensors_suspend(void)"),
                 HasSubstr("switch_soctherm_armed(nullptr)"));
     EXPECT_THAT(Body(sensors, "extern \"C\" int switch_sensors_wait_ready("), HasSubstr("IOLockUnlock(lock)"));
+    EXPECT_THAT(sensors, HasSubstr("SWITCH_BOARD_T210B01 ? switch_tsensor_b01 : switch_tsensor_t210"));
     EXPECT_THAT(Body(sensors, "bool read("), HasSubstr("IOSimpleLockLockDisableInterrupt"));
 }
 

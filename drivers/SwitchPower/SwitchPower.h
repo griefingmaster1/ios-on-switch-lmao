@@ -120,6 +120,10 @@ int switch_virtual_temps_start(void);
 // TMP451 and a battery reading. Waits up to wait_ms for that, woken by switch_sensors_note(); false with the missing
 // parts in `why` once the time is up. Thread context. NativeSwitchWatchdog asks once, at watchdogd's first open.
 int switch_sensors_wait_ready(unsigned int wait_ms, char *why, unsigned long len);
+// Whether SOC_THERM's bring-up is over and a die sensor still cannot be read (`why`: which, and its raw status). Never
+// blocks. NativeSwitchWatchdog asks before watchdogd's first open returns: once watchdogd monitors, its panic goes
+// through its own user client and no later verdict can recall it.
+int switch_sensors_soctherm_dead(char *why, unsigned long len);
 // A source changed state (SwitchThermal's and SwitchBattery's readings, a HID service hooked, a sensor's first read by
 // thermalmonitord): wakes the wait above. Any thread context, cheap.
 void switch_sensors_note(void);

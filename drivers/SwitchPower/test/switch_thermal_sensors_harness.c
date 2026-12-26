@@ -106,10 +106,15 @@ unsigned max17050_talrt(int milli_c)
     return switch_max17050_talrt(milli_c);
 }
 
-unsigned tsensor_calib(unsigned common, unsigned fuse, unsigned sensor)
+static const struct switch_tsensor_config *config(int b01)
+{
+    return b01 ? &switch_tsensor_b01 : &switch_tsensor_t210;
+}
+
+unsigned tsensor_calib(int b01, unsigned common, unsigned fuse, unsigned sensor)
 {
     const struct switch_tsensor_shared shared = switch_tsensor_shared_calib(common);
-    return switch_tsensor_calib(&switch_tsensor_b01, &shared, &switch_tsensors[sensor], fuse);
+    return switch_tsensor_calib(config(b01), &shared, &switch_tsensors[sensor], fuse);
 }
 
 unsigned tsensor_base(unsigned sensor)
@@ -127,14 +132,19 @@ const char *tsensor_name(unsigned sensor)
     return switch_tsensors[sensor].name;
 }
 
-unsigned tsensor_config0(void)
+unsigned tsensor_config0(int b01)
 {
-    return switch_tsensor_config0(&switch_tsensor_b01);
+    return switch_tsensor_config0(config(b01));
 }
 
-unsigned tsensor_config1(void)
+unsigned tsensor_config1(int b01)
 {
-    return switch_tsensor_config1(&switch_tsensor_b01);
+    return switch_tsensor_config1(config(b01));
+}
+
+unsigned tsensor_pdiv(int b01)
+{
+    return config(b01)->pdiv;
 }
 
 unsigned index_at_fraction(const uint32_t *khz, unsigned count, uint32_t fraction16)

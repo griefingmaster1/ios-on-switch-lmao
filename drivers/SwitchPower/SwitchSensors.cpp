@@ -5,9 +5,9 @@
 // through the HID event system and reports itself unhealthy to watchdogd until all of them answer; without them it also
 // has nothing to mitigate on. Here each of those sensors is a HID service (SwitchHIDDevice's temperature kind) whose copyEvent answers from the
 // Switch sensor nearest to what the iPad's sensor measures:
-//   * SOC_THERM (T210B01, 0x700E2000): six on-die tsensors, cpu0-cpu3 beside each A57 core, gpu, pllx, brought up as
-//     L4T's soctherm.c does for "nvidia,tegra210b01-soctherm" (tegra210-soctherm.c tegra210b01_tsensors, fuse
-//     calibration from tsensor-fuse.c; clocks 51 MHz from PLLP and 400 kHz from CLK_M, tegra210-soc-base.dtsi). The
+//   * SOC_THERM (0x700E2000): six on-die tsensors, cpu0-cpu3 beside each A57 core, gpu, pllx, brought up as L4T's
+//     soctherm.c does for this board's SoC (tegra210-soctherm.c's T210 or T210B01 configuration, fuse calibration from
+//     tsensor-fuse.c; clocks 51 MHz from PLLP and 400 kHz from CLK_M, tegra210-soc-base.dtsi). The
 //     hardware converts continuously; a read is the TS_*_STATUS1 register at the moment thermalmonitord asks (its own
 //     5 s cadence, through its read path: no timer here). Once up, SOC_THERM's group thresholds and their interrupt,
 //     THERMTRIP and the hardware throttle belong to SwitchSocTherm.cpp.
@@ -42,6 +42,7 @@
 #include "SwitchPower.h"
 #include "SwitchSensors.h"
 #include "SwitchSocTherm.h"
+#include "../../kits/SwitchBoard/SwitchBoard.h"
 #include "../../kits/SwitchCAR/SwitchCAR.h"
 #include "../../kits/SwitchMMIO/SwitchMMIOKernel.h"
 #include "../../kits/SwitchLock/SwitchLazyLock.h"
@@ -85,6 +86,7 @@ enum : uint32_t {
     HOTSPOT_OFF = 0x1c4
 };
 
+constexpr const switch_tsensor_config &kTsensorConfig = SWITCH_BOARD_T210B01 ? switch_tsensor_b01 : switch_tsensor_t210;
 constexpr uint32_t kTempValid = 1u << 31;
 constexpr uint32_t kPdivCpuShift = 12, kPdivGpuShift = 8, kPdivPllxShift = 0;  // 4 bits each
 constexpr uint32_t kHotspotCpuShift = 16, kHotspotGpuShift = 8;                // 8 bits each
@@ -96,7 +98,7 @@ static_assert(kHookQuietMS < 41000, "IOService::waitQuiet reports (and may panic
 volatile uint8_t *gSocTherm;                     // mapped and brought up: the tsensors can be read
 volatile uint8_t *gCar, *gFuse, *gSocThermRegs;  // mapped once, reused by the bring-up after SC7
 IOService *gDevices[SWITCH_SENSOR_COUNT];
-bool gStarted, gVerdictLogged, gSocThermEverUp, gSocThermSuspended;
+bool gStarted, gSocThermTried, gVerdictLogged, gSocThermEverUp, gSocThermSuspended;
 IOLock *gLock;
 IOSimpleLock *gSocThermLock;
 uint32_t gEvent;       // what switch_sensors_wait_ready sleeps on
@@ -143,7 +145,7 @@ bool socThermStart()
     uint32_t calib[SWITCH_SOCTHERM_SENSORS];
     for (unsigned i = 0; i < SWITCH_SOCTHERM_SENSORS; ++i) {
         const uint32_t word = switch_mmio_read32(fuse, FUSE_CACHE + switch_tsensors[i].calib_fuse);
-        calib[i] = switch_tsensor_calib(&switch_tsensor_b01, &shared, &switch_tsensors[i], word);
+        calib[i] = switch_tsensor_calib(&kTsensorConfig, &shared, &switch_tsensors[i], word);
         if (!calib[i] || !common) {
             IOLog("SwitchSensors: SOC_THERM off: %s calibration fuse %#x (common %#x) gives no calibration\n",
                   switch_tsensors[i].name, word, common);
@@ -177,14 +179,14 @@ bool socThermStart()
     // soctherm_init: each tsensor's configuration and calibration, the groups' PDIV and hotspot offsets.
     for (unsigned i = 0; i < SWITCH_SOCTHERM_SENSORS; ++i) {
         const uint32_t base = switch_tsensors[i].base;
-        switch_mmio_write32(regs, base + CONFIG0, switch_tsensor_config0(&switch_tsensor_b01));
-        switch_mmio_write32(regs, base + CONFIG1, switch_tsensor_config1(&switch_tsensor_b01));
+        switch_mmio_write32(regs, base + CONFIG0, switch_tsensor_config0(&kTsensorConfig));
+        switch_mmio_write32(regs, base + CONFIG1, switch_tsensor_config1(&kTsensorConfig));
         switch_mmio_write32(regs, base + CONFIG2, calib[i]);
     }
     uint32_t pdiv = switch_mmio_read32(regs, SENSOR_PDIV);
     pdiv &= ~((0xfu << kPdivCpuShift) | (0xfu << kPdivGpuShift) | (0xfu << kPdivPllxShift));
-    pdiv |= switch_tsensor_b01.pdiv << kPdivCpuShift | switch_tsensor_b01.pdiv << kPdivGpuShift |
-            switch_tsensor_b01.pdiv << kPdivPllxShift;
+    pdiv |= kTsensorConfig.pdiv << kPdivCpuShift | kTsensorConfig.pdiv << kPdivGpuShift |
+            kTsensorConfig.pdiv << kPdivPllxShift;
     switch_mmio_write32(regs, SENSOR_PDIV, pdiv);
     uint32_t hotspot = switch_mmio_read32(regs, HOTSPOT_OFF);
     hotspot &= ~((0xffu << kHotspotCpuShift) | (0xffu << kHotspotGpuShift));
@@ -393,6 +395,27 @@ extern "C" void switch_sensors_note(void)
     IOLockUnlock(lock);
 }
 
+extern "C" int switch_sensors_soctherm_dead(char *why, unsigned long len)
+{
+    if (!__atomic_load_n(&gSocThermTried, __ATOMIC_ACQUIRE))
+        return 0;
+    for (unsigned s = 0; s < SWITCH_SOCTHERM_SENSORS; ++s) {
+        int32_t milliC = 0;
+        uint64_t at = 0;
+        if (read(static_cast<switch_sensor_source>(s), &milliC, &at))
+            continue;
+        volatile uint8_t *regs = __atomic_load_n(&gSocTherm, __ATOMIC_ACQUIRE);
+        if (regs) {
+            snprintf(why, len, "%s STATUS1 %#x", kSourceNames[s],
+                     switch_mmio_read32(regs, switch_tsensors[s].base + STATUS1));
+        } else {
+            snprintf(why, len, "SOC_THERM is not up");
+        }
+        return 1;
+    }
+    return 0;
+}
+
 extern "C" int switch_sensors_wait_ready(unsigned int wait_ms, char *why, unsigned long len)
 {
     char missing[256] = "";
@@ -454,6 +477,7 @@ extern "C" int switch_sensors_start(void)
     }
     __atomic_store_n(&gStarted, true, __ATOMIC_RELEASE);
     (void)socThermStart();  // without it the six SOC_THERM sources fail their reads (one line said why)
+    __atomic_store_n(&gSocThermTried, true, __ATOMIC_RELEASE);
     unsigned published = 0;
     for (unsigned i = 0; i < SWITCH_SENSOR_COUNT; ++i) {
         const switch_sensor &sensor = switch_sensors[i];
