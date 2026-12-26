@@ -5,9 +5,40 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from bootstrap import packages
-from bootstrap.assemble import adapt_uikittools, base_provenance, read_control
+from bootstrap.assemble import adapt_uikittools, base_provenance, build_sileo_deb, control_package, read_control
+
+
+class SandboxedInputs(unittest.TestCase):
+    def test_sileo_licenses_linked_from_a_sandbox_are_packaged_as_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary).resolve()
+            kept = work / 'cache'
+            (kept / 'whole').mkdir(parents=True)
+            (kept / 'LICENSE.md').write_text('one file')
+            (kept / 'whole/LICENSE').write_text('a linked directory')
+            built = work / 'built'
+            (built / 'licenses/alderis').mkdir(parents=True)
+            (built / 'licenses/alderis/LICENSE.md').symlink_to(kept / 'LICENSE.md')
+            (built / 'licenses/whole').symlink_to(kept / 'whole')
+            (built / 'Sileo.LICENSE').write_text('Sileo')
+            app = work / 'Sileo.app'
+            app.mkdir()
+            (app / 'Sileo').write_bytes(b'app')
+            original, out = work / 'original.deb', work / 'sileo.deb'
+            packages.write_deb(original, control_package('org.coolstar.sileo', '1'), {})
+            with (
+                mock.patch('bootstrap.assemble.sign_bundle', return_value=app),
+                mock.patch('bootstrap.assemble.adapt_sileo_control'),
+            ):
+                build_sileo_deb(original, built, out)
+            _, files = packages.read_gz_deb(out)
+            for name, text in (('alderis/LICENSE.md', b'one file'), ('whole/LICENSE', b'a linked directory')):
+                member, data = files['var/jb/usr/share/doc/Sileo/dependencies/' + name]
+                self.assertTrue(member.isfile())
+                self.assertEqual(data, text)
 
 
 class BootstrapTests(unittest.TestCase):

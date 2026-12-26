@@ -10,7 +10,7 @@ from pathlib import Path
 
 from bootstrap import packages
 from bootstrap.launchctl.package import adapt_launchctl
-from bootstrap.signing import check_signature, sign, sign_bundle
+from bootstrap.signing import check_signature, copy_inputs, sign, sign_bundle
 from tools.common import macho
 from tools.install_policy.installd import DYLIB_COMMANDS
 
@@ -200,8 +200,10 @@ def build_sileo_deb(sileo_deb: Path, sileo_built: Path, out: Path) -> None:
         work = Path(temporary)
         app = sign_bundle(sileo_built / 'Sileo.app', work / 'Sileo.app', sileo_built / 'Sileo.entitlements')
         sileo = tree(app, 'var/jb/Applications/Sileo.app')
+        licenses = work / 'licenses'
+        copy_inputs(sileo_built / 'licenses', licenses)
+        sileo.update(tree(licenses, 'var/jb/usr/share/doc/Sileo/dependencies'))
     packages.add_file(sileo, 'var/jb/usr/share/doc/Sileo/LICENSE', (sileo_built / 'Sileo.LICENSE').read_bytes())
-    sileo.update(tree(sileo_built / 'licenses', 'var/jb/usr/share/doc/Sileo/dependencies'))
     control = read_control(sileo_deb)
     packages.add_file(control, 'control', metadata(control['control'][1].decode(), {'Version': SILEO_VERSION}))
     adapt_sileo_control(control)

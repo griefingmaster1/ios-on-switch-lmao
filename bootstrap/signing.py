@@ -39,8 +39,8 @@ def run(command: list[str]) -> None:
         raise SystemExit(f'{command[0]} failed on {command[-1]} ({result.returncode}):\n{result.stderr.strip()}')
 
 
-def copy_bundle(source: Path, destination: Path) -> None:
-    """The bundle's own relative links stay links; absolute ones (a sandbox's inputs) become the files they name."""
+def copy_inputs(source: Path, destination: Path) -> None:
+    """Copy a tree: its own relative links stay links, absolute ones (a sandbox's inputs) become the files they name."""
     shutil.copytree(source, destination, symlinks=True)
     for path in sorted(destination.rglob('*'), key=lambda p: len(p.parts)):
         if not path.is_symlink() or not Path(path.readlink()).is_absolute():
@@ -48,13 +48,13 @@ def copy_bundle(source: Path, destination: Path) -> None:
         target = path.resolve(strict=True)
         path.unlink()
         if target.is_dir():
-            copy_bundle(target, path)
+            copy_inputs(target, path)
         else:
             shutil.copy(target, path)  # not copy2: codesign refuses a bundle carrying extended attributes
 
 
 def sign_bundle(source: Path, destination: Path, entitlements: Path) -> Path:
-    copy_bundle(source, destination)
+    copy_inputs(source, destination)
     for path in [destination, *destination.rglob('*')]:
         if not path.is_symlink():
             path.chmod(path.stat().st_mode | 0o200)
