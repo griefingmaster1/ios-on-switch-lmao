@@ -1877,7 +1877,7 @@ TEST(XnuUiScaleSites24B119, TextInputUILayoutClassUsesDynamicFactoryBelow730AndK
     ASSERT_NE(site, nullptr);
     EXPECT_TRUE(site->every_scale);
     EXPECT_EQ(site->slot, 0u);
-    ASSERT_EQ(site->edits, 2u);
+    ASSERT_EQ(site->edits, 3u);
 
     const switch_us_edit &dbl = site->edit[0], &flt = site->edit[1];
     EXPECT_EQ(AddressOf(*site, dbl, 8), 0x1946a0aa8u);
@@ -1911,6 +1911,24 @@ TEST(XnuUiScaleSites24B119, TextInputUILayoutClassUsesDynamicFactoryBelow730AndK
     }
     EXPECT_STREQ(suffix(834.0f, patched_f), "Large");
     EXPECT_STREQ(suffix(1024.0f, patched_f), "Grand");
+}
+
+TEST(XnuUiScaleSites24B119, LandscapeKeyboardKeepsTheSmallPadsShareOfTheScreen)
+{
+    const switch_us_site *site = Named("TextInputUI iPad keyboard layout class below 730 points");
+    ASSERT_NE(site, nullptr);
+    ASSERT_EQ(site->edits, 3u);
+
+    const switch_us_edit &heights = site->edit[2];
+    EXPECT_EQ(AddressOf(*site, heights, 0), 0x1946a1220u);
+    ASSERT_EQ(heights.at, 0u);
+    ASSERT_EQ(heights.size, 8u);
+    EXPECT_DOUBLE_EQ(Double(heights.stock), 343.0);
+    EXPECT_DOUBLE_EQ(Double(heights.stock + 8), 343.0);
+    EXPECT_DOUBLE_EQ(Double(heights.stock + 16), 420.0);
+
+    constexpr double kSmallPadWidth = 810, kScreenWidth = 576;
+    EXPECT_NEAR(Double(heights.patched) / kScreenWidth, 343.0 / kSmallPadWidth, 0.001);
 }
 
 TEST(XnuUiScaleSites24B119, SpotlightInitialSceneFrameUsesDisplayConfigurationBounds)
