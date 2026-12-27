@@ -1939,6 +1939,20 @@ const struct switch_ui_scale *switch_ui_scale(void);
 
 static uint32_t switch_us_logged[SWITCH_US_MAX_SITES];
 
+static uint32_t
+switch_home_columns(void)
+{
+	static uint32_t chosen;
+	uint32_t columns = os_atomic_load(&chosen, relaxed);
+	if (columns == 0) {
+		if (!PE_parse_boot_argn("switch-home-columns", &columns, sizeof(columns)) || columns != 4) {
+			columns = 3;
+		}
+		os_atomic_store(&chosen, columns, relaxed);
+	}
+	return columns;
+}
+
 /* crypt_ops is the site, as for the widget deadlines */
 static int
 switch_ui_scale_page(const void *src, void *dst, unsigned long long src_offset, void *ops)
@@ -1968,7 +1982,7 @@ switch_ui_scale_page(const void *src, void *dst, unsigned long long src_offset, 
 			return 0;
 		}
 		if (edit->kind == SWITCH_US_FIXED) {
-			memcpy(patched[i], edit->patched, edit->size);
+			memcpy(patched[i], switch_us_home_grid_bytes(site, i, switch_home_columns()), edit->size);
 		} else if (!switch_ui_scale_edit_bytes(edit->kind, scale, patched[i], edit->size)) {
 			return 0;
 		}

@@ -19,6 +19,9 @@ const struct switch_us_site *xnu_ui_scale_page_site(const char *name, const char
 // Forgets every site's logged line and the captured log.
 void xnu_ui_scale_page_reset(void);
 
+// Boot-arg switch-home-columns, as the hooks read it.
+void xnu_ui_scale_page_set_home_columns(uint32_t columns);
+
 int xnu10063_ui_scale_page(const void *src, void *dst, unsigned long long src_offset,
                            const struct switch_us_site *site);
 int xnu12377_ui_scale_page(const void *src, void *dst, unsigned long long src_offset,

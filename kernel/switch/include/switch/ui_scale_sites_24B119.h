@@ -32,6 +32,8 @@
  *   without a Home button smaller than 768x1024 points then falls through SBDisplayMetrics' sizes to 0x68 (iPad
  *   mini's row) at every scale. Every iPad type's row has the same 5x6 / 6x5 grid and 4x6 for pages with widgets,
  *   so no answer from the ADT or MobileGestalt gives another grid. Applied at every scale, as 21H461's grid is.
+ *   Boot-arg switch-home-columns=4 writes 4x5 portrait and 5x4 landscape instead (switch_us_home_grid_bytes): medium
+ *   and large widgets are four columns wide, which three cannot hold.
  * - SpringBoardHome (.17), -[SBFolderView maximumPrefetchedCellCount] and Today View bounded prefetching across four
  *   sites (slots 1..4): maximumPrefetchedCellCount returns 2 * area, two pages of cells on any grid (60 on stock 5x6,
  *   30 on 3x5); lsl w20, w0, #1 becomes lsl w20, w0, #2, four pages: twice Apple's reach, so that a widget page keeps
@@ -1149,6 +1151,18 @@ static const struct switch_us_site switch_us_sites_24B119[] = {
 		(1u << 14) | (1u << 17),
 	},
 };
+
+/* The bytes a fixed edit writes: its own, or the home grid's four-column ones. Both orientations hold the same number of
+ * cells, so turning the screen never leaves an icon without one. */
+static inline const uint8_t *
+switch_us_home_grid_bytes(const struct switch_us_site *site, unsigned edit, uint32_t columns)
+{
+	static const uint8_t four[2][4] = { { 4, 5, 5, 4 }, { 4, 5 } };
+	if (columns != 4 || site->page_vmaddr != 0x1c61e4000ULL || site->slot != 0 || edit >= 2) {
+		return site->edit[edit].patched;
+	}
+	return four[edit];
+}
 
 static const struct switch_us_cache switch_us_cache_24B119 = {
 	"24B119", "dyld_v1  arm64e", switch_us_sites_24B119,

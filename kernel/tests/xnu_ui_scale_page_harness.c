@@ -37,6 +37,18 @@ static const struct switch_ui_scale *switch_ui_scale(void)
     return &switch_ui_scales[SWITCH_UI_SCALE_DEFAULT];
 }
 
+static uint32_t home_columns = 3;
+
+static uint32_t switch_home_columns(void)
+{
+    return home_columns;
+}
+
+void xnu_ui_scale_page_set_home_columns(uint32_t columns)
+{
+    home_columns = columns;
+}
+
 #define switch_us_logged     switch_us_logged_10063
 #define switch_ui_scale_page switch_ui_scale_page_10063
 static uint32_t switch_us_logged[SWITCH_US_MAX_SITES];

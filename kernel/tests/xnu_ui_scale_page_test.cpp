@@ -2,6 +2,7 @@
 // moves the second's ivar load into an ldpsw), so the hook must check every edit's whole window before writing any.
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -216,4 +217,30 @@ TEST(XnuUiScalePage, MultiChunkSiteRefusalLogsEvenAfterEarlierChunkApplied)
         EXPECT_EQ(Page(tree, *site, src1, c1), src1);
         EXPECT_EQ(xnu_ui_scale_page_log_lines(), 2u);
     }
+}
+
+TEST(XnuUiScalePage, FourHomeColumnsChangeOnlyTheHomeGridAndKeepBothOrientationsEqual)
+{
+    const switch_us_site *grid = xnu_ui_scale_page_site("SpringBoardHome", "home screen grid 3x5");
+    const switch_us_site *focus = FocusSite();
+    ASSERT_NE(grid, nullptr);
+    ASSERT_NE(focus, nullptr);
+    const Tree &tree = kTrees[1];
+    const std::vector<uint8_t> src = StockChunk(*grid);
+    const size_t root = grid->edit[0].fileoff - ChunkStart(*grid), widgets = grid->edit[1].fileoff - ChunkStart(*grid);
+    const std::vector<uint8_t> focus_default = Page(tree, *focus, StockChunk(*focus), ChunkStart(*focus));
+    for (uint32_t columns : {3u, 4u, 0u, 5u}) {
+        SCOPED_TRACE(columns);
+        xnu_ui_scale_page_set_home_columns(columns);
+        std::vector<uint8_t> want = src;
+        const uint8_t c = columns == 4 ? 4 : 3, landscape_rows = c;
+        const std::vector<uint8_t> grids = {c, 5, 5, landscape_rows};
+        std::copy(grids.begin(), grids.end(), want.begin() + root);
+        std::copy(grids.begin(), grids.begin() + 2, want.begin() + widgets);
+        const std::vector<uint8_t> got = Page(tree, *grid, src, ChunkStart(*grid));
+        EXPECT_EQ(got, want);
+        EXPECT_EQ(got[root] * got[root + 1], got[root + 2] * got[root + 3]);
+        EXPECT_EQ(Page(tree, *focus, StockChunk(*focus), ChunkStart(*focus)), focus_default);
+    }
+    xnu_ui_scale_page_set_home_columns(3);
 }
