@@ -6,8 +6,8 @@ and the panel are different, and most drivers program B01 values or refuse anyth
 
 The port is Justin Theberge's [ios-on-switch-v1](https://github.com/justinthebergejr/ios-on-switch-v1), merged here onto
 upstream `main` as of 9 December 2026. The hardware results below come from that repository, on the older base. The
-merged tree reached the iOS 27 Home Screen on a v1 in December 2026, with touch, the GPU and memory at 1331 MHz
-(`switch-emc-khz=1333000`). Wi-Fi came up only on boots that followed one into Linux.
+merged tree reached the iOS 27 Home Screen on a v1 in December 2026, with touch and the GPU, memory at
+hekate's 800 MHz. Wi-Fi came up only on boots that followed one into Linux.
 
 ## Approach
 
@@ -142,9 +142,10 @@ out byte-identical.
    register bases mapped) on the CPU: boot-arg `switch-emc-khz=1600000` makes SwitchEMC's fixed-rate setup switch to
    that row first (refused unless the row is trained and VDD_CORE, hekate's 1125 mV, meets its `min_volt`), then run
    the cell's periodic training every 100 ms and its over-temperature refresh every second, as hekate's GUI does.
-   Every cell entry runs with interrupts masked (erratum 832075: the cell's register loads are plain). On a v1
-   (27 December) 1333 MHz (`switch-emc-khz=1333000`) runs stably and 1600 MHz fails to boot once it switches, so it
-   stays opt-in. A rate within 1% of a row names it. `//drivers/TegraMinerva/test:tegra_minerva_table_test`.
+   Every cell entry runs with interrupts masked (erratum 832075: the cell's register loads are plain). It is
+   opt-in and not safe yet. An earlier report here of 1333 MHz running stably was wrong: that console's power.log shows
+   it asked for 1331000 and stayed at 800 MHz. On 27 December a v1 set to `switch-emc-khz=1333000` crashed early in boot
+   with a corrupted framebuffer, and 1600 MHz fails to boot once it switches. A rate within 1% of a row names it. `//drivers/TegraMinerva/test:tegra_minerva_table_test`.
 8. **GPU.** VDD_GPU is the MAX77621 at 0x1C (`drivers/TegraGM20B/rail_icosa.c`): MAX77620 GPIO6 high (its enable pin,
    as L4T's probe leaves it), hekate's HOS CONTROL1/2, voltage through VOUT_DVS, on and off with VOUT bit 7. L4T's
    `NA_FREQ_CVB_TABLE` row for speedo ID 3 (810..1150 mV, 921.6 MHz top; `icosa_gpu_table_test`), the GPU speedo
