@@ -73,6 +73,16 @@ constexpr MbistWorkaround kMbistWorkarounds[] = {
     {22, LVL2_CLK_GATE_OVRC, kOvrcXusb, {kXusbDev, kXusbSs}, 2},
 };
 
+constexpr bool mbistClocksValid()
+{
+    for (const MbistWorkaround &war : kMbistWorkarounds)
+        if (!switch_car_ids_valid(war.clocks))
+            return false;
+    return true;
+}
+
+static_assert(mbistClocksValid());
+
 volatile uint8_t *gCar, *gPmc, *gApbMisc;
 IOLock *gLock, *gPowerGateLock, *gDpdLock, *gMapLock;
 

@@ -266,6 +266,7 @@ void smmuDetach()
 // (LVL2 bits 9 and 31 with NVDEC's clock, NVJPG's slcg clock) therefore runs only on T210 before B01. NVDEC's partition (25) needs NVJPG's (26) on
 // (powergate-t21x.c powers 26 before 25 and keeps it while 25 is on): an idle power-off leaves 26 on while 25 is.
 constexpr unsigned kSlcgClocks[] = {kNvdecClock}, kUngateClocks[] = {kNvdecClock};
+static_assert(switch_car_ids_valid(kSlcgClocks) && switch_car_ids_valid(kUngateClocks));
 const SwitchEnginePower kPower = {
     .name = "TegraNVJPG",
     .partition = kPartition,

@@ -8,8 +8,9 @@ using namespace switch_audio_hw;
 
 namespace {
 constexpr unsigned kApeClocks[] = {kClkIdApe, kClkIdDAudio, kClkIdApb2Ape, kClkIdExtern1, kClkIdI2s0};
-// clk-tegra210.c ape_slcg_clkids that have a gate and are not already in kApeClocks: I2S1 to I2S4 and SPDIF_OUT.
-constexpr unsigned kApeMbistClocks[] = {11, 18, 101, 102, 227};
+// clk-tegra210.c ape_slcg_clkids that have a gate and are not already in kApeClocks: SPDIF_OUT and I2S1 to I2S4.
+constexpr unsigned kApeMbistClocks[] = {10, 11, 18, 101, 102};
+static_assert(switch_car_ids_valid(kApeClocks) && switch_car_ids_valid(kApeMbistClocks));
 constexpr uint32_t kOvrcApe = 1u << 1, kOvreApe = (1u << 10) | (1u << 11);
 constexpr uint32_t kPllaLockUs = 600u;
 constexpr uint32_t kAdmaResetUs = 500u;

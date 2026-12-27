@@ -141,6 +141,12 @@ TEST_F(SwitchCAR, T210PowerUpClocksTheXusbRamsOutOfTestModeOnlyAfterARealUngate)
     EXPECT_TRUE(overrides().empty()) << "the T210B01 has no such erratum";
 }
 
+TEST_F(SwitchCAR, IdListsRejectClocksPastTheLastBank)
+{
+    constexpr unsigned gated[] = {10, SWITCH_CAR_MAX_ID - 1}, spdifOutBinding[] = {10, 227};
+    static_assert(switch_car_ids_valid(gated) && !switch_car_ids_valid(spdifOutBinding));
+}
+
 TEST_F(SwitchCAR, PowerUpWithClampsStuckAbortsAndPowersDown)
 {
     gModel.clampsStuck = true;

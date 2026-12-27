@@ -137,6 +137,8 @@ const char *falconState()
 // NVJPG ungating does (12.2.7.10) and NVJPG's clock left off. A
 // partition the boot chain left on keeps its state; the engine is still reset so the falcon starts from scratch.
 constexpr unsigned kSlcgClocks[] = {kNvjpgClock}, kNvjpgSlcgClocks[] = {kClock}, kNvjpgUngateClocks[] = {kClock};
+static_assert(switch_car_ids_valid(kSlcgClocks) && switch_car_ids_valid(kNvjpgSlcgClocks) &&
+              switch_car_ids_valid(kNvjpgUngateClocks));
 const SwitchEnginePower kPower = {
     .name = "TegraNVDEC",
     .partition = kPartition,

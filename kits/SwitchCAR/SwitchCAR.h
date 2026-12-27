@@ -42,6 +42,16 @@ void switch_car_fuse_readable(void);
 
 #ifdef __cplusplus
 }
+
+// tegra210-car.h also numbers clocks that have no gate bit of their own name (SPDIF_OUT is 227 there and gates with bit
+// 10, clk-tegra-periph.c), and the kit panics on them: static_assert a list of ids with this.
+template <unsigned N> constexpr bool switch_car_ids_valid(const unsigned (&ids)[N])
+{
+    for (const unsigned id : ids)
+        if (id >= SWITCH_CAR_MAX_ID)
+            return false;
+    return true;
+}
 #endif
 
 #endif
