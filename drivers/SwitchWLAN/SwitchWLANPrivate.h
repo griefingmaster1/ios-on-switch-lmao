@@ -193,6 +193,7 @@ private:
         kPhaseLinkRetryRst,
         kPhaseGen2Retrain,
         kPhaseLinkSettle,
+        kPhaseEndpointReady,
     };
 
     Mmio pmc_, gpio_, pinmux_, padctl_, pcie_, cs_, mselect_;
@@ -220,6 +221,8 @@ private:
     void controller();
     void portEnableBegin();
     void portEnableFinish();
+    void ramTestModeWorkaround(bool on) const;
+    bool openBridge(char *why, size_t whyLength);
     bool enumerate(Endpoint &ep, char *why, size_t whyLength);
     bool configurePcieCap(Endpoint &ep);
     uint32_t findEpCap(uint8_t capId);

@@ -106,8 +106,8 @@ in RCM, since a plain reboot of an unpatched console starts Horizon instead of h
 Done: 1 to 3, the brightness of 4, 6, 8 and most of 9. On 30 November 2026 the test console booted iPadOS 17.7.11 to
 the Home Screen with the first-boot arguments; by 3 December the GPU (768 MHz), the CPU on the DFLL (1785 MHz), audio,
 Bluetooth, rotation and USB to a Mac work, booted with `-v switch-no-sleep switch-no-nvdec switch-no-wlan`. Open: Wi-Fi
-on a cold boot (9), the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional freeze of the
-DFLL's closed loop (then `switch-no-dfll`), USB host mode, motion (HW Test got no samples on 27 December), and the
+on a cold boot (9, fix untested), the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional
+freeze of the DFLL's closed loop (then `switch-no-dfll`), USB host mode, motion (HW Test got no samples on 27 December), and the
 audio squeal of phase 9. NVDEC decodes every HW Test codec up to 4K (27 December). The OLED's boot script and ADT come
 out byte-identical.
 
@@ -165,12 +165,15 @@ out byte-identical.
    MSELECT bit 24 off and 28 on, `AFI_PEX_CTRL` CLKREQ_EN off (0x19), the CLKREQ pad a tristated input, PH0 ("Wi-Fi
    RF Disable") driven low, port 0 given its clock and PERST# pulse and then disabled before enumeration, PCIEXCLK
    held while the AFI is programmed, and L4T's full root port setup, completion timeout included. Without MSELECT
-   and CLKREQ_EN as Linux has them, the first configuration read of the endpoint never completed. It still doesn't on
-   most cold boots (3 December): the link trains, then the first read is retried for about 40 s and ends in an SError,
-   so the chip looks to answer "not ready" without end. The PMIC (all 96 registers), the lanes' IDDQ and PCA were
-   compared with Linux and ruled out; boot with `switch-no-wlan` meanwhile. `switch-wlan-dump` prints the PCIe-side
+   and CLKREQ_EN as Linux has them, the first configuration read of the endpoint never completed. It still didn't on
+   most cold boots (3 December): the link trained, then the first read was retried for about 40 s and ended in an
+   SError. The PMIC (all 96 registers), the lanes' IDDQ and PCA on port 1 were compared with Linux and ruled out. What was
+   missing is L4T's `mbist_war`, which only the T210 gets: PCA on root port 0, held on while the links train, clears
+   the RAM test mode a power-on can leave behind. The driver now does that, and asks the root port to report a chip that
+   isn't ready (CRS) so it can wait 5 s and then stop Wi-Fi without a panic. Untested on a cold boot; if it still
+   fails, power.log says how, and `switch-no-wlan` skips Wi-Fi. `switch-wlan-dump` prints the PCIe-side
    registers just before that read and panics, for a diff against switchroot Linux. The PCIe bring-up
-   also calibrates the UPHY PLL that USB's SuperSpeed lane runs on. NVDEC is untested (`switch-no-nvdec`).
+   also calibrates the UPHY PLL that USB's SuperSpeed lane runs on. NVDEC works.
 10. **Sleep (SC7).** Last, because it depends on the panel cold init and T210 warmboot.
 
 ## Risk

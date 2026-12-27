@@ -145,6 +145,38 @@ TEST(SwitchWlanSource, Sc7SuspendQuiescesInterruptsTimersKeepalivesAndBar0Window
     EXPECT_LT(invPos, enPos);
 }
 
+// L4T tegra_pcie_check_ports: on root port 0, before any port is enabled, until the links are up. Port 1 is the Wi-Fi
+// chip's and was tried in its place once; the chip then never answered on a cold boot.
+TEST(SwitchWlanSource, T210RamWorkaroundRunsOnPortZeroAcrossLinkTraining)
+{
+    const std::string pcie = SourceText("../TegraPCIe.cpp");
+    EXPECT_THAT(pcie, HasSubstr("kRp0 = 0x0000, kVendCtl2Pca = 1u << 7;"));
+    const std::string war = Body(pcie, "void TegraPcie::ramTestModeWorkaround(");
+    EXPECT_THAT(war, HasSubstr("pcie_.modify(kRp0 + RP_VEND_CTL2, kVendCtl2Pca,"));
+    const std::string begin = Body(pcie, "void TegraPcie::portEnableBegin()");
+    EXPECT_LT(begin.find("ramTestModeWorkaround(true);"), begin.find("AFI_PEX0_CTRL"));
+    const std::string step = Body(pcie, "StepStatus TegraPcie::step(");
+    const size_t settle = step.find("case kPhaseLinkSettle:"), off = step.find("ramTestModeWorkaround(false);");
+    ASSERT_NE(off, std::string::npos);
+    EXPECT_LT(settle, off);
+    EXPECT_LT(off, step.find("AFI_PCIE_CONFIG, 0, kAfiCfgPort0"));
+}
+
+// A chip that is not ready yet is waited for between timer steps, never inside one configuration read.
+TEST(SwitchWlanSource, NotReadyEndpointIsWaitedForByTheStateMachine)
+{
+    const std::string pcie = SourceText("../TegraPCIe.cpp");
+    const std::string bridge = Body(pcie, "bool TegraPcie::openBridge(");
+    EXPECT_THAT(bridge, HasSubstr("rpModify(RP_ROOT_CONTROL_CAP, 0, kRootCtlCrsVisible);"));
+    EXPECT_THAT(bridge, Not(HasSubstr("epConfigRead(")));
+    const std::string step = Body(pcie, "StepStatus TegraPcie::step(");
+    const size_t ready = step.find("case kPhaseEndpointReady:");
+    ASSERT_NE(ready, std::string::npos);
+    const size_t wait = step.find("return StepStatus::kWaitMs;", ready);
+    EXPECT_LT(step.find("== kCrsVendor", ready), wait);
+    EXPECT_LT(wait, step.find("enumerate(ep", ready));
+}
+
 TEST(SwitchWlanSource, PadctlLockReleasedAcrossDelaysAndAddrMonitorBounded)
 {
     const std::string pcie = SourceText("../TegraPCIe.cpp");

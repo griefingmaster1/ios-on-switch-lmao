@@ -16,8 +16,9 @@
 // The Switch v1 (T210, SWITCH_BOARD_ICOSA) takes nxk's own values where the B01 ones differ: PLLE's spread-spectrum
 // coefficients and VREG bits, the UPHY PLL through CTL2 CAL_CTRL / CTL5 DCO_CTRL with no uphy_mgmt clock and no B01
 // lane defaults, no B01 PADS_REFCLK_CFG0, and the root port's T210 ECTL table, clamp thresholds, PCA and ERPT
-// (nxk user/wlan/src/pcie.rs, user/clk/src/main.rs). Its board wiring is the OLED's: port 1 on lane pcie-0, PERST# on
-// PEX_L1_RST_N, WL_REG_ON on PH1 (switchroot tegra210-odin-common.dtsi, -odin-pinmux.dtsi, -odin-gpio.dtsi).
+// (nxk user/wlan/src/pcie.rs, user/clk/src/main.rs). The MBIST WAR is L4T's (ramTestModeWorkaround). Its board wiring
+// is the OLED's: port 1 on lane pcie-0, PERST# on PEX_L1_RST_N, WL_REG_ON on PH1 (switchroot
+// tegra210-odin-common.dtsi, -odin-pinmux.dtsi, -odin-gpio.dtsi).
 // Like nxk, the UPHY PLL and PLLE stay under software control: neither the XUSBIO PLL nor the PLLE hardware
 // sequencer is started, which is the path proven on silicon. SuperSpeed USB's lane runs on the same PLL: every
 // calibration is announced to it (kits/SwitchCAR/SwitchUPHY.h), so its lane is clamped while the PLL is redone.
@@ -117,7 +118,7 @@ constexpr uint32_t kSsBypass = 1u << 10, kSsInterpReset = 1u << 11, kSsSscByp = 
 constexpr uint32_t kSsInvert = 1u << 15, kSsCoeffMask = 0x1FFu | (0xFFu << 16) | (0x3Fu << 24);
 #if SWITCH_BOARD_ICOSA
 constexpr uint32_t kSsCoeff = 0x25u | (0x1u << 16) | (0x14u << 24);  // nxk PLLE_SS_COEFF
-constexpr uint32_t kPlleMiscVregT210 = (3u << 4) | (3u << 2);           // nxk: set on the T210, not cleared
+constexpr uint32_t kPlleMiscVregT210 = (3u << 4) | (3u << 2);        // nxk: set on the T210, not cleared
 #else
 constexpr uint32_t kSsCoeff = 0x25u | (0x1u << 16) | (0x20u << 24);
 #endif
@@ -182,7 +183,7 @@ enum : uint32_t {
 constexpr uint32_t kAuxMuxLp0[3] = {1u << 29, 1u << 30, 1u << 31};  // CLAMP_EN, CLAMP_EN_EARLY, VCORE_DOWN
 constexpr uint32_t kLane0FunctionMask = 3u << 12;                   // pcie-0 function 0 = pcie-x1
 #if !SWITCH_BOARD_ICOSA
-constexpr uint32_t kLanesIddqDisable = 1u << 1;                     // FORCE_PCIE_PAD_IDDQ_DISABLE(0)
+constexpr uint32_t kLanesIddqDisable = 1u << 1;  // FORCE_PCIE_PAD_IDDQ_DISABLE(0)
 #else
 // Lanes pcie-0..4 out of IDDQ: port 1's x1 and port 0's x4 (switchroot Linux on the v1 reads USB3_PAD_MUX 0x817fc0fe,
 // every PCIe lane's IDDQ_DISABLE set; nxk uphy_lanes does the same). Lanes 5 and 6 are USB's.
@@ -216,7 +217,9 @@ constexpr uint32_t kPcieLaneInit[2] = {0x97, 0x0080};
 
 // PCIe block: root port 1 at +0x1000, PADS at +0x3000, AFI at +0x3800 (pci-tegra.c register list).
 constexpr uint32_t kRp = 0x1000, kAfi = 0x3800;
-#if !SWITCH_BOARD_ICOSA
+#if SWITCH_BOARD_ICOSA
+constexpr uint32_t kRp0 = 0x0000, kVendCtl2Pca = 1u << 7;
+#else
 constexpr uint32_t kPads = 0x3000;  // only the B01 writes a PADS register (PADS_REFCLK_CFG0)
 #endif
 
@@ -268,6 +271,7 @@ enum : uint32_t {
     RP_DEVICE_CONTROL_STATUS = 0x088,
     RP_LINK_CAPABILITIES = 0x08C,
     RP_LINK_CONTROL_STATUS = 0x090,
+    RP_ROOT_CONTROL_CAP = 0x09C,
     RP_LINK_CONTROL_STATUS_2 = 0x0B0,
     RP_L1_PM_SS_CYA = 0xC00,
     RP_L1_PM_SS_1_CYA = 0xC04,
@@ -293,6 +297,11 @@ constexpr bool kGen2 = !SWITCH_BOARD_ICOSA;
 constexpr uint32_t kLinkRetrain = 1u << 5, kLinkTraining = 1u << 27, kLinkDlActive = 1u << 29;
 constexpr uint32_t kVendXpDlUp = 1u << 30;
 constexpr uint32_t kCapPcie = 0x10;
+#if SWITCH_BOARD_ICOSA
+constexpr uint32_t kRootCtlCrsVisible = 1u << 4, kRootCapCrsVisible = 1u << 16;
+#endif
+constexpr uint32_t kCrsVendor = 0x0001;  // what a not-ready endpoint's ID reads as with CRS visible
+constexpr uint64_t kEndpointReadyNs = 5000000000ULL;
 constexpr uint32_t kDevCapMpsMask = 0x7u;
 constexpr uint32_t kDevCtlRelaxedOrdering = 1u << 4, kDevCtlMpsMask = 0x7u << 5, kDevCtlExtTag = 1u << 8;
 constexpr uint32_t kDevCtlMrrsMask = 0x7u << 12;
@@ -715,8 +724,22 @@ void TegraPcie::controller()
 #endif
 }
 
+// L4T mbist_war (tegra210_pcie_data only, tegra_pcie_check_ports): the T210's PCIe RAMs can come out of a power-on in
+// test mode, and root port 0's PCA held on while the links train clears that. It is port 0's even with nothing on it;
+// on port 1 it does nothing for this. Off again before port 0 is disabled.
+void TegraPcie::ramTestModeWorkaround(bool on) const
+{
+#if SWITCH_BOARD_ICOSA
+    pcie_.modify(kRp0 + RP_VEND_CTL2, kVendCtl2Pca, on ? kVendCtl2Pca : 0);
+    (void)pcie_.r32(kRp0 + RP_VEND_CTL2);
+#else
+    (void)on;
+#endif
+}
+
 void TegraPcie::portEnableBegin()
 {
+    ramTestModeWorkaround(true);
 #if SWITCH_BOARD_ICOSA
     // Both ports get REFCLK, the override and a PERST# pulse, CLKREQ_EN off: L4T tegra_pcie_port_enable, and what
     // switchroot Linux reads on the v1 (AFI_PEX0/1_CTRL 0x19).
@@ -736,7 +759,7 @@ void TegraPcie::portEnableFinish()
 #endif
     pcie_.modify(kAfi + AFI_PEX1_CTRL, 0, kPexRst);
 #if SWITCH_BOARD_ICOSA
-    // No PCA enable (VEND_CTL2 bit 7, nxk's): switchroot Linux on the v1 leaves it clear (0x00802804).
+    // Port 1 gets no PCA enable (VEND_CTL2 bit 7, nxk's): switchroot Linux on the v1 leaves it clear (0x00802804).
     rpModify(RP_VEND_CTL1, 0, kVendCtl1Erpt);
     rpModify(RP_VEND_XP, 0, kVendXpOppAck | kVendXpOppUpdateFc);
     rpModify(RP_PRIV_MISC, kPrivMiscClampMask, kPrivMiscClkClamps | kPrivMiscClampThreshold);
@@ -823,9 +846,8 @@ void TegraPcie::epConfigWrite(uint32_t offset, uint32_t value)
         cs_.w32(address & 0xFFC, value);
 }
 
-// nxk `enumerate`: root port 1 as a bridge to bus 1 with its memory windows, then the endpoint's BARs sized and
-// placed (BAR0 32 KiB, BAR2 4 MiB aligned), memory decoding and bus mastering on.
-bool TegraPcie::enumerate(Endpoint &ep, char *why, size_t whyLength)
+// nxk `enumerate`'s first half: root port 1 as a bridge to bus 1 with its memory windows.
+bool TegraPcie::openBridge(char *why, size_t whyLength)
 {
     pcieMark(SWITCH_MARK_PCIE_ENUM + 0);  // DMA isolation (SMMU) next
 #if !SWITCH_BOARD_ICOSA
@@ -840,6 +862,13 @@ bool TegraPcie::enumerate(Endpoint &ep, char *why, size_t whyLength)
     rpWrite(CFG_PREF_BASE_UPPER, 0);
     rpWrite(CFG_PREF_LIMIT_UPPER, 0);
     rpWrite(CFG_COMMAND, (rpRead(CFG_COMMAND) & 0xFFFF) | kCmdMemory | kCmdMaster);
+
+#if SWITCH_BOARD_ICOSA
+    // Linux pci_enable_crs: without it the root port retries an endpoint that answers "not ready" in hardware, holding
+    // the CPU's read for 40 s until it ends in an SError; with it the read returns kCrsVendor and the wait is ours.
+    if (rpRead(RP_ROOT_CONTROL_CAP) & kRootCapCrsVisible)
+        rpModify(RP_ROOT_CONTROL_CAP, 0, kRootCtlCrsVisible);
+#endif
 
     pcieMark(SWITCH_MARK_PCIE_ENUM + 2);  // the first configuration read across the link next
 #if SWITCH_BOARD_ICOSA
@@ -864,7 +893,17 @@ bool TegraPcie::enumerate(Endpoint &ep, char *why, size_t whyLength)
         IODelay(500000);
         panic("SwitchWLAN: switch-wlan-dump done (registers before the first configuration read are in the log above)");
     }
+#else
+    (void)why;
+    (void)whyLength;
 #endif
+    return true;
+}
+
+// nxk `enumerate`'s second half: the endpoint's BARs sized and placed (BAR0 32 KiB, BAR2 4 MiB aligned), memory
+// decoding and bus mastering on.
+bool TegraPcie::enumerate(Endpoint &ep, char *why, size_t whyLength)
+{
     const uint32_t id = epConfigRead(CFG_ID);
     pcieMark(SWITCH_MARK_PCIE_ENUM + 3);  // it answered
     if (id == 0 || id == 0xFFFFFFFF) {
@@ -1268,6 +1307,7 @@ StepStatus TegraPcie::step(Endpoint &ep, char *why, size_t whyLength, uint32_t &
             }
             break;
         case kPhaseLinkSettle: {
+            ramTestModeWorkaround(false);
 #if SWITCH_BOARD_ICOSA
             // L4T tegra_pcie_port_disable for the empty port 0 before enumeration (Linux on the v1: PCIE_CONFIG
             // 0x00103023 with Wi-Fi up).
@@ -1276,6 +1316,26 @@ StepStatus TegraPcie::step(Endpoint &ep, char *why, size_t whyLength, uint32_t &
             if (mode_ == kModeRestart)
                 cfgPage_ = ~0u;
             pcieStep(8);
+            if (!openBridge(why, whyLength)) {
+                pcieStep(10);
+                phase_ = kPhaseIdle;
+                return StepStatus::kFailed;
+            }
+            linkDeadlineNs_ = nowNs() + kEndpointReadyNs;
+            phase_ = kPhaseEndpointReady;
+            continue;
+        }
+        case kPhaseEndpointReady: {
+            if ((epConfigRead(CFG_ID) & 0xFFFF) == kCrsVendor) {
+                if (nowNs() < linkDeadlineNs_) {
+                    waitMs = 10;
+                    return StepStatus::kWaitMs;
+                }
+                snprintf(why, whyLength, "the chip still answers \"not ready\" (CRS) after 5 s");
+                pcieStep(10);
+                phase_ = kPhaseIdle;
+                return StepStatus::kFailed;
+            }
             const bool found = enumerate(ep, why, whyLength);
             pcieStep(found ? 9 : 10);
             if (!found) {
