@@ -103,8 +103,8 @@ Done: 1 to 3, the brightness of 4, 6, 8 and most of 9. On 30 November 2026 the t
 Home Screen with the first-boot arguments; by 3 December the GPU (768 MHz), the CPU on the DFLL (1785 MHz), audio,
 Bluetooth, rotation and USB to a Mac work, booted with `-v switch-no-sleep switch-no-nvdec switch-no-wlan`. Open:
 Wi-Fi on a cold boot (9), the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional freeze of
-the DFLL's closed loop (then `switch-no-dfll`), USB host mode, NVDEC, and a speaker EQ for the v1. The OLED's boot script
-and ADT come out byte-identical.
+the DFLL's closed loop (then `switch-no-dfll`), USB host mode, NVDEC, and the audio squeal of phase 9. The OLED's boot
+script and ADT come out byte-identical.
 
 1. **Build host.** A Mac with the pinned Xcode. Nothing below builds without it.
 2. **Board flag.** `//bazel:board`, `--config=icosa`, `SWITCH_BOARD_ICOSA` for drivers and the loader, and
@@ -137,8 +137,9 @@ and ADT come out byte-identical.
    register bases mapped) on the CPU: boot-arg `switch-emc-khz=1600000` makes SwitchEMC's fixed-rate setup switch to
    that row first (refused unless the row is trained and VDD_CORE, hekate's 1125 mV, meets its `min_volt`), then run
    the cell's periodic training every 100 ms and its over-temperature refresh every second, as hekate's GUI does.
-   Every cell entry runs with interrupts masked (erratum 832075: the cell's register loads are plain). Opt-in until it
-   has held on hardware. `//drivers/TegraMinerva/test:tegra_minerva_table_test`.
+   Every cell entry runs with interrupts masked (erratum 832075: the cell's register loads are plain). On a v1
+   (27 December) 1333 MHz (`switch-emc-khz=1333000`) runs stably and 1600 MHz fails to boot once it switches, so it
+   stays opt-in. `//drivers/TegraMinerva/test:tegra_minerva_table_test`.
 8. **GPU.** VDD_GPU is the MAX77621 at 0x1C (`drivers/TegraGM20B/rail_icosa.c`): MAX77620 GPIO6 high (its enable pin,
    as L4T's probe leaves it), hekate's HOS CONTROL1/2, voltage through VOUT_DVS, on and off with VOUT bit 7. L4T's
    `NA_FREQ_CVB_TABLE` row for speedo ID 3 (810..1150 mV, 921.6 MHz top; `icosa_gpu_table_test`), the GPU speedo
@@ -149,8 +150,11 @@ and ADT come out byte-identical.
    At 76.8 MHz HW Test's heavy GPU tests ran into context-switch timeouts, and the recovery left a present waiting
    on a killed channel: three SwitchDisplay "not completed in 10000 ms" panics. Then drop `switch-no-gpu`.
 9. **Wi-Fi, Bluetooth, audio, video engines.** Bluetooth needed nothing. Audio: PLLA_MISC0 takes the T210 default
-   (0x12000020), not the B01's lock-enable value. Rotation: the v1's motion sensor is ST's LSM6DS3H, whose mount
-   matrix is X = -y, Y = +x. Wi-Fi (`drivers/SwitchWLAN/TegraPCIe.cpp`, BCM4356 on port 1, lane pcie-0): the
+   (0x12000020), not the B01's lock-enable value. After each power-on of the APE partition the driver runs the T210's
+   MBIST workaround (without it the AHUB's RAMs can come up corrupted, the likely cause of a loud squeal reported on
+   27 December), and the speakers use L4T's v1 EQ and limiter in the codec. Neither has been heard on a v1 yet.
+   Rotation: the v1's motion sensor is ST's LSM6DS3H, whose mount matrix is X = -y, Y = +x. Wi-Fi
+   (`drivers/SwitchWLAN/TegraPCIe.cpp`, BCM4356 on port 1, lane pcie-0): the
    T210's UPHY PLL calibration and DCO controls and root port tuning (ECTL, clamp threshold, PCA, ERPT) are nxk's; the
    rest was matched against switchroot Ubuntu's registers read on the test console with Wi-Fi up (2 December):
    MSELECT bit 24 off and 28 on, `AFI_PEX_CTRL` CLKREQ_EN off (0x19), the CLKREQ pad a tristated input, PH0 ("Wi-Fi

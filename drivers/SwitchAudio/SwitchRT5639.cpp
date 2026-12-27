@@ -89,7 +89,11 @@ constexpr uint8_t kHpAnalogMin = 8;
 constexpr uint8_t kHpAnalogMax = 39;
 constexpr uint16_t kSpkVol = (9u << 8u) | 9u;
 constexpr uint16_t kHpVol = static_cast<uint16_t>((static_cast<unsigned>(kHpAnalogMin) << 8u) | kHpAnalogMin);
+#if SWITCH_BOARD_ICOSA
+constexpr uint16_t kDacSpeaker = 0x9494;  // CUSTOM_DAC_SPK_MAX_VAL 148 (-10.125 dB)
+#else
 constexpr uint16_t kDacSpeaker = 0x9696;
+#endif
 constexpr uint16_t kDacHeadphone = 0xaaaa;
 constexpr uint16_t kMicBoost = 5u << 12u;    // IN1 boost +40 dB (Switchroot UCM2 value 5)
 constexpr uint16_t kAdcDigVolMono = 0x2f80;  // L = 0.0 dB unmuted (47), R = muted
@@ -112,6 +116,17 @@ constexpr RegValue kMicEq[] = {
 };
 // eq_normal_list_nx: disables RT5639 DAC EQ and DRC (Tegra APE OPE1 owns speaker EQ/MBDRC).
 constexpr RegValue kEqOff[] = {{0x0b1, 0x0000}, {0x0b0, 0x6000}, {0x0b4, 0x2206}};
+#if SWITCH_BOARD_ICOSA
+// eq_speakers_list_odin (rt5640_spk_event POST_PMU; the v1 DTB's realtek,eq-config-type 0): a 100 Hz second-order
+// high-pass and the -13.5 dBFS limiter, without which the v1's speakers are driven past what Nintendo allows them.
+constexpr RegValue kEqSpeaker[] = {
+    {0x1a0, 0xed87}, {0x1a1, 0x0000}, {0x1a2, 0xc5e9}, {0x1a3, 0x1a98}, {0x1a4, 0x1d2c}, {0x1a5, 0xc882},
+    {0x1a6, 0x1c10}, {0x1a7, 0x01f4}, {0x1a8, 0xe904}, {0x1a9, 0x1c10}, {0x1aa, 0x01f4}, {0x1ab, 0xe904},
+    {0x1ac, 0x1c10}, {0x1ad, 0x01f4}, {0x1ae, 0x1c10}, {0x1af, 0x01f4}, {0x1b0, 0x1fb4}, {0x1b1, 0x004b},
+    {0x1b2, 0x1fb4}, {0x1b3, 0x0800}, {0x1b4, 0x0800}, {0x0b1, 0x00c1}, {0x0b0, 0x6041}, {0x0b5, 0x1f80},
+    {0x0b6, 0x0480}, {0x0b4, 0x6b30},
+};
+#endif
 }  // namespace
 
 void SwitchRT5639::enablePower()
@@ -522,6 +537,9 @@ void SwitchRT5639::speakerRouteUpBegin()
 void SwitchRT5639::speakerRouteUpClassD()
 {
     update(PWR_DIG1, P_CLS_D, P_CLS_D);
+#if SWITCH_BOARD_ICOSA
+    writeList(kEqSpeaker);
+#endif
 }
 
 void SwitchRT5639::speakerRouteUpFinish()
@@ -535,6 +553,9 @@ void SwitchRT5639::speakerRouteDownEarly()
 {
     update(PWR_VOL, P_SV_L | P_SV_R, 0);
     update(PWR_MIXER, P_SM_L | P_SM_R, 0);
+#if SWITCH_BOARD_ICOSA
+    writeList(kEqOff);
+#endif
     currentRoute = kRouteNone;
 }
 
@@ -551,6 +572,9 @@ void SwitchRT5639::speakerRouteDownFinish()
 {
     update(PWR_VOL, P_SV_L | P_SV_R, 0);
     update(PWR_MIXER, P_SM_L | P_SM_R, 0);
+#if SWITCH_BOARD_ICOSA
+    writeList(kEqOff);
+#endif
     currentRoute = kRouteNone;
 }
 

@@ -8,6 +8,9 @@ using namespace switch_audio_hw;
 
 namespace {
 constexpr unsigned kApeClocks[] = {kClkIdApe, kClkIdDAudio, kClkIdApb2Ape, kClkIdExtern1, kClkIdI2s0};
+// clk-tegra210.c ape_slcg_clkids that have a gate and are not already in kApeClocks: I2S1 to I2S4 and SPDIF_OUT.
+constexpr unsigned kApeMbistClocks[] = {11, 18, 101, 102, 227};
+constexpr uint32_t kOvrcApe = 1u << 1, kOvreApe = (1u << 10) | (1u << 11);
 constexpr uint32_t kPllaLockUs = 600u;
 constexpr uint32_t kAdmaResetUs = 500u;
 constexpr uint32_t kHotResetMaxChecks = 50u;
@@ -325,12 +328,44 @@ bool SwitchAudio::apePartitionOff()
     return false;
 }
 
+// clk-tegra210.c tegra210_ape_mbist_war. T210 erratum: after a power-on, a DFT flop with no reset (MBIST_EN) can hold
+// the partition's RAMs in test mode, which corrupts what the AHUB stores in them, until each RAM has seen a clock edge
+// with its second-level clock gate overridden. The I2S RAMs run from PLLA_OUT0, so it must already be up.
+void SwitchAudio::apeMbistWorkaround() const
+{
+    if (switch_car_soc_t210b01())
+        return;
+    bool wasOn[sizeof(kApeMbistClocks) / sizeof(kApeMbistClocks[0])] = {};
+    size_t clocks = 0;
+    for (const unsigned id : kApeMbistClocks) {
+        wasOn[clocks++] = switch_car_clock_enabled(id);
+        switch_car_clock_enable(id);
+    }
+    const uint32_t ovrc = ~switch_car_read(LVL2_CLK_GATE_OVRC) & kOvrcApe;
+    const uint32_t ovre = ~switch_car_read(LVL2_CLK_GATE_OVRE) & kOvreApe;
+    switch_car_rmw(LVL2_CLK_GATE_OVRC, 0, ovrc);
+    switch_car_rmw(LVL2_CLK_GATE_OVRE, 0, ovre);
+    IODelay(1);
+    switch_audio_ahub::i2sMbistWorkaround(ahub);
+    switch_car_rmw(LVL2_CLK_GATE_OVRC, ovrc, 0);
+    switch_car_rmw(LVL2_CLK_GATE_OVRE, ovre, 0);
+    IODelay(1);
+    clocks = 0;
+    for (const unsigned id : kApeMbistClocks) {
+        if (!wasOn[clocks++])
+            switch_car_clock_disable(id);
+    }
+}
+
 int SwitchAudio::apeGateOn(void *engine)
 {
     auto *const self = static_cast<SwitchAudio *>(engine);
+    const bool wasOff = !switch_pmc_partition_is_on(kPartitionAudId);
     if (!apePartitionOn())
         return -1;
     self->tegraClocksAndPads();
+    if (wasOff)
+        self->apeMbistWorkaround();
     self->tegraAhubAndDma();
     self->tegraAgic();
     self->cascade->enable();

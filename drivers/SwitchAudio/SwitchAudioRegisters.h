@@ -81,7 +81,9 @@ enum : uint32_t {
     PLLA_MISC2 = 0x5d8,
     CLK_SOURCE_I2S0 = 0x1d8,
     CLK_SOURCE_D_AUDIO = 0x3d0,
+    LVL2_CLK_GATE_OVRC = 0x3a0,
     CLK_SOURCE_EXTERN1 = 0x3ec,
+    LVL2_CLK_GATE_OVRE = 0x554,
     CLK_SOURCE_APE = 0x6c0,
 };
 

@@ -51,6 +51,28 @@ constexpr uint32_t kDpdCodeOff = 1u << 30, kDpdCodeOn = 2u << 30;
 constexpr uint32_t kToggleUs = 5000, kDpdUs = 250, kSequenceStepUs = 10, kClampUs = 100;
 constexpr uint32_t kSlowestSclkKHz = 38400;  // CLK_M: SCLK runs from it or from a faster source
 
+// T210 erratum: after a partition powers on, a DFT flop with no reset (MBIST_EN) can hold its RAMs in test mode, which
+// corrupts their contents, until they see a clock edge with their second-level clock gates overridden (clk-tegra210.c
+// tegra210_pg_mbist_war, the rows tegra210_generic_mbist_war handles for switch_pmc_power_up's partitions; DISB's is in
+// TegraDisplayB.cpp).
+struct MbistWorkaround {
+    unsigned partition;
+    uint32_t gateOverride, mask;
+    unsigned clocks[4];
+    unsigned clockCount;
+};
+
+constexpr uint32_t LVL2_CLK_GATE_OVRA = 0x0f8, LVL2_CLK_GATE_OVRC = 0x3a0;
+constexpr uint32_t kOvraSor = 3u << 1, kOvrcXusb = 3u << 30;
+constexpr unsigned kDisp2 = 26, kDisp1 = 27, kXusbHost = 89, kXusbDev = 95, kHda2Codec2x = 111, kHda2Hdmi = 128,
+                   kXusbSs = 156;
+constexpr MbistWorkaround kMbistWorkarounds[] = {
+    {17, LVL2_CLK_GATE_OVRA, kOvraSor, {kHda2Codec2x, kHda2Hdmi, kDisp1, kDisp2}, 4},
+    {20, LVL2_CLK_GATE_OVRC, kOvrcXusb, {kXusbHost, kXusbDev}, 2},
+    {21, LVL2_CLK_GATE_OVRC, kOvrcXusb, {kXusbHost, kXusbSs}, 2},
+    {22, LVL2_CLK_GATE_OVRC, kOvrcXusb, {kXusbDev, kXusbSs}, 2},
+};
+
 volatile uint8_t *gCar, *gPmc, *gApbMisc;
 IOLock *gLock, *gPowerGateLock, *gDpdLock, *gMapLock;
 
@@ -113,7 +135,7 @@ volatile uint8_t *car()
 volatile uint8_t *pmc()
 {
     return mapOnce(
-        &gPmc, []()->volatile uint8_t * {
+        &gPmc, []() -> volatile uint8_t * {
             volatile uint8_t *base = switch_mmio_map(SWITCH_PMC_PA & ~0xfffULL, 0x1000);
             return base ? base + 0x400 : nullptr;
         });
@@ -155,6 +177,30 @@ bool toggle(unsigned partition, bool on)
     const bool done = switch_mmio_wait32(p, PWRGATE_STATUS, 1u << partition, on ? 1u << partition : 0, kToggleUs);
     IOLockUnlock(pgLock);
     return done;
+}
+
+void mbistWorkaround(unsigned partition)
+{
+    if (switch_car_soc_t210b01())
+        return;
+    for (const MbistWorkaround &war : kMbistWorkarounds) {
+        if (war.partition != partition)
+            continue;
+        bool wasOn[4] = {};
+        for (unsigned i = 0; i < war.clockCount; ++i) {
+            wasOn[i] = switch_car_clock_enabled(war.clocks[i]);
+            switch_car_clock_enable(war.clocks[i]);
+        }
+        const uint32_t added = ~switch_car_read(war.gateOverride) & war.mask;
+        switch_car_rmw(war.gateOverride, 0, added);
+        IODelay(1);
+        switch_car_rmw(war.gateOverride, added, 0);
+        IODelay(1);
+        for (unsigned i = 0; i < war.clockCount; ++i) {
+            if (!wasOn[i])
+                switch_car_clock_disable(war.clocks[i]);
+        }
+    }
 }
 
 // REMOVE_CLAMPING_CMD numbers PCX bit 4, while PWRGATE_TOGGLE, PWRGATE_STATUS and CLAMP_STATUS number it 3 (Tegra X1
@@ -292,6 +338,7 @@ bool switch_pmc_unclamp(unsigned partition)
 bool switch_pmc_power_up(unsigned partition, unsigned clock_id, unsigned reset_id,
                          const struct switch_pmc_mc_client *client)
 {
+    const bool wasOff = !switch_pmc_partition_is_on(partition);
     if (!switch_pmc_partition_on(partition))
         return false;
     IODelay(kSequenceStepUs);
@@ -308,6 +355,8 @@ bool switch_pmc_power_up(unsigned partition, unsigned clock_id, unsigned reset_i
     if (client)
         client->hot_reset(client->ctrl, client->bit, false);
     IODelay(kSequenceStepUs);
+    if (wasOff)
+        mbistWorkaround(partition);
     return true;
 }
 

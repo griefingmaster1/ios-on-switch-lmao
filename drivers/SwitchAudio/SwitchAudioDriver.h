@@ -296,6 +296,7 @@ class SwitchAudio : public IOService {
 
     static bool apePartitionOn();
     static bool apePartitionOff();
+    void apeMbistWorkaround() const;
     static int apeGateOn(void *engine);
     static int apeGateOff(void *engine, bool drain);
     bool acquireApe();

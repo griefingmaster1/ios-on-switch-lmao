@@ -100,6 +100,7 @@ TEST_F(SwitchCAR, PowerUpFollowsLinuxOrder)
 // (powergate-t21x.c tegra210_pg_mc_info XUSBC: MC_CLIENT_XUSB_HOST, MC_CLIENT_HOTRESET_CTRL bit 19).
 TEST_F(SwitchCAR, PowerUpReleasesTheMemoryClientLast)
 {
+    gModel.registers[0x70000804] = 0x2121;
     constexpr uintptr_t kHotReset = 0x70019000 + 0x200;
     const switch_pmc_mc_client client = {0x200, 1u << 19, [](uint32_t ctrl, uint32_t bit, bool on) {
                                              const std::lock_guard<std::mutex> hold(gModel.mutex);
@@ -114,6 +115,30 @@ TEST_F(SwitchCAR, PowerUpReleasesTheMemoryClientLast)
                             {kCar + 0x314, 1u << 25},
                             {kHotReset, ~(1u << 19)},
                         }));
+}
+
+TEST_F(SwitchCAR, T210PowerUpClocksTheXusbRamsOutOfTestModeOnlyAfterARealUngate)
+{
+    constexpr uintptr_t kOvrc = kCar + 0x3a0;
+    constexpr uint32_t kBootBits = 1u << 5 | 1u << 30;
+    gModel.registers[0x70000804] = 0x2111;
+    gModel.registers[kOvrc] = kBootBits;
+    const auto overrides = [] {
+        std::vector<uint32_t> values;
+        for (const auto &[address, value] : writes())
+            if (address == kOvrc)
+                values.push_back(value);
+        return values;
+    };
+    ASSERT_TRUE(switch_pmc_power_up(22, 89, 89, nullptr));
+    EXPECT_EQ(overrides(), (std::vector<uint32_t>{kBootBits | 1u << 31, kBootBits}));
+    ASSERT_TRUE(switch_pmc_power_up(22, 89, 89, nullptr));
+    EXPECT_EQ(overrides().size(), 2u) << "the partition was already on";
+
+    reset();
+    gModel.registers[0x70000804] = 0x2121;
+    ASSERT_TRUE(switch_pmc_power_up(22, 89, 89, nullptr));
+    EXPECT_TRUE(overrides().empty()) << "the T210B01 has no such erratum";
 }
 
 TEST_F(SwitchCAR, PowerUpWithClampsStuckAbortsAndPowersDown)

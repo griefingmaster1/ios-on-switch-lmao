@@ -439,6 +439,23 @@ TEST_F(AhubTest, OpeSpeakerDspAndHeadphoneBypass)
     EXPECT_EQ(gModel.regs[kOpe1Base + kOpeEnable], 0u);
 }
 
+TEST_F(AhubTest, I2sMbistWorkaroundClocksEveryI2sAndRestoresIt)
+{
+    volatile uint8_t *ahub = AhubModel::basePtr();
+    for (uint32_t i = 0; i < kI2sCount; ++i)
+        gModel.regs[kI2sBase + i * kI2sStride + kI2sCtrlReg] = 0x100u + i;
+    i2sMbistWorkaround(ahub);
+    std::vector<std::pair<uint32_t, uint32_t>> want;
+    for (uint32_t i = 0; i < kI2sCount; ++i) {
+        const uint32_t base = kI2sBase + i * kI2sStride;
+        want.insert(want.end(), {{base + kI2sCtrlReg, (0x100u + i) | kI2sCtrlMaster},
+                                 {base + kI2sCg, 0u},
+                                 {base + kI2sCg, 1u},
+                                 {base + kI2sCtrlReg, 0x100u + i}});
+    }
+    EXPECT_EQ(gModel.writes, want);
+}
+
 TEST_F(AhubTest, NullAndTimeoutGuards)
 {
     volatile uint8_t *ahub = AhubModel::basePtr();

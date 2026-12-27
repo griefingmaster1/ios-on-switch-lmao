@@ -395,6 +395,33 @@ TEST(SwitchAudioSource, HalDropsGlobalLockAcrossBlockingIoctls)
               dispStart.find("IOConnectCallScalarMethod(connection, SwitchAudioStartDisplayOutput"));
 }
 
+// The I2S RAMs run from PLLA_OUT0, so the workaround does nothing before tegraClocksAndPads, and the AHUB's coefficient
+// RAMs may only be written after it.
+TEST(SwitchAudioSource, ApeUngateClearsTheT210RamTestModeWithClocksUpAndBeforeTheAhubIsUsed)
+{
+    const std::string on =
+        Between(SourceText("../SwitchAudioClocks.cpp"), "int SwitchAudio::apeGateOn(void *engine)", "\n}\n");
+    const size_t wasOff = on.find("wasOff = !switch_pmc_partition_is_on(kPartitionAudId)"),
+                 partition = on.find("apePartitionOn()"), clocks = on.find("tegraClocksAndPads()"),
+                 war = on.find("if (wasOff)\n        self->apeMbistWorkaround();"), ahub = on.find("tegraAhubAndDma()");
+    ASSERT_NE(war, std::string::npos);
+    EXPECT_LT(wasOff, partition);
+    EXPECT_LT(partition, clocks);
+    EXPECT_LT(clocks, war);
+    EXPECT_LT(war, ahub);
+}
+
+// The v1's EQ list goes with OPE1's bypass and is taken off with the speaker, or the limiter would stay on headphones.
+TEST(SwitchAudioSource, V1SpeakerEqGoesUpAndDownWithTheSpeaker)
+{
+    const std::string codec = SourceText("../SwitchRT5639.cpp");
+    const std::string up = Between(codec, "void SwitchRT5639::speakerRouteUpClassD()", "\n}\n");
+    EXPECT_THAT(up, HasSubstr("#if SWITCH_BOARD_ICOSA\n    writeList(kEqSpeaker);\n#endif"));
+    for (const char *down :
+         {"void SwitchRT5639::speakerRouteDownEarly()", "void SwitchRT5639::speakerRouteDownFinish()"})
+        EXPECT_THAT(Between(codec, down, "\n}\n"), HasSubstr("#if SWITCH_BOARD_ICOSA\n    writeList(kEqOff);\n#endif"));
+}
+
 TEST(SwitchAudioSource, ApeGateLockHierarchyAndRefcounting)
 {
     const std::string clocks = SourceText("../SwitchAudioClocks.cpp");

@@ -21,6 +21,14 @@ constexpr uint32_t kMbdrc1Base = 0x8200;
 constexpr uint32_t kMvc1Base = 0xa000;
 constexpr uint32_t kMixer1Base = 0xbb00;
 
+// I2S1 to I2S5 (Linux i2s0 to i2s4).
+constexpr uint32_t kI2sBase = 0x1000;
+constexpr uint32_t kI2sStride = 0x100;
+constexpr uint32_t kI2sCount = 5;
+constexpr uint32_t kI2sCg = 0x88;
+constexpr uint32_t kI2sCtrlReg = 0xa0;
+constexpr uint32_t kI2sCtrlMaster = 1u << 10;
+
 // Shared AHUB RAM control bits (SFC, MVC, PEQ, MBDRC, MIXER).
 constexpr uint32_t kRamCtrlReadBusy = 1u << 31;
 constexpr uint32_t kRamCtrlRwWrite = 1u << 14;
@@ -228,6 +236,16 @@ bool mvcSetVolume(volatile uint8_t *ahub, int32_t targetMdB, bool muted, bool im
 void mvcReadPeakChannels(volatile uint8_t *ahub, uint32_t *left, uint32_t *right);
 uint32_t mvcReadPeak(volatile uint8_t *ahub);
 uint32_t mvcReadConfigErr(volatile uint8_t *ahub);
+
+// The I2S half of the T210's APE MBIST workaround (SwitchAudioClocks.cpp apeMbistWorkaround).
+void i2sMbistWorkaround(volatile uint8_t *ahub);
+
+// The v1's speaker EQ and limiter run in the RT5639 (SwitchRT5639.cpp kEqSpeaker), so OPE1 only passes audio through.
+#if SWITCH_BOARD_ICOSA
+constexpr bool kCodecOwnsSpeakerEq = true;
+#else
+constexpr bool kCodecOwnsSpeakerEq = false;
+#endif
 
 // OPE1 (SwitchAudioOpe.cpp): Switch OLED Q2.30 PEQ (MBDRC bypassed) for speakers, full bypass for headphones.
 bool opeConfigure(volatile uint8_t *ahub, uint32_t linkRate, bool speakerActive, uint32_t channels);

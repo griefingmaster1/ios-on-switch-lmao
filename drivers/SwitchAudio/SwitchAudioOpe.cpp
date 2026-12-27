@@ -72,6 +72,20 @@ bool configurePeqSpeaker(volatile uint8_t *ahub, uint32_t linkRate)
 
 }  // namespace
 
+void i2sMbistWorkaround(volatile uint8_t *ahub)
+{
+    for (uint32_t i = 0; i < kI2sCount; ++i) {
+        const uint32_t base = kI2sBase + i * kI2sStride;
+        const uint32_t ctrl = switch_mmio_read32(ahub, base + kI2sCtrlReg);
+        switch_mmio_write32(ahub, base + kI2sCtrlReg, ctrl | kI2sCtrlMaster);
+        switch_mmio_write32(ahub, base + kI2sCg, 0u);
+        (void)switch_mmio_read32(ahub, base + kI2sCg);
+        switch_mmio_write32(ahub, base + kI2sCg, 1u);
+        switch_mmio_write32(ahub, base + kI2sCtrlReg, ctrl);
+        (void)switch_mmio_read32(ahub, base + kI2sCtrlReg);
+    }
+}
+
 bool opeConfigure(volatile uint8_t *ahub, uint32_t linkRate, bool speakerActive, uint32_t channels)
 {
     if (!ahub || channels < 1u || channels > 8u) {
@@ -93,7 +107,7 @@ bool opeConfigure(volatile uint8_t *ahub, uint32_t linkRate, bool speakerActive,
     // Keep MBDRC bypassed (matches Nintendo's OLED speaker profile where codec DRC is off).
     switch_mmio_write32(ahub, kMbdrcBase + kMbdrcCfg, 0u);
 
-    if (!speakerActive) {
+    if (!speakerActive || kCodecOwnsSpeakerEq) {
         switch_mmio_write32(ahub, kPeqBase + kPeqCfg, kPeqCfgUnbias);
         return true;
     }
