@@ -6,7 +6,8 @@ and the panel are different, and most drivers program B01 values or refuse anyth
 
 The port is Justin Theberge's [ios-on-switch-v1](https://github.com/justinthebergejr/ios-on-switch-v1), merged here onto
 upstream `main` as of 9 December 2026. The hardware results below come from that repository, on the older base. The
-merged tree has not booted on a console yet. Start with the first boot arguments.
+merged tree reached the iOS 27 Home Screen on a v1 in December 2026, with touch, the GPU and memory at 1331 MHz
+(`switch-emc-khz=1333000`). Wi-Fi came up only on boots that followed one into Linux.
 
 ## Approach
 
@@ -81,8 +82,8 @@ display surfaces, and the DFLL's exit, which now parks the CPU on `pll_p_out4` (
 If a boot that used to work fails, try `switch-no-a57-tune`, `switch-no-gpu-compression`, `switch-no-tiled-cache` and
 `switch-no-cde` before digging further.
 
-XNU's idle path still flushes the caches before WFI on the v1: `switch_idle_board()` (`osfmk/arm64/cpu.c`) names only
-`nintendo,aula`.
+`switch_idle_board()` (`osfmk/arm64/cpu.c`) now names `nintendo,icosa`, so an idle core keeps its caches in WFI as on
+the OLED. Untested on a T210.
 
 Installing:
 

@@ -138,7 +138,7 @@ switch_idle_board(void)
 	const void *property = NULL;
 	unsigned int size = 0;
 	static const char model[] = "NintendoSwitchOLED";
-	static const char compatible[] = "nintendo,aula";
+	static const char *const boards[] = {"nintendo,aula", "nintendo,icosa"};
 	if (SecureDTLookupEntry(NULL, "/", &entry) != kSuccess) {
 		return false;
 	}
@@ -160,9 +160,10 @@ switch_idle_board(void)
 		if (end == size) {
 			return false;
 		}
-		if (end - at == sizeof(compatible) - 1 &&
-		    !bcmp(bytes + at, compatible, sizeof(compatible) - 1)) {
-			matched = true;
+		for (unsigned int i = 0; i < sizeof(boards) / sizeof(boards[0]); i++) {
+			if (!strcmp(bytes + at, boards[i])) {
+				matched = true;
+			}
 		}
 		at = end + 1;
 	}

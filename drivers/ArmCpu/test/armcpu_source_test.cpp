@@ -155,3 +155,20 @@ TEST(ArmCpuSource, ProcessorStartTimeoutCarriesReleaseSafeDiagnostics)
         EXPECT_THAT(helper, HasSubstr("cpu_sleep_token")) << tree;
     }
 }
+
+TEST(ArmCpuSource, EveryBoardsAdtNamesACacheRetainingIdleBoard)
+{
+    const std::string adt = SourceText("../../../tools/package/native_oled_adt.py");
+    const std::regex board(R"re('(nintendo,(?!nx')[a-z]+)')re");
+    std::vector<std::string> names;
+    for (std::sregex_iterator it(adt.begin(), adt.end(), board), end; it != end; ++it)
+        names.push_back("\"" + (*it)[1].str() + "\"");
+    EXPECT_THAT(names, testing::Contains("\"nintendo,aula\""));
+    EXPECT_THAT(names, testing::Contains("\"nintendo,icosa\""));
+    for (const char *tree : {"xnu-12377.121.6", "xnu-10063.141.1"}) {
+        const std::string cpu = SourceText(std::string("../../../kernel/") + tree + "/osfmk/arm64/cpu.c");
+        const std::string idle = Body(cpu, "switch_idle_board(void)");
+        for (const std::string &name : names)
+            EXPECT_THAT(idle, HasSubstr(name)) << tree;
+    }
+}
