@@ -109,8 +109,12 @@ Bluetooth, rotation and USB to a Mac work, booted with `-v switch-no-sleep switc
 came up on two cold boots out of two on 27 December. Open: the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional
 freeze of the DFLL's closed loop (then `switch-no-dfll`), USB host mode, motion (HW Test got no samples on 27 December), the
 audio squeal of phase 9, and first-boot setup, where backboardd grows to 3-7 GB while SplashBoard draws every app's
-launch image, and the jetsam kills that follow can hang SpringBoard.migrator (27 December). NVDEC decodes every HW Test codec up to 4K (27 December). The OLED's boot script and ADT come
-out byte-identical.
+launch image, and the jetsam kills that follow can hang SpringBoard.migrator (27 December). Shift and 123 on the
+keyboard stall the app's main thread for 0.5 to 0.6 s: about 200 keys at 2.7 ms each. NVDEC decoded every HW Test codec up to 4K in a debug build on 27 December, then
+failed eight 1080p and MPEG-2 cases later that day in a release build (NVDEC errors 0x08, 0x1b and 0x28 after 11 to 44
+good frames), with the battery at 44 C while charging and the thermal state at serious. The runs also differ by the
+idle cache change, SDR104 and the MBIST workarounds, so the cause is open. The OLED's boot script and ADT come out
+byte-identical.
 
 1. **Build host.** A Mac with the pinned Xcode. Nothing below builds without it.
 2. **Board flag.** `//bazel:board`, `--config=icosa`, `SWITCH_BOARD_ICOSA` for drivers and the loader, and
