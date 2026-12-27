@@ -7,7 +7,7 @@ and the panel are different, and most drivers program B01 values or refuse anyth
 The port is Justin Theberge's [ios-on-switch-v1](https://github.com/justinthebergejr/ios-on-switch-v1), merged here onto
 upstream `main` as of 9 December 2026. The hardware results below come from that repository, on the older base. The
 merged tree reached the iOS 27 Home Screen on a v1 in December 2026, with touch and the GPU, memory at
-hekate's 800 MHz. Wi-Fi came up only on boots that followed one into Linux.
+hekate's 800 MHz. Wi-Fi works from a cold boot since 27 December.
 
 ## Approach
 
@@ -83,8 +83,8 @@ If a boot that used to work fails, try `switch-no-a57-tune`, `switch-no-gpu-comp
 `switch-no-cde` before digging further.
 
 The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`SwitchSdPads.h`). Until 27 December the
-driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. Untested on a
-T210. A panic naming SwitchSD at boot, or I/O errors, means `switch-no-sd-uhs`.
+driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. It has
+since booted on a v1 at 199.68 MHz. A panic naming SwitchSD at boot, or I/O errors, means `switch-no-sd-uhs`.
 
 `switch_idle_board()` (`osfmk/arm64/cpu.c`) now names `nintendo,icosa`, so an idle core keeps its caches in WFI as on
 the OLED. Untested on a T210.
@@ -105,10 +105,11 @@ in RCM, since a plain reboot of an unpatched console starts Horizon instead of h
 
 Done: 1 to 3, the brightness of 4, 6, 8 and most of 9. On 30 November 2026 the test console booted iPadOS 17.7.11 to
 the Home Screen with the first-boot arguments; by 3 December the GPU (768 MHz), the CPU on the DFLL (1785 MHz), audio,
-Bluetooth, rotation and USB to a Mac work, booted with `-v switch-no-sleep switch-no-nvdec switch-no-wlan`. Open: Wi-Fi
-on a cold boot (9, fix untested), the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional
-freeze of the DFLL's closed loop (then `switch-no-dfll`), USB host mode, motion (HW Test got no samples on 27 December), and the
-audio squeal of phase 9. NVDEC decodes every HW Test codec up to 4K (27 December). The OLED's boot script and ADT come
+Bluetooth, rotation and USB to a Mac work, booted with `-v switch-no-sleep switch-no-nvdec switch-no-wlan`. Wi-Fi
+came up on two cold boots out of two on 27 December. Open: the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional
+freeze of the DFLL's closed loop (then `switch-no-dfll`), USB host mode, motion (HW Test got no samples on 27 December), the
+audio squeal of phase 9, and first-boot setup, where backboardd grows to 3-7 GB while SplashBoard draws every app's
+launch image, and the jetsam kills that follow can hang SpringBoard.migrator (27 December). NVDEC decodes every HW Test codec up to 4K (27 December). The OLED's boot script and ADT come
 out byte-identical.
 
 1. **Build host.** A Mac with the pinned Xcode. Nothing below builds without it.
@@ -171,8 +172,8 @@ out byte-identical.
    SError. The PMIC (all 96 registers), the lanes' IDDQ and PCA on port 1 were compared with Linux and ruled out. What was
    missing is L4T's `mbist_war`, which only the T210 gets: PCA on root port 0, held on while the links train, clears
    the RAM test mode a power-on can leave behind. The driver now does that, and asks the root port to report a chip that
-   isn't ready (CRS) so it can wait 5 s and then stop Wi-Fi without a panic. Untested on a cold boot; if it still
-   fails, power.log says how, and `switch-no-wlan` skips Wi-Fi. `switch-wlan-dump` prints the PCIe-side
+   isn't ready (CRS) so it can wait 5 s and then stop Wi-Fi without a panic. Two cold boots out of two brought Wi-Fi up on
+   27 December. If it fails, power.log says how, and `switch-no-wlan` skips Wi-Fi. `switch-wlan-dump` prints the PCIe-side
    registers just before that read and panics, for a diff against switchroot Linux. The PCIe bring-up
    also calibrates the UPHY PLL that USB's SuperSpeed lane runs on. NVDEC works.
 10. **Sleep (SC7).** Last, because it depends on the panel cold init and T210 warmboot.
