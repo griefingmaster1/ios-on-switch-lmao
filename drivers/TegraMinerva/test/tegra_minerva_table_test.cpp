@@ -89,6 +89,20 @@ TEST(TegraMinervaTable, MatchesTheCarRateToItsRow)
     EXPECT_EQ(tegra_minerva_row_of(rows, n, 0), -1);
 }
 
+TEST(TegraMinervaTable, PicksTheNamedRowOrTheOneBelow)
+{
+    auto r = kHekate;
+    r[3].khz = 1331200;
+    const auto t = table(r);
+    tegra_minerva_row rows[TEGRA_MINERVA_MAX_ROWS];
+    const unsigned n = tegra_minerva_scan(t.data(), t.size(), rows, TEGRA_MINERVA_MAX_ROWS);
+    for (const uint32_t khz : {1330000u, 1331000u, 1331200u, 1333000u, 1500000u})
+        EXPECT_EQ(tegra_minerva_pick(rows, n, khz), 3) << khz;
+    EXPECT_EQ(tegra_minerva_pick(rows, n, 1200000), 2);
+    EXPECT_EQ(tegra_minerva_pick(rows, n, 1600000), 4);
+    EXPECT_EQ(tegra_minerva_pick(rows, n, 100000), -1);
+}
+
 TEST(TegraMinervaTable, RefusesUntrainedRowsLowCoreAndUnknownRates)
 {
     auto r = kHekate;

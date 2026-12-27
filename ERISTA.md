@@ -82,6 +82,10 @@ display surfaces, and the DFLL's exit, which now parks the CPU on `pll_p_out4` (
 If a boot that used to work fails, try `switch-no-a57-tune`, `switch-no-gpu-compression`, `switch-no-tiled-cache` and
 `switch-no-cde` before digging further.
 
+The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`SwitchSdPads.h`). Until 27 December the
+driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. Untested on a
+T210. A panic naming SwitchSD at boot, or I/O errors, means `switch-no-sd-uhs`.
+
 `switch_idle_board()` (`osfmk/arm64/cpu.c`) now names `nintendo,icosa`, so an idle core keeps its caches in WFI as on
 the OLED. Untested on a T210.
 
@@ -99,12 +103,13 @@ in RCM, since a plain reboot of an unpatched console starts Horizon instead of h
 
 ## Phases
 
-Done: 1 to 3, the brightness of 4, 6, 8 and most of 9. On 30 November 2026 the test console booted iPadOS 17.7.11 to the
-Home Screen with the first-boot arguments; by 3 December the GPU (768 MHz), the CPU on the DFLL (1785 MHz), audio,
-Bluetooth, rotation and USB to a Mac work, booted with `-v switch-no-sleep switch-no-nvdec switch-no-wlan`. Open:
-Wi-Fi on a cold boot (9), the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional freeze of
-the DFLL's closed loop (then `switch-no-dfll`), USB host mode, NVDEC, and the audio squeal of phase 9. The OLED's boot
-script and ADT come out byte-identical.
+Done: 1 to 3, the brightness of 4, 6, 8 and most of 9. On 30 November 2026 the test console booted iPadOS 17.7.11 to
+the Home Screen with the first-boot arguments; by 3 December the GPU (768 MHz), the CPU on the DFLL (1785 MHz), audio,
+Bluetooth, rotation and USB to a Mac work, booted with `-v switch-no-sleep switch-no-nvdec switch-no-wlan`. Open: Wi-Fi
+on a cold boot (9), the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional freeze of the
+DFLL's closed loop (then `switch-no-dfll`), USB host mode, motion (HW Test got no samples on 27 December), and the
+audio squeal of phase 9. NVDEC decodes every HW Test codec up to 4K (27 December). The OLED's boot script and ADT come
+out byte-identical.
 
 1. **Build host.** A Mac with the pinned Xcode. Nothing below builds without it.
 2. **Board flag.** `//bazel:board`, `--config=icosa`, `SWITCH_BOARD_ICOSA` for drivers and the loader, and
@@ -139,7 +144,7 @@ script and ADT come out byte-identical.
    the cell's periodic training every 100 ms and its over-temperature refresh every second, as hekate's GUI does.
    Every cell entry runs with interrupts masked (erratum 832075: the cell's register loads are plain). On a v1
    (27 December) 1333 MHz (`switch-emc-khz=1333000`) runs stably and 1600 MHz fails to boot once it switches, so it
-   stays opt-in. `//drivers/TegraMinerva/test:tegra_minerva_table_test`.
+   stays opt-in. A rate within 1% of a row names it. `//drivers/TegraMinerva/test:tegra_minerva_table_test`.
 8. **GPU.** VDD_GPU is the MAX77621 at 0x1C (`drivers/TegraGM20B/rail_icosa.c`): MAX77620 GPIO6 high (its enable pin,
    as L4T's probe leaves it), hekate's HOS CONTROL1/2, voltage through VOUT_DVS, on and off with VOUT bit 7. L4T's
    `NA_FREQ_CVB_TABLE` row for speedo ID 3 (810..1150 mV, 921.6 MHz top; `icosa_gpu_table_test`), the GPU speedo

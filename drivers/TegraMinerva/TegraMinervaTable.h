@@ -73,6 +73,19 @@ static inline int tegra_minerva_row_of(const struct tegra_minerva_row *rows, uns
     return -1;
 }
 
+// The row a boot-arg's rate asks for: the one it names within 1% (1331000, 1333000 and 1333 MHz's own 1331200 are one
+// row), else the highest below it. -1 when every row is above it.
+static inline int tegra_minerva_pick(const struct tegra_minerva_row *rows, unsigned n, uint32_t want_khz)
+{
+    int row = tegra_minerva_row_of(rows, n, want_khz);
+
+    for (unsigned i = 0; row < 0 && i < n; i++) {
+        if (rows[n - 1 - i].khz <= want_khz)
+            row = (int)(n - 1 - i);
+    }
+    return row;
+}
+
 // Why a switch from `from` to `to` (both rows of `rows`) may not run, or NULL: the destination must be trained (hekate
 // trains every row it keeps; an untrained one means the table is not what its L4T launch left) and VDD_CORE must be at
 // least the row's minimum (hekate leaves 1125 mV on the T210; 1600 MHz asks 887).

@@ -10,6 +10,9 @@ group 1, `setup()` selects DDR200 (`PLLC4_OUT0` / 2.5 at 399.36 MHz divided by 2
 128-tap manual tuning sweep that requires at least 8 passing taps; cards without DDR200 or without a passing window
 power-cycle and fall back to SDR104 (199.68 MHz SDR, hardware tuned).
 
+The Switch v1's T210 has its own pad, tap and trim values (`SwitchSdPads.h`) and stops at SDR104. Its pads drift with
+temperature, so the worker calibrates them again before a command when the last calibration is 100 ms old.
+
 Data moves by SDHCI v4 64-bit ADMA2 straight into request pages with Auto CMD23 framing when the SCR lists CMD23.
 Refused read segments stage individually through a 1 MiB bounce buffer inside ADMA2, and other bounce cases fall back to
 whole-chain SDMA. Queued reads and contiguous writes merge across the queue (reads also allow bounded read-through gaps

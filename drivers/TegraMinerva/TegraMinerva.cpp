@@ -86,10 +86,7 @@ extern "C" int tegra_minerva_switch(uint32_t now_khz, uint32_t want_khz, char *w
     if (!gCount)
         return fail(why, len, -2, "no trained table at 0xFFE80000 (hekate's L4T launch leaves one there)");
     const int from = tegra_minerva_row_of(gRows, gCount, now_khz);
-    int to = -1;
-    for (unsigned i = 0; i < gCount; i++)
-        if (gRows[i].khz <= want_khz)
-            to = static_cast<int>(i);
+    const int to = tegra_minerva_pick(gRows, gCount, want_khz);
     const uint32_t mv = coreMv();
     if (const char *no = tegra_minerva_refusal(gRows, gCount, from, to, mv)) {
         if (why && len)

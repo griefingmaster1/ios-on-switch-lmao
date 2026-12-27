@@ -141,7 +141,7 @@ TEST(SdBusSource, ControllerWaitsYieldAndRecheckAfterDeadline)
     EXPECT_THAT(wait, HasSubstr("IOSleep(1);"));
     EXPECT_LT(Index(wait, "if (elapsed >= timeoutNs)"), Index(wait, "return ready();"));
     for (const char *fn : {"bool NativeSwitchBlock::awaitTuningIdle(", "void NativeSwitchBlock::resetLines()",
-                           "void NativeSwitchBlock::setTiming(", "bool NativeSwitchBlock::calibratePads()",
+                           "void NativeSwitchBlock::setTiming(", "bool NativeSwitchBlock::calibratePads(",
                            "void NativeSwitchBlock::powerOnController()"}) {
         EXPECT_THAT(body(fn), HasSubstr("waitControllerCondition(")) << fn;
     }

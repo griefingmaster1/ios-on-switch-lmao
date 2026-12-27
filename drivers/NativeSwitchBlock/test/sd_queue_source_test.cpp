@@ -244,7 +244,7 @@ TEST(SdQueueSource, TrimSetupThroughputSnapshotAndSuspendSync)
     EXPECT_THAT(body("void NativeSwitchBlock::trimSaveFired("), HasSubstr("self->trimStopped"));
     EXPECT_THAT(body("void NativeSwitchBlock::worker("), HasSubstr("requeueStashedLocked("));
     EXPECT_THAT(body("void NativeSwitchBlock::powerOnController()"), HasSubstr("& ~PINMUX_SCHMITT"));
-    EXPECT_THAT(body("void NativeSwitchBlock::resume()"), HasSubstr("calibratePads()"));
+    EXPECT_THAT(body("void NativeSwitchBlock::resume()"), HasSubstr("calibratePads(kPads.at3V3)"));
     EXPECT_THAT(body("IOReturn NativeSwitchBlock::callPlatformFunction("), HasSubstr("switch_platform_halt_type(p2)"));
 }
 

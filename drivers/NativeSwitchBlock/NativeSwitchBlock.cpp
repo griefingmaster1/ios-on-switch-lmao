@@ -81,12 +81,14 @@ uint64_t kvtophys(vm_offset_t va);
 #include "SwitchSdCard.h"
 #include "SwitchSdCardDetect.h"
 #include "SwitchSdClock.h"
+#include "SwitchSdPads.h"
 #include "SwitchSdPipeline.h"
 #include "SwitchSdTrim.h"
 #include "SwitchSdWait.h"
 #include "SwitchSdRing.h"
 #include "SwitchSdFlushPolicy.h"
 #include "SwitchSdCacheHost.h"
+#include "../../kits/SwitchBoard/SwitchBoard.h"
 #include "../../kits/SwitchBootArgs/SwitchBootArgs.h"
 #if SWITCH_STATS_IO
 #include <sys/sysctl.h>
@@ -354,16 +356,14 @@ enum : uint32_t {
 };
 
 // System sleep (hekate sdmmc1_disable_power / _sdmmc_config_sdmmc1 / sdmmc_init): the card's own supply is switched by
-// GPIO PE4 (DMIC3_CLK), its I/O supply is LDO2; U-Boot's card clock is PLLP / 8.5 = 48 MHz (CLK_SOURCE U7.1 divider 15),
-// and B01's SDMMC1 trimmer is 14 (VENDOR_CLOCK 28:24, hekate trim_values_t210b01).
+// GPIO PE4 (DMIC3_CLK), its I/O supply is LDO2; U-Boot's card clock is PLLP / 8.5 = 48 MHz (CLK_SOURCE U7.1 divider 15).
 constexpr unsigned kCardPowerGpio = TEGRA_GPIO(E, 4);
-constexpr uint32_t kPllpDivider48MHz = 15, kTrimB01 = 14;
+constexpr uint32_t kPllpDivider48MHz = 15;
 // MAX77620 LDO2 supplies the SDMMC1 pads (vddio_sdmmc1): LDO2_CFG 0x27, bits 5:0 = (uV - 0.8 V) / 50 mV, bits
 // 7:6 power mode (hekate power/max77620.h:14/144/179, max7762x.c:83).
 constexpr unsigned kPmicBus = 5;
 constexpr uint8_t kPmicAddress = 0x3c, kPmicLdo2 = 0x27, kLdoVoltage = 0x3f, kLdo3V3 = 50, kLdo1V8 = 20;
-// T210B01 SDMMC1 default sampling tap (hekate sdmmc_driver.c:131; U-Boot tegra_mmc.c:540 the same).
-constexpr uint32_t kTapB01 = 11;
+constexpr const SwitchSdPads &kPads = SWITCH_BOARD_T210B01 ? kSwitchSdPadsT210B01 : kSwitchSdPadsT210;
 
 // SDR104 clocks (SwitchSdClock.h), fastest first: 207.36 MHz (PLLC4 N=108, SD spec max <208 MHz) ->
 // 199.68 MHz (PLLC4 N=104) -> 163.20 MHz (PLLP/2.5) -> 99.84 MHz -> 49.92 MHz.
@@ -823,6 +823,7 @@ class NativeSwitchBlock : public IOService {
     bool pllc4Owned = false;
     uint32_t pllc4Config = kSwitchSdPllc4Config200;
     unsigned speed = 0;
+    uint64_t calibratedAtNs = 0;  // setup() and resume(), then the worker
     // System sleep and shutdown: the worker stops between commands while suspended; the card was in 1.8 V signalling
     // at boot (so it is taken back there after SC7); LBA 1 as read at boot, compared after re-initialization.
     bool suspended = false, working = false, lowVoltageBus = false, shutdownDone = false;
@@ -1100,7 +1101,10 @@ class NativeSwitchBlock : public IOService {
     void powerOffNotify();
     int switchFunction(bool set, unsigned group, uint32_t value);
     void setTiming(int uhs, bool highSpeed, int source, uint32_t carDivider, uint32_t divider);
-    bool calibratePads();
+    bool calibratePads(const SwitchSdDrive &drive);
+    void setPadDefaults();
+    bool calibrationDue() const;
+    void recalibrateIfDue();
     bool switchTo1V8(uint8_t ldo2);
     bool enablePllc4(uint32_t targetConfig);
     bool reprogramPllc4(uint32_t targetConfig, int parkUhs);
@@ -2024,6 +2028,7 @@ int NativeSwitchBlock::issue(uint32_t lba, uint32_t sectors, bool write, unsigne
         panic("SwitchSD: command outside its partition lba=%u n=%u write=%d", lba, sectors, write);
     if (window == &filesWindow && !filesPresent())
         return -1;
+    recalibrateIfDue();
     if (!claimBus(write ? SwitchSdUse::kWrite : SwitchSdUse::kRead))
         return 1;
     if (sectors >= kSwitchSdEmcBurstSectors)
@@ -3154,6 +3159,7 @@ void NativeSwitchBlock::launchSlot(PipeSlot &slot)
     slot.issueStep = 0;
     slot.irqStatus = 0;
     slot.irqAt = 0;
+    recalibrateIfDue();
     for (unsigned attempt = 0; attempt < 2; ++attempt) {
         const IOInterruptState istate = IOSimpleLockLockDisableInterrupt(hwLock);
         const SwitchSdBusState state = bus.claim(r32(PRESENT), use);
@@ -3268,9 +3274,12 @@ void NativeSwitchBlock::prepareAndPublishSlot(PipeSlot &slot)
     }
     prepareDirect(slot, b.write);
     slot.preparedCache = true;
+    // The interrupt issues a prepared slot at once, so under constant load only a stashed one, which waits for the
+    // worker to find the pipe empty, leaves a gap to calibrate in.
+    const bool leaveGap = calibrationDue();
     const IOInterruptState istate = IOSimpleLockLockDisableInterrupt(hwLock);
     if (pipe.active) {
-        if (!pipe.active->irqDone) {
+        if (!pipe.active->irqDone && !leaveGap) {
             pipe.prepared = &slot;
         } else {
             pipe.stashed = &slot;
@@ -5746,7 +5755,7 @@ void NativeSwitchBlock::setTiming(int uhs, bool highSpeed, int source, uint32_t 
     const uint16_t clock = r16(CLOCK);
     w16(CLOCK, clock & ~4u);
     w32(VENDOR_TUNING0, r32(VENDOR_TUNING0) & ~(1u << 17));
-    w32(VENDOR_CLOCK, (r32(VENDOR_CLOCK) & ~0xff0000u) | kTapB01 << 16);
+    w32(VENDOR_CLOCK, (r32(VENDOR_CLOCK) & ~0xff0000u) | static_cast<uint32_t>(kPads.tap) << 16);
     resetLines();
     writeHostControl(static_cast<uint8_t>(highSpeed ? (hostControl | 4) : (hostControl & ~4u)));
     if (uhs < 0) {
@@ -5773,16 +5782,49 @@ void NativeSwitchBlock::setTiming(int uhs, bool highSpeed, int source, uint32_t 
         w16(CLOCK, next | 4);
 }
 
-// hekate _sdmmc_autocal_config_offset + _sdmmc_autocal_execute (sdmmc_driver.c:845/178) for SDMMC1
-// at 1.8 V on T210B01: pull-up/down offsets 6/6 (the L4T prod value for every UHS mode,
-// tegra210b01-nx-prods.dtsi), pad comparator powered for the run, and hekate's fixed B01 drive
-// codes (PU 8, PD 8, :151-153) if calibration does not finish in 10 ms. B01 needs no periodic
-// re-calibration (hekate sets periodic_calibration only on T210, :1362-1365).
-bool NativeSwitchBlock::calibratePads()
+// Host defaults hekate's sdmmc_init sets and U-Boot does not (sdmmc_driver.c:1390-1391, 1257): command output enable
+// one cycle late and the band-gap regulator supplying the DLL, then on the T210 the outbound trimmer and the pins (the
+// T210B01's trimmer survives until a controller reset, powerOnController).
+void NativeSwitchBlock::setPadDefaults()
+{
+    w32(IO_SPARE, r32(IO_SPARE) | 1u << 19);
+    w32(VENDOR_IO_TRIM, r32(VENDOR_IO_TRIM) & ~4u);
+    if (!kPads.setsPins)
+        return;
+    w32(VENDOR_CLOCK, (r32(VENDOR_CLOCK) & 0xe0fffffbu) | static_cast<uint32_t>(kPads.trim) << 24);
+    w32(PAD_CONTROL, (r32(PAD_CONTROL) & ~0xfu) | kPads.reference);
+    if (apb) {
+        switch_mmio_write32(apb, APB_SDMMC1_PAD_CONFIG,
+                            (switch_mmio_read32(apb, APB_SDMMC1_PAD_CONFIG) & 0x0fffffffu) | kPads.slew);
+        switch_mmio_write32(apb, PINMUX_SDMMC1, kPads.clockPin);
+        (void)switch_mmio_read32(apb, PINMUX_SDMMC1);
+        IOSleep(1);
+    }
+}
+
+bool NativeSwitchBlock::calibrationDue() const
+{
+    return tuned && switchSdCalibrationDue(kPads, calibratedAtNs, switch_now_ns());
+}
+
+// Worker thread, before it issues a command to a pipe with none in flight. The T210's drive strength follows its
+// temperature, so a card that idled is calibrated once before its next command and an idle one never is. A card still
+// programming (DAT0 held) keeps its clock and is calibrated before a later command.
+void NativeSwitchBlock::recalibrateIfDue()
+{
+    if (calibrationDue() && bus.idle())
+        (void)calibratePads(kPads.at1V8);
+}
+
+// hekate _sdmmc_autocal_config_offset + _sdmmc_autocal_execute (sdmmc_driver.c:845/178) for SDMMC1: the SoC's offsets
+// (SwitchSdPads.h), pad comparator powered for the run, and hekate's fixed drive codes if calibration does not finish
+// in 10 ms.
+bool NativeSwitchBlock::calibratePads(const SwitchSdDrive &drive)
 {
     const uint16_t clock = r16(CLOCK);
     w16(CLOCK, clock & ~4u);
-    w32(AUTOCAL_CONFIG, (r32(AUTOCAL_CONFIG) & 0xffff8080u) | 6u << 8 | 6u);
+    w32(AUTOCAL_CONFIG,
+        (r32(AUTOCAL_CONFIG) & 0xffff8080u) | static_cast<uint32_t>(drive.pullDownOffset) << 8 | drive.pullUpOffset);
     if (!(r32(PAD_CONTROL) & 0x80000000u)) {
         w32(PAD_CONTROL, r32(PAD_CONTROL) | 0x80000000u);
         (void)r16(CLOCK);
@@ -5799,12 +5841,19 @@ bool NativeSwitchBlock::calibratePads()
     if (!done) {
         w32(AUTOCAL_CONFIG, r32(AUTOCAL_CONFIG) & ~(1u << 29));
         switch_mmio_write32(apb, APB_SDMMC1_PAD_CONFIG,
-                            (switch_mmio_read32(apb, APB_SDMMC1_PAD_CONFIG) & 0xf8080fffu) | 0x808u << 12);
+                            (switch_mmio_read32(apb, APB_SDMMC1_PAD_CONFIG) & 0xf8080fffu) |
+                                static_cast<uint32_t>(drive.fallback) << 12);
         (void)switch_mmio_read32(apb, APB_SDMMC1_PAD_CONFIG);
     }
     w32(PAD_CONTROL, r32(PAD_CONTROL) & ~0x80000000u);
-    if (clock & 4)
+    if (clock & 4) {
         w16(CLOCK, r16(CLOCK) | 4);
+        if (kPads.recalibrateNs) {
+            (void)r16(CLOCK);
+            IODelay(1);  // 8 card clocks before the next command
+        }
+    }
+    calibratedAtNs = switch_now_ns();
     return done;
 }
 
@@ -5838,8 +5887,8 @@ bool NativeSwitchBlock::switchTo1V8(uint8_t ldo2)
         switch_mmio_write32(apb, PINMUX_SDMMC1 + pad * 4,
                             switch_mmio_read32(apb, PINMUX_SDMMC1 + pad * 4) | PINMUX_SCHMITT);
     }
-    if (!calibratePads())
-        IOLog("SwitchSD: SDMMC1 pad calibration timed out; fixed B01 drive codes used\n");
+    if (!calibratePads(kPads.at1V8))
+        IOLog("SwitchSD: SDMMC1 pad calibration timed out; fixed drive codes used\n");
     w8(POWER, 0x0a);  // hekate _sdmmc_set_io_power(1.8 V): voltage select, then bus power on
     w8(POWER, 0x0b);
     (void)r16(CLOCK);
@@ -6125,14 +6174,14 @@ bool NativeSwitchBlock::raiseBusSpeed()
     busKHz = divider ? baseKHz / (2 * divider) : baseKHz;
     busMode = "inherited";
     // With switch-no-sd-uhs nothing below runs (no CMD0, no PLLC4, no PMIC access).
-    ddr200Allowed = !switch_boot_flag("switch-no-sd-ddr200");
-    sd208Allowed = !switch_boot_flag("switch-no-sd-208");
+    ddr200Allowed = kPads.overSdr104 && !switch_boot_flag("switch-no-sd-ddr200");
+    sd208Allowed = kPads.overSdr104 && !switch_boot_flag("switch-no-sd-208");
     const char *skip = nullptr;
     uint8_t ldo2 = 0;
     if (switch_boot_flag("switch-no-sd-uhs")) {
         skip = "boot-arg switch-no-sd-uhs";
-    } else if (((switch_mmio_read32(apb, APB_GP_HIDREV) >> 4) & 0xf) < 2) {
-        skip = "not T210B01 (the pad/tap/trim values are B01's)";
+    } else if (!switch_board_soc_matches(switch_mmio_read32(apb, APB_GP_HIDREV))) {
+        skip = "not this build's SoC (the pad/tap/trim values are " SWITCH_BOARD_NAME "'s)";
     } else if (!(r32(CAPABILITIES_HI) & 2)) {
         skip = "controller reports no SDR104";
     } else if (!baseKHz || baseKHz > 50000 || baseKHz < 25000) {
@@ -6173,11 +6222,8 @@ bool NativeSwitchBlock::reinitialize(uint32_t baseKHz, uint8_t ldo2, bool uhs, b
     ddr200 = false;
     speed = 0;
 
-    // Host defaults hekate's sdmmc_init sets and U-Boot does not (sdmmc_driver.c:1390-1391, 1257):
-    // command output enable one cycle late, the band-gap regulator supplying the DLL, and the
-    // SDMMC1 CLK pad's deep loopback that the read sampling path relies on.
-    w32(IO_SPARE, r32(IO_SPARE) | 1u << 19);
-    w32(VENDOR_IO_TRIM, r32(VENDOR_IO_TRIM) & ~4u);
+    setPadDefaults();
+    // The SDMMC1 CLK pad's deep loopback, which the read sampling path relies on (hekate sdmmc_driver.c:1257).
     switch_mmio_write32(apb, APB_SDMMC1_CLK_LOOPBACK, 1);
     // Identification: 1-bit, legacy timing, <= 400 kHz, 1 ms + 74 clocks before the first command.
     writeHostControl(static_cast<uint8_t>(hostControl & ~0x26u));
@@ -6327,7 +6373,7 @@ bool NativeSwitchBlock::reinitialize(uint32_t baseKHz, uint8_t ldo2, bool uhs, b
             error = switchFunction(true, 0, UHS_SDR104);
             if (error || (cmdBuf[16] & 0xf) != UHS_SDR104)
                 fail("CMD6 SDR104", error);
-            // 199.68 MHz, or the first slower clock that tunes (the card stays in SDR104).
+            // kSpeeds' first clock allowed here, or the first slower one that tunes (the card stays in SDR104).
             if (!clockAndTune(0))
                 fail("SDR104 tuning (no window down to 49.92 MHz)", r16(HOST_CONTROL2));
         }
@@ -6432,9 +6478,8 @@ void NativeSwitchBlock::powerOnController()
         panic("SwitchSD: SDMMC1 reset did not complete after sleep");
     }
     bus.reset();
-    w32(IO_SPARE, r32(IO_SPARE) | 1u << 19);
-    w32(VENDOR_IO_TRIM, r32(VENDOR_IO_TRIM) & ~4u);
-    w32(VENDOR_CLOCK, (r32(VENDOR_CLOCK) & 0xe0fffffbu) | kTrimB01 << 24);
+    setPadDefaults();
+    w32(VENDOR_CLOCK, (r32(VENDOR_CLOCK) & 0xe0fffffbu) | static_cast<uint32_t>(kPads.trim) << 24);
     w16(CLOCK, 1u | 0x80u << 8);  // internal clock on, slowest divider until setTiming
     if (!waitControllerCondition(
             [this]() {
@@ -7023,8 +7068,8 @@ void NativeSwitchBlock::resume()
     if (lowVoltageBus && !uhs)
         panic("SwitchSD: PLLC4 does not lock after sleep (PLLC4_BASE 0x%08x)", switch_mmio_read32(car, CAR_PLLC4_BASE));
     (void)reinitialize(PLLP_KHZ * 2 / (kPllpDivider48MHz + 2), 0xc0 | kLdo3V3, uhs, true);
-    if (!lowVoltageBus && apb && !calibratePads())
-        IOLog("SwitchSD: SDMMC1 pad calibration timed out after sleep; fixed B01 drive codes used\n");
+    if (!lowVoltageBus && apb && !calibratePads(kPads.at3V3))
+        IOLog("SwitchSD: SDMMC1 pad calibration timed out after sleep; fixed drive codes used\n");
     uint8_t again[kSector] = {};
     const int step = transfer(1, 1, false, again);
     if (step || memcmp(again, gptHeader, sizeof(again))) {

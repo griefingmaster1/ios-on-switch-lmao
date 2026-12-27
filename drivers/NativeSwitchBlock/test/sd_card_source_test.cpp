@@ -128,6 +128,26 @@ TEST(SdCardSource, Ddr200HasFallbackToSdr104)
     EXPECT_THAT(body("bool NativeSwitchBlock::raiseBusSpeed()"), HasSubstr("switch-no-sd-ddr200"));
 }
 
+// One SoC's pad, tap and trim values on the other corrupt data, so the driver takes them only from SwitchSdPads.h and
+// refuses the other SoC. The card clock stops for a calibration, so only a worker that owns an idle bus runs one, and
+// the interrupt gets no slot to chain while one is due.
+TEST(SdCardSource, PadValuesComeFromTheSocTableAndCalibrationNeedsAnIdleBus)
+{
+    const std::string &source = driver();
+    EXPECT_THAT(source, HasSubstr("SWITCH_BOARD_T210B01 ? kSwitchSdPadsT210B01 : kSwitchSdPadsT210"));
+    EXPECT_THAT(source, Not(HasSubstr("kTapB01")));
+    EXPECT_THAT(source, Not(HasSubstr("kTrimB01")));
+    EXPECT_THAT(body("bool NativeSwitchBlock::raiseBusSpeed()"), HasSubstr("!switch_board_soc_matches("));
+    EXPECT_THAT(body("void NativeSwitchBlock::recalibrateIfDue()"), HasSubstr("calibrationDue() && bus.idle()"));
+    for (const char *fn : {"int NativeSwitchBlock::issue(", "void NativeSwitchBlock::launchSlot("}) {
+        const std::string text = body(fn);
+        EXPECT_LT(Index(text, "recalibrateIfDue();"), Index(text, "laim")) << fn;
+    }
+    EXPECT_THAT(body("void NativeSwitchBlock::emitSlotCommand("), Not(HasSubstr("alibrat")));
+    EXPECT_THAT(body("void NativeSwitchBlock::prepareAndPublishSlot("),
+                HasSubstr("if (!pipe.active->irqDone && !leaveGap)"));
+}
+
 TEST(SdCardSource, ControlCommandsUseDedicatedCommandBuffer)
 {
     EXPECT_THAT(body("bool NativeSwitchBlock::setup()"), HasSubstr("switch_dma_alloc(&cmdMemory, kCmdBytes,"));

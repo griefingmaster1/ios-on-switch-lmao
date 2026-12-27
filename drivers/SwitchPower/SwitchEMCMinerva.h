@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // The Switch v1 (T210, no BPMP firmware): hekate's L4T launch leaves the EMC at 800 MHz and every rate it keeps
-// trained. Boot-arg switch-emc-khz=<kHz> moves it to the table's row at or below that rate with hekate's own Minerva cell
-// (drivers/TegraMinerva) before the fixed-rate setup reads the clock, so display memory admission and the GPU's
-// latency allowances plan at the new rate; a row at 1066 MHz or more then gets the cell's periodic training every
-// 100 ms (and its over-temperature refresh every second) on this work loop, as hekate's GUI runs them. Off unless asked
-// while it is new.
+// trained. Boot-arg switch-emc-khz=<kHz> moves it to the table's row for that rate, or the one below, with hekate's
+// own Minerva cell (drivers/TegraMinerva) before the fixed-rate setup reads the clock, so display memory admission
+// and the GPU's latency allowances plan at the new rate; a row at 1066 MHz or more then gets the cell's periodic
+// training every 100 ms (and its over-temperature refresh every second) on this work loop, as hekate's GUI runs
+// them. Off unless asked while it is new.
 #if SWITCH_BOARD_ICOSA
 
 unsigned SwitchEMC::raiseIcosaEmc(unsigned now)

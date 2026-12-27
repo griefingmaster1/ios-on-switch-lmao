@@ -138,6 +138,11 @@ SD = "//drivers/NativeSwitchBlock:"
         [],
     ),
     (
+        "sd_pads_test",
+        [SD + "SwitchSdPads.h"],
+        [],
+    ),
+    (
         "sd_flush_policy_test",
         [SD + "SwitchSdFlushPolicy.h"],
         [],
