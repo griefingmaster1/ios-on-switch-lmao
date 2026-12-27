@@ -345,7 +345,7 @@ TEST(XnuUiScaleSites24B119, HomeGridIsTheRowOfTheScreenTypeThisScreenGets)
 
     const switch_us_site *site = Named("SpringBoardHome home screen grid 3x5");
     ASSERT_NE(site, nullptr);
-    ASSERT_EQ(site->edits, 2u);
+    ASSERT_EQ(site->edits, 4u);
     const switch_us_edit &root = site->edit[0], &widgets = site->edit[1];
     // _getRootMetrics' iPad rows are 0x90 bytes: the root grid (portrait columns and rows, then landscape) at +0, the
     // grid for pages with widgets (portrait; landscape is its transpose) at +0x48
@@ -358,6 +358,74 @@ TEST(XnuUiScaleSites24B119, HomeGridIsTheRowOfTheScreenTypeThisScreenGets)
     EXPECT_EQ(std::vector<uint8_t>(root.patched, root.patched + root.size), (std::vector<uint8_t>{3, 5, 5, 3}));
     EXPECT_EQ(std::vector<uint8_t>(widgets.patched, widgets.patched + widgets.size), (std::vector<uint8_t>{3, 5}));
     EXPECT_TRUE(site->every_scale);  // as 21H461's grid, which its own pager maps at every scale
+}
+
+TEST(XnuUiScaleSites24B119, OnlyFourHomeColumnsChangeTheInsetsAndWidgetSizes)
+{
+    const switch_us_site *grid = Named("SpringBoardHome home screen grid 3x5");
+    const switch_us_site *sizes = Named("SpringBoardHome widget sizes for four home columns");
+    ASSERT_NE(grid, nullptr);
+    ASSERT_NE(sizes, nullptr);
+    ASSERT_EQ(sizes->edits, 4u);
+    EXPECT_EQ(AddressOf(*grid, grid->edit[2], 0), kDefaultRootMetrics + 0x10e0 + 0x50);
+    EXPECT_EQ(AddressOf(*grid, grid->edit[3], 0), kDefaultRootMetrics + 0x10e0 + 0x70);
+    const uint64_t tables[] = {0x1c61e86c0, 0x1c61e8768, 0x1c61e8810, 0x1c61e88b8};
+    for (unsigned i = 0; i < 4; i++) {
+        EXPECT_EQ(AddressOf(*sizes, sizes->edit[i], 0), tables[i] + 8 * (0x68 - 0x64));
+        EXPECT_EQ(std::memcmp(sizes->edit[i].stock, sizes->edit[i].patched, 32), 0);
+        EXPECT_EQ(switch_us_home_columns_bytes(sizes, i, 3), sizes->edit[i].patched);
+        EXPECT_EQ(switch_us_home_columns_bytes(grid, i, 3), grid->edit[i].patched);
+    }
+    for (unsigned i : {2u, 3u}) {
+        EXPECT_EQ(std::memcmp(grid->edit[i].stock, grid->edit[i].patched, 32), 0);
+    }
+    for (size_t i = 0; i < kCache.count; i++) {
+        const switch_us_site &site = kCache.sites[i];
+        EXPECT_EQ(switch_us_site_needs_four_columns(&site), &site == sizes);
+        for (unsigned edit = 0; edit < site.edits && &site != sizes && &site != grid; edit++) {
+            EXPECT_EQ(switch_us_home_columns_bytes(&site, edit, 4), site.edit[edit].patched);
+        }
+    }
+}
+
+TEST(XnuUiScaleSites24B119, FourHomeColumnsLeaveRoomBetweenWidgetsInBothOrientations)
+{
+    const switch_us_site *grid = Named("SpringBoardHome home screen grid 3x5");
+    const switch_us_site *sizes = Named("SpringBoardHome widget sizes for four home columns");
+    ASSERT_NE(grid, nullptr);
+    ASSERT_NE(sizes, nullptr);
+    constexpr double kIcon = 68, kLabel = 20, kGap = 16, kStatusBar = 28, kDotsToBottom = 139;
+    const double tall = Double(switch_us_home_columns_bytes(sizes, 0, 4)),
+                 extra_large = Double(switch_us_home_columns_bytes(sizes, 1, 4)),
+                 side = Double(switch_us_home_columns_bytes(sizes, 2, 4)),
+                 small = Double(switch_us_home_columns_bytes(sizes, 3, 4));
+    const uint8_t *cells = switch_us_home_columns_bytes(grid, 0, 4);
+    for (const char *name : {"1", "1.25"}) {
+        const switch_ui_scale *scale = switch_ui_scale_named(name);
+        ASSERT_NE(scale, nullptr);
+        for (bool landscape : {false, true}) {
+            SCOPED_TRACE(std::string(name) + (landscape ? " landscape" : " portrait"));
+            const double width = (landscape ? 1280.0 : 720.0) * scale->den / scale->num;
+            const double height = (landscape ? 720.0 : 1280.0) * scale->den / scale->num;
+            const uint8_t *insets = switch_us_home_columns_bytes(grid, landscape ? 3 : 2, 4);
+            const double top = Double(insets), left = Double(insets + 8), bottom = Double(insets + 16),
+                         right = Double(insets + 24);
+            const double across = (width - left - right - kIcon) / (cells[landscape ? 2 : 0] - 1);
+            const double down = (height - top - bottom - kIcon) / (cells[landscape ? 3 : 1] - 1);
+            for (double pitch : {across, down}) {
+                EXPECT_GE(pitch, small + kGap);
+                EXPECT_GE(2 * pitch, side + kGap);
+                EXPECT_GE(3 * pitch, tall + kGap);
+                EXPECT_GE(4 * pitch, extra_large + kGap);
+            }
+            EXPECT_GE(down, kIcon + kLabel);
+            const double overhang = (small - kIcon) / 2;
+            EXPECT_EQ(left, right);
+            EXPECT_GE(left, overhang);
+            EXPECT_GE(top - overhang, kStatusBar);
+            EXPECT_LE(height - bottom + kLabel, height - kDotsToBottom);
+        }
+    }
 }
 
 namespace {
@@ -1305,6 +1373,7 @@ TEST(XnuUiScaleSites24B119, OnlyHardwareAndCompatibilitySitesApplyAtScaleOne)
     for (size_t i = 0; i < kCache.count; i++) {
         const std::string name = switch_ui_scale_sites::NameOf(kCache.sites[i]);
         const bool every_scale = name == "SpringBoardHome home screen grid 3x5" ||
+                                 name == "SpringBoardHome widget sizes for four home columns" ||
                                  name == "SpringBoardHome folder prefetch budget and Today View prefetch dispatch" ||
                                  name == "SpringBoardHome Today View bounded prefetch row range" ||
                                  name == "SpringBoardHome Today View visible and prefetch grid ranges" ||

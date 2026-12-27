@@ -237,6 +237,10 @@ TEST(XnuUiScalePage, FourHomeColumnsChangeOnlyTheHomeGridAndKeepBothOrientations
         const std::vector<uint8_t> grids = {c, 5, 5, landscape_rows};
         std::copy(grids.begin(), grids.end(), want.begin() + root);
         std::copy(grids.begin(), grids.begin() + 2, want.begin() + widgets);
+        for (unsigned i : {2u, 3u}) {
+            const uint8_t *insets = switch_us_home_columns_bytes(grid, i, columns);
+            std::copy(insets, insets + 32, want.begin() + (grid->edit[i].fileoff - ChunkStart(*grid)));
+        }
         const std::vector<uint8_t> got = Page(tree, *grid, src, ChunkStart(*grid));
         EXPECT_EQ(got, want);
         EXPECT_EQ(got[root] * got[root + 1], got[root + 2] * got[root + 3]);

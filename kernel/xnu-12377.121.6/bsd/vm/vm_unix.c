@@ -1982,7 +1982,7 @@ switch_ui_scale_page(const void *src, void *dst, unsigned long long src_offset, 
 			return 0;
 		}
 		if (edit->kind == SWITCH_US_FIXED) {
-			memcpy(patched[i], switch_us_home_grid_bytes(site, i, switch_home_columns()), edit->size);
+			memcpy(patched[i], switch_us_home_columns_bytes(site, i, switch_home_columns()), edit->size);
 		} else if (!switch_ui_scale_edit_bytes(edit->kind, scale, patched[i], edit->size)) {
 			return 0;
 		}
@@ -2037,6 +2037,9 @@ switch_ui_scale_pager(const struct switch_us_site *site, vm_object_t file_object
 		return MEMORY_OBJECT_NULL;  /* not the mapping that holds the site */
 	}
 	if (switch_ui_scale_is_unit(switch_ui_scale()) && !site->every_scale) {
+		return MEMORY_OBJECT_NULL;
+	}
+	if (switch_us_site_needs_four_columns(site) && switch_home_columns() != 4) {
 		return MEMORY_OBJECT_NULL;
 	}
 	for (unsigned i = 0; i < site->edits; i++) {
