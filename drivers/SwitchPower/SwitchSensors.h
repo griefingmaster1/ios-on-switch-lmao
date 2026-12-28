@@ -36,7 +36,7 @@ enum switch_sensor_source {
     SWITCH_SRC_SOC_CPU3,      // cpu3 (+0x120)
     SWITCH_SRC_SOC_GPU,       // gpu (+0x180), in the GM20B
     SWITCH_SRC_SOC_PLLX,      // pllx (+0x1a0), at the CPU PLL, mid-die
-    SWITCH_SRC_TMP451_SOC,    // TMP451 remote channel: the SoC's thermal diode (hekate's -12.5 C offset applied)
+    SWITCH_SRC_TMP451_SOC,    // TMP451 remote channel: the SoC's thermal diode (hekate's offset for the board applied)
     SWITCH_SRC_TMP451_PCB,    // TMP451 local channel: the PCB at the sensor, next to the SoC
     SWITCH_SRC_BATTERY,       // MAX17050 TEMP: the battery pack's thermistor
     SWITCH_SRC_TCAL,          // the PMU's calibration channel: answers the model's reference, so no correction

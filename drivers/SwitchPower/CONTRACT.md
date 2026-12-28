@@ -123,7 +123,7 @@ temperature events off for the boot with one line.
 
 The Switch (T210B01 "Mariko", OLED) measures temperature at: SOC_THERM's six on-die tsensors (**cpu0-cpu3**, one beside
 each A57 core; **gpu**; **pllx**, mid-die at the CPU PLL; T210B01 dropped T210's mem0/mem1), the **TMP451** (remote: the
-SoC's thermal diode, with hekate's -12.5 C offset; local: the PCB at the sensor, next to the SoC), and the **MAX17050**
+SoC's thermal diode, with hekate's -12.5 C offset, none on the v1's T210; local: the PCB at the sensor, next to the SoC), and the **MAX17050**
 fuel gauge's battery-pack thermistor. The BQ24193 charger (REG08 THERM_STAT, REG09 NTC fault bits), the
 MAX77620/MAX77812 PMICs (TJALRM 120/140 C alarm bits) and the BM92T36 USB-PD controller have **no temperature
 readout**, so they back no sensor (making one up from an alarm bit would invent a value).

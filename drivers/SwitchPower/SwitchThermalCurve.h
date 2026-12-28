@@ -13,24 +13,63 @@ struct Profile {
     int32_t trip[kLevels];   // m C
     int32_t hysteresis[kLevels];
     uint16_t pwm[kLevels];  // of 256
+    int32_t budgetSkin;     // the estimate at which SwitchPowerBudget starts slowing the CPU and GPU
+};
+
+struct Board {
+    Profile profiles[2];       // docked, handheld
+    uint8_t remoteOffset[2];   // TMP451 0x11/0x12, on the SoC diode's reading
+    uint8_t remoteThermLimit;  // C, at the TMP451's THERM pin
 };
 
 // Level 1 (trip 36 C, pwm 0) carries 2 C hysteresis so skin readings around 36 C do not flap 0 <-> 1 and wake
 // ALERT repeatedly when fan PWM is unchanged; level 2 drops below 36.1 C cleanly into level 1.
-constexpr Profile kProfiles[] = {
-    {"Console",
-     {7831, 57590},
-     {8051, -45213},
-     {0, 36000, 40000, 43000, 49000, 53000, 70000, 80000, 90000, 100000},
-     {0, 2000, 3900, 2900, 0, 0, 0, 0, 0, 0},
-     {0, 0, 51, 51, 128, 255, 255, 255, 255, 255}},
-    {"Handheld",
-     {9029, 4274},
-     {7176, -33954},
-     {0, 36000, 40000, 43000, 44000, 45000, 46500, 80000, 90000, 100000},
-     {0, 2000, 3900, 2900, 0, 0, 1000, 0, 0, 0},
-     {0, 0, 51, 51, 76, 128, 255, 255, 255, 255}},
+// Each estimate only fits its own board's diode offset.
+constexpr Board kAula = {
+    {{"Console",
+      {7831, 57590},
+      {8051, -45213},
+      {0, 36000, 40000, 43000, 49000, 53000, 70000, 80000, 90000, 100000},
+      {0, 2000, 3900, 2900, 0, 0, 0, 0, 0, 0},
+      {0, 0, 51, 51, 128, 255, 255, 255, 255, 255},
+      46000},
+     {"Handheld",
+      {9029, 4274},
+      {7176, -33954},
+      {0, 36000, 40000, 43000, 44000, 45000, 46500, 80000, 90000, 100000},
+      {0, 2000, 3900, 2900, 0, 0, 1000, 0, 0, 0},
+      {0, 0, 51, 51, 76, 128, 255, 255, 255, 255},
+      46000}},
+    {0xf3, 0x80},
+    99,
 };
+
+// tegra210-odin-common.dtsi. The T210's diode takes no offset (hekate tmp451_init). budgetSkin is where the fan reaches
+// its last step below full, which the SoC diode meets at about 73 C.
+constexpr Board kIcosa = {
+    {{"Console",
+      {6182, 112480},
+      {6396, 119440},
+      {0, 36000, 40000, 43000, 53000, 58000, 70000, 80000, 90000, 100000},
+      {0, 2000, 3900, 2900, 0, 0, 0, 0, 0, 0},
+      {0, 0, 51, 51, 153, 255, 255, 255, 255, 255},
+      58000},
+     {"Handheld",
+      {5464, 174190},
+      {5817, 129580},
+      {0, 36000, 40000, 43000, 48000, 53000, 58000, 60000, 90000, 100000},
+      {0, 2000, 3900, 2900, 0, 4900, 0, 0, 0, 0},
+      {0, 0, 51, 51, 102, 153, 204, 255, 255, 255},
+      58000}},
+    {0, 0},
+    96,
+};
+
+#if SWITCH_BOARD_ICOSA
+constexpr const Board &kBoard = kIcosa;
+#else
+constexpr const Board &kBoard = kAula;
+#endif
 
 inline int skin(const int32_t coefficient[2], int milliC)
 {

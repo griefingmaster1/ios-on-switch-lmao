@@ -16,6 +16,7 @@ switch_power_budget_input coolHandheld()
         .pcb_mc = 35000,
         .gpu_mc = 45000,
         .skin_mc = 36000,
+        .skin_limit_mc = 46000,
         .docked = false,
         .game_mode = false,
         .low_power_mode = false,
@@ -64,13 +65,15 @@ TEST(SwitchPowerBudget, DockedOrGameModeAllowsGpuBoostOnlyWithinThermalHeadroom)
 
 TEST(SwitchPowerBudget, ThermalTiersHaveTwoDegreeHysteresis)
 {
-    EXPECT_EQ(switch_power_budget_tier(0, 71999, 40000), 0u);
-    EXPECT_EQ(switch_power_budget_tier(0, 72000, 40000), 1u);
-    EXPECT_EQ(switch_power_budget_tier(1, 70000, 40000), 1u);
-    EXPECT_EQ(switch_power_budget_tier(1, 69999, 40000), 0u);
-    EXPECT_EQ(switch_power_budget_tier(0, 84000, 40000), 3u);
-    EXPECT_EQ(switch_power_budget_tier(3, 81999, 40000), 2u);
-    EXPECT_EQ(switch_power_budget_tier(0, 50000, 49000), 2u);
+    EXPECT_EQ(switch_power_budget_tier(0, 71999, 40000, 46000), 0u);
+    EXPECT_EQ(switch_power_budget_tier(0, 72000, 40000, 46000), 1u);
+    EXPECT_EQ(switch_power_budget_tier(1, 70000, 40000, 46000), 1u);
+    EXPECT_EQ(switch_power_budget_tier(1, 69999, 40000, 46000), 0u);
+    EXPECT_EQ(switch_power_budget_tier(0, 84000, 40000, 46000), 3u);
+    EXPECT_EQ(switch_power_budget_tier(3, 81999, 40000, 46000), 2u);
+    EXPECT_EQ(switch_power_budget_tier(0, 50000, 49000, 46000), 2u);
+    EXPECT_EQ(switch_power_budget_tier(0, 50000, 57999, 58000), 0u);
+    EXPECT_EQ(switch_power_budget_tier(0, 50000, 58000, 58000), 1u);
 }
 
 TEST(SwitchPowerBudget, LowPowerModeOverridesBoostAndCapsBothDomains)

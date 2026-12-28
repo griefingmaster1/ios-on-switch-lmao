@@ -116,7 +116,9 @@ SwitchMotion's `finishAsyncIdle`, not booted yet. Shift and 123 on the
 keyboard stall the app's main thread for 0.5 to 0.6 s: about 200 keys at 2.7 ms each. NVDEC decoded every HW Test codec up to 4K in a debug build on 27 December, then
 failed eight 1080p and MPEG-2 cases later that day in a release build (NVDEC errors 0x08, 0x1b and 0x28 after 11 to 44
 good frames), with the battery at 44 C while charging and the thermal state at serious. The runs also differ by the
-idle cache change, SDR104 and the MBIST workarounds, so the cause is open. The OLED's boot script and ADT come out
+idle cache change, SDR104 and the MBIST workarounds, so the cause is open. Until 28 December SwitchThermal gave the
+T210 the OLED's TMP451 offset, so the SoC read 12.5 C low, and the OLED's fan curve: the fan first turned at a real
+56 C. It now has L4T's T210 offset and curve (`SwitchThermalCurve.h`, first turn at about 41 C), not booted yet. The OLED's boot script and ADT come out
 byte-identical.
 
 1. **Build host.** A Mac with the pinned Xcode. Nothing below builds without it.

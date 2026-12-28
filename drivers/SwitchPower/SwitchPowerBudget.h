@@ -24,6 +24,7 @@ struct switch_power_budget_input {
     int32_t pcb_mc;
     int32_t gpu_mc;
     int32_t skin_mc;
+    int32_t skin_limit_mc;  // the skin estimate of tier 1, the board's own (SwitchThermalCurve.h budgetSkin)
     bool docked;
     bool game_mode;
     bool low_power_mode;
@@ -46,15 +47,15 @@ static inline bool switch_power_docked(bool display_connected, bool dock_power, 
     return display_connected && dock_power && power_in;
 }
 
-static inline uint8_t switch_power_budget_tier(uint8_t prev, int32_t soc_mc, int32_t skin_mc)
+static inline uint8_t switch_power_budget_tier(uint8_t prev, int32_t soc_mc, int32_t skin_mc, int32_t skin_limit_mc)
 {
     static const int32_t kSocUp[SWITCH_BUDGET_TIER_MAX] = {72000, 78000, 84000};
-    static const int32_t kSkinUp[SWITCH_BUDGET_TIER_MAX] = {46000, 49000, 52000};
+    const int32_t skinUp[SWITCH_BUDGET_TIER_MAX] = {skin_limit_mc, skin_limit_mc + 3000, skin_limit_mc + 6000};
     static const int32_t kHyst = 2000;
     uint8_t tier = prev <= SWITCH_BUDGET_TIER_MAX ? prev : SWITCH_BUDGET_TIER_MAX;
-    while (tier < SWITCH_BUDGET_TIER_MAX && (soc_mc >= kSocUp[tier] || skin_mc >= kSkinUp[tier]))
+    while (tier < SWITCH_BUDGET_TIER_MAX && (soc_mc >= kSocUp[tier] || skin_mc >= skinUp[tier]))
         ++tier;
-    while (tier > 0 && soc_mc < kSocUp[tier - 1] - kHyst && skin_mc < kSkinUp[tier - 1] - kHyst)
+    while (tier > 0 && soc_mc < kSocUp[tier - 1] - kHyst && skin_mc < skinUp[tier - 1] - kHyst)
         --tier;
     return tier;
 }
@@ -66,7 +67,7 @@ static inline void switch_power_budget_step(uint8_t prev_tier, const struct swit
     static const uint32_t kGpuTierKhz[SWITCH_BUDGET_TIER_MAX + 1] = {SWITCH_BUDGET_GPU_STOCK_KHZ,
                                                                      SWITCH_BUDGET_GPU_STOCK_KHZ, 460800u, 153600u};
 
-    const uint8_t tier = switch_power_budget_tier(prev_tier, in->soc_mc, in->skin_mc);
+    const uint8_t tier = switch_power_budget_tier(prev_tier, in->soc_mc, in->skin_mc, in->skin_limit_mc);
     uint32_t cpu = kCpuTierKhz[tier];
     uint32_t gpu = kGpuTierKhz[tier];
     bool boost = false;
@@ -84,7 +85,7 @@ static inline void switch_power_budget_step(uint8_t prev_tier, const struct swit
                 gpu = 384000u;
         }
     } else if (!in->low_power_mode && tier == 0 && (in->docked || in->game_mode) && in->soc_mc < 68000 &&
-               in->gpu_mc < 72000 && in->skin_mc < 44000) {
+               in->gpu_mc < 72000 && in->skin_mc < in->skin_limit_mc - 2000) {
         gpu = SWITCH_BUDGET_GPU_BOOST_KHZ;
         boost = true;
     }

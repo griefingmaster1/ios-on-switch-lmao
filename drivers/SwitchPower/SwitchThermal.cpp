@@ -22,7 +22,7 @@
 //   * Initialized like hekate tmp451_init() (CONFIG 0x80 there: ALERT masked, running, 0..127 C;
 //     0x00 here: ALERT unmasked). Nyx's hw_deinit (BDK_HW_EXTRA_DEINIT) leaves
 //     the sensor in shutdown (tmp451_end, 0xC0), where the registers keep their last value, so it is
-//     always written. Remote offset -12.5 C on T210B01 (hekate 0xF3/0x80; L4T DT offset-hi-res
+//     always written. Remote offset 0 on T210, -12.5 C on T210B01 (hekate 0xF3/0x80; L4T DT offset-hi-res
 //     0xF38 agrees). THERM limits as L4T (DT loc-shutdown-limit 120, ext-shutdown-limit 99, written
 //     by nct1008_{loc,ext}_sensor_init); where THERM goes on this board is unverified.
 //   * Fan (hekate bdk/thermal/fan.c and power/regulator_5v.c, T210B01 path): 5 V battery regulator
@@ -33,8 +33,8 @@
 //     stays on (it also feeds the Joy-Con rails); a stopped fan is PWM always-high, as in hekate.
 //     The fan has no interrupt of its own (tachometer on PS7 is not used).
 //   * Curve: L4T thermal-fan-est (CTCaer switch-l4t-kernel-nvidia drivers/misc/therm_tskin_fan_est.c)
-//     with the OLED's coefficients and profiles (switchroot tegra210b01-fric.dts, hysteresis from
-//     tegra210b01-nx-common.dtsi): skin = max over {SoC, PCB} of (T * a + b * 1000) / 10000 + 500
+//     with each board's coefficients and profiles (SwitchThermalCurve.h; the OLED's from switchroot
+//     tegra210b01-fric.dts, hysteresis from tegra210b01-nx-common.dtsi): skin = max over {SoC, PCB} of (T * a + b * 1000) / 10000 + 500
 //     (m C); the trip level rises when skin reaches a trip and falls below trip - hysteresis; the
 //     fan gets the pwm-fan active_pwm of that level, out of active_pwm_max 256. Console is L4T's
 //     default profile, the one used; Handheld is its quieter-skin, louder-fan one.
@@ -132,7 +132,7 @@
 //     limit is capped at the trip; while waiting to go up again, its low limit is raised to the
 //     re-raise temperature: both edges come by interrupt (the hold-off expiry is a one-shot of the
 //     timer). (L4T reads that trip on SOC_THERM's PLL sensor; this is the TMP451's remote diode with
-//     hekate's -12.5 C offset: close, not identical.) Losing the sensor drops the CPU until it reads again; a
+//     hekate's offset: close, not identical.) Losing the sensor drops the CPU until it reads again; a
 //     step that fails fails that raise (one line), and the next raise runs from the start.
 #include <stdarg.h>
 #include <IOKit/IOLib.h>
@@ -303,8 +303,8 @@ constexpr unsigned kTachMinDrive = 51;
 constexpr uint32_t kTachTimeoutMS = 2000;
 constexpr uint64_t kTachRecheckNS = 15ULL * 1000000000ULL;
 constexpr int kCriticalMilliC = 90000;
+using switch_thermal::kBoard;
 using switch_thermal::kLevels;
-using switch_thermal::kProfiles;
 using switch_thermal::LimitCache;
 using switch_thermal::Profile;
 using switch_thermal::sensorFor;
@@ -384,8 +384,12 @@ volatile uint8_t *mapThermalMmio(volatile uint8_t **cache, uint64_t pa, size_t s
 
 constexpr uint8_t kTmp451Setup[][2] = {
     {ConfigWrite, 0},  // running, ALERT unmasked, 0..127 C
-    {RemoteOffsetHigh, 0xf3}, {RemoteOffsetLow, 0x80},         {RemoteThermLimit, 99},
-    {LocalThermLimit, 120},   {RateWrite, kRateFourPerSecond}, {RemoteHighFraction, 0},
+    {RemoteOffsetHigh, kBoard.remoteOffset[0]},
+    {RemoteOffsetLow, kBoard.remoteOffset[1]},
+    {RemoteThermLimit, kBoard.remoteThermLimit},
+    {LocalThermLimit, 120},
+    {RateWrite, kRateFourPerSecond},
+    {RemoteHighFraction, 0},
     {RemoteLowFraction, 0},
 };
 constexpr unsigned kTmp451SetupCount = sizeof(kTmp451Setup) / sizeof(kTmp451Setup[0]);
@@ -460,7 +464,7 @@ class SwitchThermal : public IOService {
     thread_call_t perfCall = nullptr;
     volatile uint8_t *car = nullptr, *gpio = nullptr, *pinmux = nullptr, *pwm = nullptr, *pmc = nullptr;
     volatile uint8_t *fuse = nullptr, *apbMisc = nullptr;
-    const Profile *profile = &kProfiles[1];
+    const Profile *profile = &kBoard.profiles[1];
     unsigned level = 0, drive = ~0u;
     switch_burst_window alertBurst = {};
     uint64_t tachLastOkNs = 0;
@@ -1541,7 +1545,7 @@ void SwitchThermal::applyGovernor()
 
 void SwitchThermal::selectProfile()
 {
-    const Profile *want = &kProfiles[switch_power_is_docked() ? 0 : 1];
+    const Profile *want = &kBoard.profiles[switch_power_is_docked() ? 0 : 1];
     if (want == profile)
         return;
     const char *was = profile->name;
@@ -1619,6 +1623,7 @@ void SwitchThermal::applyBudget(int soc, int pcb, int estimate)
         .pcb_mc = pcb,
         .gpu_mc = gpuMc,
         .skin_mc = estimate,
+        .skin_limit_mc = profile->budgetSkin,
         .docked = switch_power_is_docked(),
         .game_mode = switch_perf_game_mode(),
         .low_power_mode = switch_perf_low_power_mode(),
