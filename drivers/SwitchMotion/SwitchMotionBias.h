@@ -6,8 +6,11 @@
 // for any length of time. It has no vibration, and its centripetal acceleration (0.13 mg at 0.05 rad/s half a metre from
 // the axis) is under the parts' 0.24 mg LSB. So a still window teaches only the offset perpendicular to its gravity: the
 // gyroscope's mean less the tilt the accelerometer saw over the window. The component along gravity is learned at
-// another attitude, where gravity lies elsewhere in the device frame. A console that only ever rests one way up keeps
-// that one component unlearned, and yaw drifts at its offset while it lies that way.
+// another attitude, where gravity lies elsewhere in the device frame, or from a long rest: a rate about the vertical that
+// holds within 2 mrad/s over 12 s of still windows (40 s once another attitude has taught it) is taken for offset; a
+// knock between them costs only its own window. Without that a console that only ever lies on a table drifts in yaw at
+// its offset, up to 10 dps on an LSM6DS3H, and the Home Screen's parallax drifts with it. A turntable that steady for
+// that long is learned too, until the next long rest.
 //
 // A still window is half a second in which every gyroscope sample stays within 0.01 rad/s of the window's mean (about
 // ten times the parts' noise) and every accelerometer axis within 10 mg of the window's first sample, at 1 g within
@@ -44,6 +47,10 @@ struct SwitchGyroBias {
     static constexpr int64_t kSecondAttitude = kSwitchOne / 4;  // sin^2(30 degrees)
     static constexpr unsigned kFirstWindows = 2;
     static constexpr unsigned kSecondWindows = 4;
+    static constexpr int64_t kRestAgreeMicroRad = 2000;
+    static constexpr int64_t kSameAttitude = kSwitchOne / 1000 * 996;  // cos(5 degrees)
+    static constexpr unsigned kRestWindows = 24;
+    static constexpr unsigned kRestWindowsLearned = 80;
 
     enum class Learned : uint8_t {
         Nothing,
@@ -56,9 +63,8 @@ struct SwitchGyroBias {
 
     void restart()
     {
-        window = {};
-        acquisition = {};
-        previous = {};
+        disturbed();
+        rest = {};
     }
 
     // One gyroscope sample (micro-rad/s) standing for `dtMicros`, with the latest accelerometer sample (micro-g) and its
@@ -67,7 +73,7 @@ struct SwitchGyroBias {
              int64_t limit)
     {
         if (window.samples && (!steady(accel, accelNorm) || !nearMean(gyro)))
-            restart();
+            disturbed();
         if (!window.samples) {
             memcpy(window.firstAccel, accel, sizeof(window.firstAccel));
             if (!steady(accel, accelNorm))
@@ -112,6 +118,14 @@ private:
         int32_t firstAccel[3];
         uint32_t samples, micros;
     };
+
+    // Moved, but in the same session: a rest may go on where it was.
+    void disturbed()
+    {
+        window = {};
+        acquisition = {};
+        previous = {};
+    }
 
     // A still window: its gyroscope mean and the tilt its halves saw (micro-rad/s), whether that tilt stands out of the
     // accelerometer's noise, its gravity direction (Q30) and magnitude (micro-g), its accelerometer sum (micro-g), the
@@ -158,9 +172,18 @@ private:
         int64_t spread[3];
     };
 
+    // Still windows at one attitude whose vertical rates (micro-rad/s) stay near the first one's.
+    struct Rest {
+        int64_t down[3];
+        int64_t first;
+        int64_t sum;
+        unsigned windows;
+    };
+
     Window window = {};
     Acquisition acquisition = {};
     Previous previous = {};
+    Rest rest = {};
 
     static int64_t dot(const int64_t a[3], const int64_t b[3])
     {
@@ -311,8 +334,10 @@ private:
         const int64_t along = dot(rate, m.down);
         if (along > limit / 1000 || along < -limit / 1000) {
             acquisition = {};
+            rest = {};
             return;
         }
+        longRest(along, m.down, bias, limit);
         if (acquire) {
             gather(m, rate, bias, limit);
             return;
@@ -323,6 +348,24 @@ private:
         const int64_t gain = learned == Learned::All ? 16 : 4;
         for (unsigned i = 0; i < 3; ++i)
             bias[i] = clamp(bias[i] + clamp(across[i] * 1000 / gain, kStepNanoRad), limit);
+    }
+
+    // Moves the bias along gravity to the mean vertical rate (micro-rad/s) of a long enough run of still windows.
+    void longRest(int64_t along, const int64_t down[3], int64_t bias[3], int64_t limit)
+    {
+        const int64_t change = along - rest.first;
+        if (!rest.windows || dot(rest.down, down) < kSameAttitude || change > kRestAgreeMicroRad ||
+            change < -kRestAgreeMicroRad)
+            rest = {{down[0], down[1], down[2]}, along, 0, 0};
+        rest.sum += along;
+        ++rest.windows;
+        if (rest.windows < (learned == Learned::All ? kRestWindowsLearned : kRestWindows))
+            return;
+        const int64_t micro[3] = {bias[0] / 1000, bias[1] / 1000, bias[2] / 1000};
+        const int64_t miss = rest.sum / rest.windows - dot(micro, down);
+        for (unsigned i = 0; i < 3; ++i)
+            bias[i] = clamp(bias[i] + ((miss * down[i]) >> kSwitchQ) * 1000, limit);
+        rest = {};
     }
 
     // A tracking window's tilt, where it stands out of the noise: from the still window before it to it when there is

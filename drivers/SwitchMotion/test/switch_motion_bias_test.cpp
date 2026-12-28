@@ -1,6 +1,6 @@
 // SwitchMotionBias.h's gyroscope offset learning through SwitchMotionFusion on the host: an offset at rest is learned
-// perpendicular to gravity at once and along it from a second attitude; turns about the vertical, at any rate, for any
-// time, before or after a rest, and slow tilts are not.
+// perpendicular to gravity at once and along it from a second attitude or a long rest; shorter turns about the vertical,
+// at any rate, before or after a rest, and slow tilts are not.
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -347,6 +347,69 @@ TEST(SwitchMotionBias, MovementBetweenFlatRestsDoesNotTeachTheVertical)
         SimTurn(fusion, down, back, after, 0.1);  // face up again: the gravity correction still cannot see Z
     }
     EXPECT_NEAR(Bias(fusion, 2), 0.003, 0.0002);
+}
+
+// A console that never leaves the table: its yaw, and the parallax SpringBoard draws from it, must come to a stop.
+TEST(SwitchMotionBias, AConsoleThatOnlyLiesFlatStopsTurning)
+{
+    for (const double z : {0.002, 0.03, -0.1, 0.17}) {
+        std::mt19937 random(7);
+        SwitchMotionFusion fusion;
+        UseStBound(fusion);
+        double down[3] = {0, 0, -1};
+        const double offset[3] = {0.03, -0.03, z};
+        NoisyRest(fusion, down, offset, 20.0, kSt208, random);
+        ExpectBias(fusion, offset, 0.0005, "after 20 s flat");
+    }
+}
+
+// Vibration that breaks a window now and then (a fan, a tap on the table) delays the long rest, not starts it over.
+TEST(SwitchMotionBias, KnocksDoNotStartALongRestOver)
+{
+    std::mt19937 random(7);
+    SwitchMotionFusion fusion;
+    UseStBound(fusion);
+    double down[3] = {0, 0, -1};
+    const double offset[3] = {0.002, -0.001, 0.03};
+    for (int knock = 0; knock < 10; ++knock) {
+        NoisyRest(fusion, down, offset, 3.0, kSt208, random);
+        const int32_t accel[3] = {30000, 0, -1000000};
+        const int32_t gyro[3] = {0, 0, 0};
+        fusion.addAccel(accel);
+        fusion.addGyro(gyro, kSt208.periodMicros);
+    }
+    ExpectBias(fusion, offset, 0.0005, "after 30 s flat with a knock every 3 s");
+}
+
+// The offset of a part that warms up on the table after it was learned: found again, but only once the rate has held
+// for longer than the turns above.
+TEST(SwitchMotionBias, ALongFlatRestFindsAChangedOffset)
+{
+    std::mt19937 random(7);
+    SwitchMotionFusion fusion;
+    UseStBound(fusion);
+    double down[3] = {0, 0, -1};
+    const double cold[3] = {0.002, -0.001, 0.003};
+    LearnAll(fusion, down, cold);
+    ASSERT_EQ(fusion.learner.learned, SwitchGyroBias::Learned::All);
+    const double warm[3] = {0.002, -0.001, 0.02};
+    NoisyRest(fusion, down, warm, 35.0, kSt208, random);
+    EXPECT_NEAR(Bias(fusion, 2), cold[2], 0.0005);
+    NoisyRest(fusion, down, warm, 10.0, kSt208, random);
+    ExpectBias(fusion, warm, 0.0005, "after 45 s flat");
+}
+
+// A turntable steady enough to pass for an offset is given back by the next long rest.
+TEST(SwitchMotionBias, ALongSteadyTurnIsUnlearnedByTheNextLongRest)
+{
+    SwitchMotionFusion fusion;
+    UseStBound(fusion);
+    double down[3] = {0, 0, -1};
+    const double offset[3] = {0.002, -0.001, 0.003};
+    const double turn[3] = {0, 0, 0.05};
+    SimTurn(fusion, down, turn, offset, 20.0);
+    SimRest(fusion, down, offset, 20.0);
+    ExpectBias(fusion, offset, 0.0005, "after the turntable stopped");
 }
 
 // At the parts' noise floors, quantised, the windows still agree and the offset is learned, at the fastest and the

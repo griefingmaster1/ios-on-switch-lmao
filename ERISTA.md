@@ -152,11 +152,12 @@ byte-identical.
    the cell's periodic training every 100 ms and its over-temperature refresh every second, as hekate's GUI does.
    Every cell entry runs with interrupts masked (erratum 832075: the cell's register loads are plain). It is opt-in
    until it has held for longer than an evening. A rate within 1% of a row names it. On 27 December `switch-emc-khz=1333000` crashed
-   early in boot with a corrupted framebuffer, and 1600 MHz fails to boot once it switches. The cell writes its 22
+   early in boot with a corrupted framebuffer, and 1600 MHz failed to boot once it switched. The cell writes its 22
    per-channel MRW, VREF and trimmer registers at 0x3000 and 0x4000 from the broadcast EMC base, and only 4 KiB of that
    was mapped. By iOS 27's downward layout of permanent I/O mappings, channel 1's values went to both channels and
    channel 0's to 0x7001A000. `TegraMinervaWindows.h` now maps the EMC and both channels as one window, and with it a
-   v1 booted and ran at 1331.2 MHz the same evening. 1600 MHz has not been tried again. `//drivers/TegraMinerva/test:all` runs the cell over a register file of those windows.
+   v1 booted and ran at 1331.2 MHz the same evening. With `switch-emc-khz=1600000` it then booted and ran without trouble
+   in a first session (no log pulled yet to confirm the rate). `//drivers/TegraMinerva/test:all` runs the cell over a register file of those windows.
 8. **GPU.** VDD_GPU is the MAX77621 at 0x1C (`drivers/TegraGM20B/rail_icosa.c`): MAX77620 GPIO6 high (its enable pin,
    as L4T's probe leaves it), hekate's HOS CONTROL1/2, voltage through VOUT_DVS, on and off with VOUT bit 7. L4T's
    `NA_FREQ_CVB_TABLE` row for speedo ID 3 (810..1150 mV, 921.6 MHz top; `icosa_gpu_table_test`), the GPU speedo
@@ -169,8 +170,10 @@ byte-identical.
 9. **Wi-Fi, Bluetooth, audio, video engines.** Bluetooth needed nothing. Audio: PLLA_MISC0 takes the T210 default
    (0x12000020), not the B01's lock-enable value. After each power-on of the APE partition the driver runs the T210's
    MBIST workaround (without it the AHUB's RAMs can come up corrupted, the likely cause of a loud squeal reported on
-   27 December), and the speakers use L4T's v1 EQ and limiter in the codec. Neither has been heard on a v1 yet.
-   Rotation: the v1's motion sensor is ST's LSM6DS3H, whose mount matrix is X = -y, Y = +x. Wi-Fi
+   27 December), and the speakers use L4T's v1 EQ and limiter in the codec. With both, a v1 played sound
+   without the squeal, after idle too (28 December).
+   Rotation: the v1's motion sensor is ST's LSM6DS3H, whose mount matrix is X = -y, Y = +x. Its
+   gyroscope's offset can reach 10 dps, so `SwitchMotionBias.h` also learns it from a long flat rest. Wi-Fi
    (`drivers/SwitchWLAN/TegraPCIe.cpp`, BCM4356 on port 1, lane pcie-0): the
    T210's UPHY PLL calibration and DCO controls and root port tuning (ECTL, clamp threshold, PCA, ERPT) are nxk's; the
    rest was matched against switchroot Ubuntu's registers read on the test console with Wi-Fi up (2 December):
