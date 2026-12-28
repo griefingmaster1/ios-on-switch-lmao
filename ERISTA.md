@@ -80,7 +80,7 @@ U-Boot prints each refusal on screen. `WRONG_BOARD` means U-Boot's `${t210b01}`/
 New since the hardware runs, and untested on a T210: GPU rail gating at idle, the A57 and MSELECT tuning, compressed
 display surfaces, and the DFLL's exit, which now parks the CPU on `pll_p_out4` (the occasional freeze may be that bug).
 If a boot that used to work fails, try `switch-no-a57-tune`, `switch-no-gpu-compression`, `switch-no-tiled-cache` and
-`switch-no-cde` before digging further.
+`switch-no-cde` before digging further. If part of an app stays black, `switch-no-planes` makes the GPU draw every layer.
 
 The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`SwitchSdPads.h`). Until 27 December the
 driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. It has

@@ -6963,7 +6963,8 @@ extern "C" void native_legacy_gpu_complete(void *display, int status)
 // since on an internal display every rotated detached layer (here: every landscape video) is first copied through
 // it into a destination Core Animation allocates, and what Core Animation does when that copy is refused is not known.
 // The alignment Core Animation sizes those destinations by is VIC's from start (native_planes::kPublishedRowAlignment).
-// Otherwise backboardd keeps CA_DISABLE_DETACHED=1 and nothing changes. One line per call.
+// Otherwise, and with boot-arg switch-no-planes, backboardd keeps CA_DISABLE_DETACHED=1 and nothing changes. One line per
+// call.
 extern "C" bool switch_native_surface_display_ready(void)
 {
     const auto *display = __atomic_load_n(&NativeLegacyDisplay::primaryDisplay, __ATOMIC_ACQUIRE);
@@ -6980,7 +6981,7 @@ extern "C" bool switch_display_landscape_ready(void)
 extern "C" bool native_legacy_detach_ready(void)
 {
     const NativeLegacyDisplay *display = __atomic_load_n(&NativeLegacyDisplay::primaryDisplay, __ATOMIC_ACQUIRE);
-    const bool planes = (display != nullptr) && display->planesReady();
+    const bool planes = (display != nullptr) && display->planesReady() && !switch_boot_flag("switch-no-planes");
     const TegraVICTraits *vic = tegra_vic_ready() ? tegra_vic_traits() : nullptr;
     const bool turns =
         (vic != nullptr) && (vic->rotations & 0x90) == 0x90 && ((vic->yccIn & TEGRA_VIC_YCC_IN_RGB) != 0u);

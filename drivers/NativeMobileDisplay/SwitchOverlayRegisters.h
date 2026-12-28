@@ -184,13 +184,24 @@ void holdPlane(PlaneSet p)
 }
 
 // A set waits only for an overlay latch that is coming (its frame end restages it); with none coming, waiting would
-// hold every later swap's retirement for good, so the overlays that keep it from going out are dropped instead.
+// hold every later swap's retirement for good, so the overlays that keep it from going out are dropped instead. A
+// reservation not answered yet is no such case: its answer restages the set (planeMemoryAnswered), and dropping there
+// would leave a layer under a still UI off the screen until the next swap.
 bool planeHoldForLatch(const PlaneSet &p)
 {
     if (!planeLatch.requested())
         return false;
     holdPlane(p);
     return true;
+}
+
+// The EMC governor answered an overlay's reservation. With a latch coming, that frame end restages the held set.
+void planeMemoryAnswered()
+{
+    if (!planeHeldSet || !planeLatch.mayWrite() || planeLatch.requested() || hwSuspended || scanoutStopped)
+        return;
+    planeHeldSet = false;
+    planeFlipOnly(planeHeld);
 }
 
 void planeDropOverlays(PlaneSet &p, unsigned windows)
@@ -254,8 +265,12 @@ bool planeStage(PlaneSet p, uint32_t &update, uint32_t &request)
     if (!planeReserveBandwidth(p)) {
         if (planeHoldForLatch(p))
             return false;
-        planeDropUntilAdmitted(p);
+        const bool pending = planeReserveAnswer == kDisplayMemoryPending || !planeDropUntilAdmitted(p);
         planeTarget = p;
+        if (pending) {
+            holdPlane(p);
+            return false;
+        }
     }
     PlaneSet commit = p;
     if (!commit.pendingSeq)

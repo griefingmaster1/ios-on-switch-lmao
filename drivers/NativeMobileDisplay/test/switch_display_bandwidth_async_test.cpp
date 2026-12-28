@@ -85,7 +85,7 @@ using Loop = display_test::WorkLoopStub;
 
 struct Display : OSObject, display_test::BandwidthDisplayBase {
     bool kickDeferred = false;
-    unsigned kicks = 0;
+    unsigned kicks = 0, answers = 0;
     Loop loop;
 
     Display()
@@ -117,6 +117,11 @@ struct Display : OSObject, display_test::BandwidthDisplayBase {
     void kickSwapQueue()
     {
         ++kicks;
+    }
+
+    void planeMemoryAnswered()
+    {
+        ++answers;
     }
 
     const void *firstUntaken() const
@@ -198,6 +203,23 @@ TEST_F(AsyncDisplayBandwidth, RefusedReservationIsCachedWithoutReschedulingLoop)
     EXPECT_FALSE(display.planeReserveBandwidth(set));
     EXPECT_FALSE(Display::displayMemoryAsync.call->pending);
     EXPECT_EQ(gEmcCalls.size(), 1u);
+}
+
+// A set held for the answer goes out on a grant and falls back on a refusal, so both reach the display.
+TEST_F(AsyncDisplayBandwidth, AQueuedReservationAnswersPendingAndTheWorkerReportsGrantOrRefusal)
+{
+    for (const int error : {0, -12}) {
+        Display display;
+        const Display::PlaneSet set = overlaySet();
+        gEmcError = error;
+        EXPECT_FALSE(display.planeReserveBandwidth(set));
+        EXPECT_EQ(Display::planeReserveAnswer, Display::kDisplayMemoryPending);
+        EXPECT_EQ(display.answers, 0u);
+        runWorker();
+        EXPECT_EQ(display.answers, 1u);
+        EXPECT_EQ(display.planeReserveBandwidth(set), error == 0);
+        EXPECT_EQ(Display::planeReserveAnswer, error);
+    }
 }
 
 TEST_F(AsyncDisplayBandwidth, UiPlanQueuesAsynchronouslyWithoutBlocking)

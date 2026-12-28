@@ -3,6 +3,12 @@ switch_display::Reservation displayBandwidth;
 switch_display::AdmissionEnvelope planeAdmission;
 switch_display::MemoryEnvelope displayMemory;
 
+// The answer to an overlay's reservation while the EMC governor has yet to decide it: neither granted nor refused.
+static constexpr int kDisplayMemoryPending = -11;
+// What planeReserveBandwidth's last reservation answered. Static: the instance is at the 16 KiB a kalloc_type class may
+// have.
+static inline int planeReserveAnswer = 0;
+
 #if defined(KERNEL) || defined(SWITCH_DISPLAY_ASYNC_EMC)
 struct DisplayMemoryAsync {
     IOSimpleLock *lock;
@@ -135,7 +141,8 @@ void stopDisplayMemoryWorker()
     displayMemoryAsync = {};
 }
 
-// Off Display's workloop: applies desired EMC reservations and kicks the swap queue on commit.
+// Off Display's workloop: applies desired EMC reservations, restages the overlay set held for the answer and kicks the
+// swap queue on commit.
 void displayMemoryWorkerRun()
 {
     for (;;) {
@@ -153,14 +160,15 @@ void displayMemoryWorkerRun()
         const int error = (switch_emc_display_memory_reserve)(&request);
 
         bool again = false;
-        bool notify = false;
+        bool committed = false;
         IOSimpleLockLock(displayMemoryAsync.lock);
+        const bool answered = !displayMemoryAsync.stopping && !displayMemoryAsync.suspending;
         if (!error) {
             displayMemoryAsync.committed = request;
             displayMemoryAsync.committedValid = true;
             displayMemoryAsync.refusedValid = false;
             displayMemoryAsync.lastError = 0;
-            notify = !displayMemoryAsync.stopping && !displayMemoryAsync.suspending;
+            committed = true;
         } else {
             displayMemoryAsync.refused = request;
             displayMemoryAsync.refusedValid = true;
@@ -171,19 +179,20 @@ void displayMemoryWorkerRun()
             displayMemoryAsync.scheduled = false;
         IOSimpleLockUnlock(displayMemoryAsync.lock);
 
-        if (notify) {
+        if (answered) {
             using Self = decltype(this);
             if (auto *loop = getWorkLoop()) {
                 loop->runAction(
-                    [](OSObject *owner, void *, void *, void *, void *) -> IOReturn {
+                    [](OSObject *owner, void *granted, void *, void *, void *) -> IOReturn {
                         auto *self = static_cast<Self>(owner);
-                        if (self->kickDeferred) {
+                        self->planeMemoryAnswered();
+                        if (granted && self->kickDeferred) {
                             self->kickDeferred = false;
                             self->kickSwapQueue();
                         }
                         return kIOReturnSuccess;
                     },
-                    this);
+                    this, committed ? this : nullptr);
             }
         }
         if (!again)
@@ -222,7 +231,7 @@ int reserveDisplayMemory(const switch_display_memory_head *head)
             result = displayMemoryAsync.lastError ? displayMemoryAsync.lastError : -1;
         } else {
             enqueueDisplayMemoryLocked(*head, schedule);
-            result = -11;
+            result = kDisplayMemoryPending;
         }
     } else {
         if (!displayMemoryAsync.committedValid || !displayMemoryHeadSame(displayMemoryAsync.committed, *head))
@@ -445,6 +454,7 @@ bool planeWindowsMemory(const PlaneSet &set, switch_display_memory_window memory
 
 bool planeReserveBandwidth(const PlaneSet &p, bool sync = false)
 {
+    planeReserveAnswer = 0;
     if (!p.on() && p.landscape == landscapeOn())
         return true;
     uint32_t width = 0, height = 0;
@@ -470,7 +480,8 @@ bool planeReserveBandwidth(const PlaneSet &p, bool sync = false)
     }
     const uint64_t bytes = switch_display::transitionPeak(ui, windows[0], count, windows[1], count);
     return displayMemory.armWindows(memory, bytes, [this, sync](const switch_display_memory_head *head) {
-        return sync ? reserveDisplayMemorySync(head) : reserveDisplayMemory(head);
+        planeReserveAnswer = sync ? reserveDisplayMemorySync(head) : reserveDisplayMemory(head);
+        return planeReserveAnswer;
     }) && displayBandwidth.raise(bytes, bandwidthRecorded);
 }
 

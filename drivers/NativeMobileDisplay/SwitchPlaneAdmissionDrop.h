@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // A set of two overlays the display's memory admission refuses, with no latch coming to restage it: drop the heavier
 // overlay by scanout demand first, then try the other if admission still refuses (e.g. a rotated window's buffering
-// limit), and only drop both when neither fits alone.
-void planeDropUntilAdmitted(PlaneSet &p)
+// limit), and only drop both when neither fits alone. False: the overlay left waits for its own admission's answer.
+bool planeDropUntilAdmitted(PlaneSet &p)
 {
     if (p.window[0].on && p.window[1].on) {
         const unsigned heavier =
@@ -12,11 +12,13 @@ void planeDropUntilAdmitted(PlaneSet &p)
             const unsigned drop = order[i];
             PlaneSet one = p;
             one.window[drop] = {};
-            if (planeReserveBandwidth(one)) {
+            const bool admitted = planeReserveBandwidth(one);
+            if (admitted || planeReserveAnswer == kDisplayMemoryPending) {
                 planeDropOverlays(p, 1u << drop);
-                return;
+                return admitted;
             }
         }
     }
     planeDropOverlays(p, 3);
+    return true;
 }

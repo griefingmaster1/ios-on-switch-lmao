@@ -315,6 +315,59 @@ TEST(OverlayRegisters, BandwidthRefusalWithNoLatchComingArmsTheOverlaysOffInstea
     EXPECT_EQ(display.stPlaneDropped, 1u);
 }
 
+// A still UI brings no later swap, so an overlay dropped for an unanswered reservation would stay a black hole.
+TEST(OverlayRegisters, AReservationNotAnsweredYetHoldsTheOverlayAndItsAnswerArmsIt)
+{
+    Display display;
+    display.stats = true;
+    reserveError = Display::kDisplayMemoryPending;
+    EXPECT_FALSE(display.stage(video(native_planes::kBt709)));
+    EXPECT_TRUE(display.planeHeldSet);
+    EXPECT_FALSE(display.planeLatch.requested());
+    EXPECT_EQ(display.stPlaneDropped, 0u);
+
+    reserveError = 0;
+    display.planeMemoryAnswered();
+    EXPECT_FALSE(display.planeHeldSet);
+    ASSERT_TRUE(display.planeLatch.requested());
+    EXPECT_TRUE(display.planeSetOf(display.planeLatch.armed).window[0].on);
+    EXPECT_EQ(display.stPlaneDropped, 0u);
+}
+
+TEST(OverlayRegisters, ARefusalAfterAnUnansweredReservationDropsTheOverlayAndStillGoesOut)
+{
+    Display display;
+    display.stats = true;
+    ASSERT_TRUE(display.stage(video(native_planes::kBt601)));
+    display.latch();
+    reserveError = Display::kDisplayMemoryPending;
+    auto next = video(native_planes::kBt709, 2);
+    next.seq = 2;
+    EXPECT_FALSE(display.stage(next));
+    ASSERT_TRUE(display.planeHeldSet);
+
+    reserveError = -1;
+    display.planeMemoryAnswered();
+    EXPECT_FALSE(display.planeHeldSet);
+    ASSERT_TRUE(display.planeLatch.requested());
+    EXPECT_FALSE(display.planeSetOf(display.planeLatch.armed).on());
+    EXPECT_EQ(display.planeSetOf(display.planeLatch.armed).seq, 2u);
+    EXPECT_EQ(display.stPlaneDropped, 1u);
+}
+
+TEST(OverlayRegisters, AnAnswerLeavesAHeldSetToALatchThatIsStillComing)
+{
+    Display display;
+    ASSERT_TRUE(display.stage(video(native_planes::kBt709)));
+    auto moved = video(native_planes::kBt709, 2);
+    moved.seq = 2;
+    moved.window[0].image.position = (100u << 16) | 40;
+    EXPECT_FALSE(display.stage(moved));
+    ASSERT_TRUE(display.planeHeldSet);
+    display.planeMemoryAnswered();
+    EXPECT_TRUE(display.planeHeldSet);
+}
+
 // Two overlays over the budget with no latch coming: the heavier goes, the lighter one stays on window B.
 TEST(OverlayRegisters, BandwidthRefusalOfTwoOverlaysDropsOnlyTheHeavierWhenOneFits)
 {

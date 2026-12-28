@@ -52,7 +52,7 @@ struct OverlayDisplayBase : DcRegConstants {
     Commits planeLatch;
     PlaneSet planeTarget = {}, planeHeld = {};
     bool planeHeldSet = false, planeBlending = false, planeFiltersWritten[2] = {};
-    bool stats = false, gpuScanout = false, planesOn = true;
+    bool stats = false, gpuScanout = false, planesOn = true, hwSuspended = false, scanoutStopped = false;
     int planeCsc[2][2] = {{-1, -1}, {-1, -1}};
     uint32_t planeBlendSaved[3] = {}, pitchActControl = UINT32_MAX;
     uint64_t planeRequestedAt = 0, frameEnds = 10;
