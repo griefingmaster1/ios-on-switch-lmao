@@ -108,10 +108,11 @@ the Home Screen with the first-boot arguments; by 3 December the GPU (768 MHz), 
 Bluetooth, rotation and USB to a Mac work, booted with `-v switch-no-sleep switch-no-nvdec switch-no-wlan`. Wi-Fi
 came up on two cold boots out of two on 27 December. Open: the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional
 freeze of the DFLL's closed loop (then `switch-no-dfll`), USB host mode and the audio squeal of phase 9. The
-first boot and a reboot went through on 28 December with the fix for backboardd's 3-7 GB of unretired boot screen frames
-(`completionLook`), its memory not measured yet. One earlier second boot stopped before launchd wrote its log, cause
-unknown. Rotation still goes some time into a boot: on 27 December the LSM6DS3H raised no data-ready for a second,
-8 minutes in at 26 Hz, and motion stayed off. SwitchMotion now logs the part's registers when that happens. Shift and 123 on the
+first boot and a reboot went through on 27 December with the fix for the unretired boot screen frames
+(`completionLook`): backboardd held 143 MB where it had reached 7 GB. One earlier second boot stopped before launchd
+wrote its log, cause unknown. Rotation used to go within minutes, mostly on waking the screen: a client's rate change
+that landed during a sample left the data-ready interrupt masked, and the watchdog took that for a dead sensor. Fixed in
+SwitchMotion's `finishAsyncIdle`, not booted yet. Shift and 123 on the
 keyboard stall the app's main thread for 0.5 to 0.6 s: about 200 keys at 2.7 ms each. NVDEC decoded every HW Test codec up to 4K in a debug build on 27 December, then
 failed eight 1080p and MPEG-2 cases later that day in a release build (NVDEC errors 0x08, 0x1b and 0x28 after 11 to 44
 good frames), with the battery at 44 C while charging and the thermal state at serious. The runs also differ by the

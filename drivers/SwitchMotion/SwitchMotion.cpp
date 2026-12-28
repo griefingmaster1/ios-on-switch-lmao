@@ -1458,9 +1458,9 @@ void SwitchMotion::finishAsyncIdle()
         pendingApply = false;
         pendingAllowStepDown = false;
         apply(allow);
-        return;
     }
-    if (converting && !suspended && !broken)
+    // apply() may have had nothing to program (a step-down held off, an unchanged rate): the sample's mask is still on.
+    if (asyncMode == AsyncMode::Idle && converting && !suspended && !broken)
         irq->enable();
 }
 

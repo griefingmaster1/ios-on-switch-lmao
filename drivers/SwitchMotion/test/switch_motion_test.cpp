@@ -1874,6 +1874,41 @@ TEST(SwitchMotion, GiveUpDuringSuspendWakesWaiterAndNeverSubmitsAfterSpiSuspend)
     }
 }
 
+// A client's request that lands while a sample's transfer is in flight, whatever it changes.
+TEST(SwitchMotion, ARequestDuringASampleNeverLeavesDataReadyMasked)
+{
+    struct Request {
+        const char *name;
+        SwitchHIDKind kind;
+        uint32_t us;
+    };
+
+    const Request requests[] = {
+        {"the same rate again", kSwitchHIDAccelerometer, 10000},
+        {"a slower accelerometer", kSwitchHIDAccelerometer, 40000},
+        {"a faster accelerometer", kSwitchHIDAccelerometer, 5000},
+        {"the gyroscope gone", kSwitchHIDGyro, 0},
+        {"a faster gyroscope", kSwitchHIDGyro, 5000},
+    };
+    for (const Request &request : requests) {
+        Lsm6ds3h chip;
+        ASSERT_TRUE(start(chip));
+        setInterval(kSwitchHIDAccelerometer, 10000);
+        setInterval(kSwitchHIDGyro, 10000);
+        gNow += 200000000;
+        const int16_t accel[3] = {100, -200, 4096}, gyro[3] = {1, 2, 3};
+        gDeferAsyncSpi = true;
+        chip.produce(accel, gyro);
+        ASSERT_EQ(deliver(), 1u);
+        ASSERT_FALSE(dataReady()->enabled);
+        setInterval(request.kind, request.us);
+        gDeferAsyncSpi = false;
+        pumpDeferredSpi();
+        EXPECT_TRUE(dataReady()->enabled) << request.name;
+        teardown();
+    }
+}
+
 TEST(SwitchMotion, SilentStPartIsLoggedWithItsRegisters)
 {
     for (const bool lostSetup : {false, true}) {
