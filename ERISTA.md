@@ -150,10 +150,13 @@ byte-identical.
    register bases mapped) on the CPU: boot-arg `switch-emc-khz=1600000` makes SwitchEMC's fixed-rate setup switch to
    that row first (refused unless the row is trained and VDD_CORE, hekate's 1125 mV, meets its `min_volt`), then run
    the cell's periodic training every 100 ms and its over-temperature refresh every second, as hekate's GUI does.
-   Every cell entry runs with interrupts masked (erratum 832075: the cell's register loads are plain). It is
-   opt-in and not safe yet. An earlier report here of 1333 MHz running stably was wrong: that console's power.log shows
-   it asked for 1331000 and stayed at 800 MHz. On 27 December a v1 set to `switch-emc-khz=1333000` crashed early in boot
-   with a corrupted framebuffer, and 1600 MHz fails to boot once it switches. A rate within 1% of a row names it. `//drivers/TegraMinerva/test:tegra_minerva_table_test`.
+   Every cell entry runs with interrupts masked (erratum 832075: the cell's register loads are plain). It is opt-in
+   until it has held on hardware. A rate within 1% of a row names it. On 27 December `switch-emc-khz=1333000` crashed
+   early in boot with a corrupted framebuffer, and 1600 MHz fails to boot once it switches. The cell writes its 22
+   per-channel MRW, VREF and trimmer registers at 0x3000 and 0x4000 from the broadcast EMC base, and only 4 KiB of that
+   was mapped. By iOS 27's downward layout of permanent I/O mappings, channel 1's values went to both channels and
+   channel 0's to 0x7001A000. `TegraMinervaWindows.h` now maps the EMC and both channels as one window; no console has
+   booted with it yet. `//drivers/TegraMinerva/test:all` runs the cell over a register file of those windows.
 8. **GPU.** VDD_GPU is the MAX77621 at 0x1C (`drivers/TegraGM20B/rail_icosa.c`): MAX77620 GPIO6 high (its enable pin,
    as L4T's probe leaves it), hekate's HOS CONTROL1/2, voltage through VOUT_DVS, on and off with VOUT bit 7. L4T's
    `NA_FREQ_CVB_TABLE` row for speedo ID 3 (810..1150 mV, 921.6 MHz top; `icosa_gpu_table_test`), the GPU speedo

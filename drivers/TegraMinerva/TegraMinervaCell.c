@@ -21,7 +21,7 @@ _Static_assert(__builtin_offsetof(emc_table_t, periodic_training) == TEGRA_MINER
 
 void minerva_entry(mtc_config_t *mtc_cfg, bdk_params_t *bp);
 
-volatile unsigned char *tegra_minerva_base[8];
+volatile unsigned char *tegra_minerva_base[TEGRA_MINERVA_BASES];
 const unsigned char tegra_minerva_no_builtin_table[1];
 
 static mtc_config_t cfg;

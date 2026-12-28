@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// hekate's Minerva cell switching between two rows over a register file: each of TegraMinervaWindows.h's windows with
+// inaccessible pages on both sides, so an access outside the driver's mappings faults here instead of landing in
+// whatever the kernel mapped next to them.
+#include "drivers/TegraMinerva/TegraMinervaCell.h"
+#include "drivers/TegraMinerva/TegraMinervaTable.h"
+#include "drivers/TegraMinerva/TegraMinervaWindows.h"
+#include "drivers/TegraMinerva/test/minerva_rows.h"
+
+#include <gtest/gtest.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <thread>
+#include <vector>
+
+namespace {
+
+constexpr uint32_t kTimerUs = 0x10;
+constexpr uint32_t kPllmBase = 0x90, kPllmbBase = 0x5e8, kPllLock = 1u << 27;
+constexpr uint32_t kEmcMrr = 0xec, kEmcCfgDigDll = 0x2bc, kEmcDigDllStatus = 0x2c4, kEmcFbioCfg5 = 0x104,
+                   kEmcFbioCfg7 = 0x584;
+constexpr uint32_t kMcEmemAdrCfg = 0x54;
+constexpr size_t kGuard = 64 * 1024;
+
+class Registers {
+public:
+    Registers()
+    {
+        volatile unsigned char *window[TEGRA_MINERVA_EMC + 1];
+        const size_t page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+        for (unsigned i = 0; i <= TEGRA_MINERVA_EMC; i++) {
+            const size_t size = (tegra_minerva_windows[i].size + page - 1) / page * page;
+            void *area = mmap(nullptr, size + 2 * kGuard, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
+            EXPECT_NE(area, MAP_FAILED);
+            auto *bytes = static_cast<unsigned char *>(area) + kGuard;
+            EXPECT_EQ(mprotect(bytes, size, PROT_READ | PROT_WRITE), 0);
+            window[i] = bytes;
+            areas.push_back({area, size + 2 * kGuard});
+        }
+        tegra_minerva_set_bases(tegra_minerva_base, window);
+
+        at(TEGRA_MINERVA_MC, kMcEmemAdrCfg) = 1;  // two ranks
+        at(TEGRA_MINERVA_EMC, kEmcFbioCfg5) = 1;  // LPDDR4
+        at(TEGRA_MINERVA_EMC, kEmcFbioCfg7) = 7;  // both channels
+        at(TEGRA_MINERVA_EMC, kEmcDigDllStatus) = 1u << 17 | 1u << 15;
+        hardware = std::thread([this] {
+            while (!done.load(std::memory_order_relaxed)) {
+                at(TEGRA_MINERVA_TMR, kTimerUs) = at(TEGRA_MINERVA_TMR, kTimerUs) + 1;
+                for (const uint32_t pll : {kPllmBase, kPllmbBase}) {
+                    const uint32_t base = at(TEGRA_MINERVA_CAR, pll);
+                    if (base && !(base & kPllLock))
+                        at(TEGRA_MINERVA_CAR, pll) = base | kPllLock;
+                }
+                at(TEGRA_MINERVA_EMC1, kEmcCfgDigDll) = at(TEGRA_MINERVA_EMC, kEmcCfgDigDll);
+                // A mode register read's answer. EMC_STATUS never says it is there, so the cell waits its full 2000 us
+                // of the timer above, which this loop runs.
+                for (const unsigned channel : {TEGRA_MINERVA_EMC, TEGRA_MINERVA_EMC1})
+                    at(channel, kEmcMrr) = at(channel, kEmcMrr) | 0x0101u;
+            }
+        });
+    }
+
+    Registers(const Registers &) = delete;
+    Registers &operator=(const Registers &) = delete;
+
+    ~Registers()
+    {
+        done = true;
+        hardware.join();
+        for (const auto &[area, size] : areas)
+            munmap(area, size);
+    }
+
+    static volatile uint32_t &at(unsigned base, uint32_t offset)
+    {
+        return *reinterpret_cast<volatile uint32_t *>(tegra_minerva_base[base] + offset);
+    }
+
+private:
+    std::vector<std::pair<void *, size_t>> areas;
+    std::atomic<bool> done{false};
+    std::thread hardware;
+};
+
+struct Table {
+    alignas(64) uint8_t bytes[2 * TEGRA_MINERVA_ROW_BYTES] = {};
+
+    Table()
+    {
+        minerva_row_fill(bytes, 800000, 0x80188000, 0);
+        minerva_row_fill(bytes + TEGRA_MINERVA_ROW_BYTES, 1331200, 0x80188000, 0);
+    }
+};
+
+TEST(TegraMinervaCell, ASwitchGivesEachChannelItsOwnTrimmers)
+{
+    const Registers registers;
+    Table table;
+    ASSERT_EQ(tegra_minerva_cell_setup(table.bytes, 2, 800000), 0);
+    ASSERT_EQ(tegra_minerva_cell_switch(1331200), 0);
+    EXPECT_EQ(tegra_minerva_cell_rate(), 1331200u);
+
+    minerva_per_channel want[MINERVA_PER_CHANNEL];
+    minerva_row_per_channel(table.bytes + TEGRA_MINERVA_ROW_BYTES, want);
+    for (const auto &reg : want) {
+        const bool second = reg.offset >= TEGRA_MINERVA_EMC1_OFFSET;
+        EXPECT_EQ(Registers::at(second ? TEGRA_MINERVA_EMC1 : TEGRA_MINERVA_EMC0, reg.offset & 0xfffu), reg.value)
+            << "EMC" << second << " register 0x" << std::hex << (reg.offset & 0xfffu);
+    }
+}
+
+TEST(TegraMinervaCell, PeriodicTrainingAndTemperatureStayInsideTheWindows)
+{
+    const Registers registers;
+    Table table;
+    minerva_row_fill(table.bytes + TEGRA_MINERVA_ROW_BYTES, 1331200, 0x80188000, 1);
+    ASSERT_EQ(tegra_minerva_cell_setup(table.bytes, 2, 800000), 0);
+    ASSERT_EQ(tegra_minerva_cell_switch(1331200), 0);
+    tegra_minerva_cell_periodic();
+    tegra_minerva_cell_temp();
+    EXPECT_EQ(tegra_minerva_cell_rate(), 1331200u);
+}
+
+TEST(TegraMinervaWindows, TheChannelsAreWhereTheBroadcastBaseReachesThem)
+{
+    const auto &emc = tegra_minerva_windows[TEGRA_MINERVA_EMC];
+    EXPECT_EQ(emc.pa + TEGRA_MINERVA_EMC0_OFFSET, 0x7001e000u);
+    EXPECT_EQ(emc.pa + TEGRA_MINERVA_EMC1_OFFSET, 0x7001f000u);
+    EXPECT_EQ(emc.pa + emc.size, 0x70020000u);
+}
+
+}  // namespace

@@ -9,12 +9,14 @@
 #ifndef TEGRA_MINERVA_CELL_H
 #define TEGRA_MINERVA_CELL_H
 
+#include "TegraMinervaWindows.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 // The cell's register bases (TMR, CAR, APB_MISC, FUSE, MC, EMC, EMC0, EMC1), mapped before any call.
-extern volatile unsigned char *tegra_minerva_base[8];
+extern volatile unsigned char *tegra_minerva_base[TEGRA_MINERVA_BASES];
 
 // Hand the cell `rows` rows of the trained table at `table` (4928 bytes each, kept for the kernel's life: periodic
 // training writes its results into the row) with the EMC at `from_khz`, a row's rate. 0, or -1 when no row has it.

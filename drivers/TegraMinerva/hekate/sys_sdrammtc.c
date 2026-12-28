@@ -1054,6 +1054,13 @@ static u32 _div_o3(u32 a, u32 b)
 		return result;
 }
 
+/* Switch: a T210 CPU's and the BPMP's own answer for x / 0, which the clock tree updates that read no MRR ask for and
+ * then ignore; in C that division lets clang drop the code around it. */
+static u32 _div_or_0(u32 a, u32 b)
+{
+	return b ? a / b : 0;
+}
+
 static u32 _actual_osc_clocks(u32 in)
 {
 	u32 actual_clock;
@@ -1568,7 +1575,7 @@ static u32 _minerva_update_clock_tree_delay(emc_table_t *src_emc_entry, emc_tabl
 		}
 	}
 
-	cval = tval / (src_rate_mhz * temp_ch0_0);
+	cval = _div_or_0(tval, src_rate_mhz * temp_ch0_0);
 	switch (update_type)
 	{
 	case DVFS_PT1:
@@ -1604,7 +1611,7 @@ static u32 _minerva_update_clock_tree_delay(emc_table_t *src_emc_entry, emc_tabl
 		dst_emc_entry->current_dram_clktree_c0d0u0 = dst_emc_entry->ptfv_list.ptfv_dqsosc_movavg_c0d0u0 / 100;
 
 calc_td0_0:
-	cval = tval / (src_rate_mhz * temp_ch0_1);
+	cval = _div_or_0(tval, src_rate_mhz * temp_ch0_1);
 	switch (update_type)
 	{
 	case DVFS_PT1:
@@ -1643,7 +1650,7 @@ calc_td0_0:
 calc_td1_0:
 	if (channel1_enabled)
 	{
-		cval = tval / (src_rate_mhz * temp_ch1_0);
+		cval = _div_or_0(tval, src_rate_mhz * temp_ch1_0);
 		switch (update_type)
 		{
 		case DVFS_PT1:
@@ -1680,7 +1687,7 @@ calc_td1_0:
 			dst_emc_entry->current_dram_clktree_c1d0u0 = dst_emc_entry->ptfv_list.ptfv_dqsosc_movavg_c1d0u0 / 100;
 
 calc_td1_1:
-		cval = tval / (src_rate_mhz * temp_ch1_1);
+		cval = _div_or_0(tval, src_rate_mhz * temp_ch1_1);
 		switch (update_type)
 		{
 		case DVFS_PT1:
@@ -1746,7 +1753,7 @@ calc_dev2:
 		}
 	}
 
-	cval = tval / (src_rate_mhz * temp_ch0_0);
+	cval = _div_or_0(tval, src_rate_mhz * temp_ch0_0);
 	switch (update_type )
 	{
 	case DVFS_PT1:
@@ -1783,7 +1790,7 @@ calc_dev2:
 		dst_emc_entry->current_dram_clktree_c0d1u0 = dst_emc_entry->ptfv_list.ptfv_dqsosc_movavg_c0d1u0 / 100;
 
 calc_tmp_td0_1:
-	cval = tval / (src_rate_mhz * temp_ch0_1);
+	cval = _div_or_0(tval, src_rate_mhz * temp_ch0_1);
 	switch (update_type)
 	{
 	case DVFS_PT1:
@@ -1822,7 +1829,7 @@ calc_tmp_td0_1:
 calc_tmp_td1_0:
 	if (channel1_enabled)
 	{
-		cval = tval / (src_rate_mhz * temp_ch1_0);
+		cval = _div_or_0(tval, src_rate_mhz * temp_ch1_0);
 		switch (update_type)
 		{
 		case DVFS_PT1:
@@ -1859,7 +1866,7 @@ calc_tmp_td1_0:
 			dst_emc_entry->current_dram_clktree_c1d1u0 = dst_emc_entry->ptfv_list.ptfv_dqsosc_movavg_c1d1u0 / 100;
 
 calc_tmp_td1_1:
-		cval = tval / (src_rate_mhz * temp_ch1_1);
+		cval = _div_or_0(tval, src_rate_mhz * temp_ch1_1);
 		switch (update_type)
 		{
 		case DVFS_PT1:

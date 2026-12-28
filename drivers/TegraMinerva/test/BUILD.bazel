@@ -1,8 +1,9 @@
-# drivers/TegraMinerva on the host: TegraMinervaTable.h over rows laid out as hekate's L4T launch leaves them.
+# drivers/TegraMinerva on the host: TegraMinervaTable.h over rows laid out as hekate's L4T launch leaves them, and
+# hekate's cell over a register file the size of the driver's mappings.
 #
 #   bazel test //drivers/TegraMinerva/test:all
 load("//bazel/lint:defs.bzl", "lint_files")
-load("//bazel/testing:defs.bzl", "host_test")
+load("//bazel/testing:defs.bzl", "host_library", "host_test")
 
 lint_files()
 
@@ -12,4 +13,42 @@ host_test(
         "tegra_minerva_table_test.cpp",
         "//drivers/TegraMinerva:TegraMinervaTable.h",
     ],
+)
+
+# hekate's cell as the kernel builds it: no warnings asked of it, and no sanitizers (its arithmetic wraps as on the
+# BPMP). An access outside the mappings faults on the register file's guard pages instead.
+host_library(
+    name = "cell",
+    srcs = [
+        "minerva_rows.c",
+        "//drivers/TegraMinerva:TegraMinervaCell.c",
+        "//drivers/TegraMinerva:hekate/sys_sdrammtc.c",
+    ],
+    hdrs = [
+        "minerva_rows.h",
+        "//drivers/TegraMinerva:TegraMinervaCell.h",
+        "//drivers/TegraMinerva:TegraMinervaTable.h",
+        "//drivers/TegraMinerva:TegraMinervaWindows.h",
+        "//drivers/TegraMinerva:hekate/mtc.h",
+        "//drivers/TegraMinerva:hekate/mtc_mc_emc_regs.h",
+        "//drivers/TegraMinerva:hekate/mtc_switch_tables.h",
+        "//drivers/TegraMinerva:hekate/mtc_table.h",
+        "//drivers/TegraMinerva:hekate/types.h",
+        "//drivers/TegraMinerva:shim/include/module.h",
+        "//drivers/TegraMinerva:shim/include/stdlib.h",
+        "//drivers/TegraMinerva:shim/include/string.h",
+    ],
+    c_std = "gnu11",
+    copts = [
+        "-w",
+        "-Idrivers/TegraMinerva/shim/include",
+        "-Idrivers/TegraMinerva/hekate",
+    ],
+    sanitize = False,
+)
+
+host_test(
+    name = "tegra_minerva_cell_test",
+    srcs = ["tegra_minerva_cell_test.cpp"],
+    deps = [":cell"],
 )

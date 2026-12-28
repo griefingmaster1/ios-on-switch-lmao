@@ -8,13 +8,9 @@
 #include "TegraMinerva.h"
 #include "TegraMinervaCell.h"
 #include "TegraMinervaTable.h"
+#include "TegraMinervaWindows.h"
 
 namespace {
-// hekate mtc.h's bases (TMR, CAR, APB_MISC, FUSE, MC, EMC, EMC0, EMC1), page-aligned: FUSE's 0x7000F800 is
-// 0x800 into its page.
-constexpr uint64_t kBasePA[8] = {0x60005000, 0x60006000, 0x70000000, 0x7000F000,
-                                 0x70019000, 0x7001B000, 0x7001E000, 0x7001F000};
-constexpr uint32_t kBaseIn[8] = {0, 0, 0, 0x800, 0, 0, 0, 0};
 constexpr unsigned kPmicBus = 5;
 constexpr uint8_t kMax77620 = 0x3c, kMax77620Sd0 = 0x16;  // VDD_CORE: 600 mV + 12.5 mV a code (TegraBPMP.c)
 
@@ -27,12 +23,13 @@ bool mapBases()
 {
     if (gMapped)
         return true;
-    for (unsigned i = 0; i < 8; i++) {
-        volatile uint8_t *page = switch_mmio_map(kBasePA[i], 0x1000);
-        if (!page)
+    volatile unsigned char *window[TEGRA_MINERVA_EMC + 1];
+    for (unsigned i = 0; i <= TEGRA_MINERVA_EMC; i++) {
+        window[i] = switch_mmio_map(tegra_minerva_windows[i].pa, tegra_minerva_windows[i].size);
+        if (!window[i])
             return false;
-        tegra_minerva_base[i] = page + kBaseIn[i];
     }
+    tegra_minerva_set_bases(tegra_minerva_base, window);
     gMapped = true;
     return true;
 }
@@ -72,7 +69,7 @@ extern "C" int tegra_minerva_switch(uint32_t now_khz, uint32_t want_khz, char *w
 {
     if (!mapBases())
         return fail(why, len, -12, "no mapping for the EMC, MC, CAR or timer");
-    if ((switch_mmio_read32(tegra_minerva_base[5], 0x104) & 3) != 1)  // EMC_FBIO_CFG5 DRAM_TYPE: LPDDR4
+    if ((switch_mmio_read32(tegra_minerva_base[TEGRA_MINERVA_EMC], 0x104) & 3) != 1)  // EMC_FBIO_CFG5 DRAM_TYPE: LPDDR4
         return fail(why, len, -19, "the DRAM is not LPDDR4");
     if (!copyTable())
         return fail(why, len, -12, "no mapping for hekate's table at 0xFFE80000");

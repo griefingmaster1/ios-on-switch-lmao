@@ -25,7 +25,7 @@
 
 /* Address bases and access macros - Change these for mapped access */
 /* Switch: changed for mapped access, as the line above asks. The bases are the kernel's Device mappings that
- * TegraMinerva.c makes (tegra_minerva_map), not the physical addresses (TMR 0x60005000, CAR 0x60006000, APB_MISC
+ * TegraMinervaWindows.h describes, not the physical addresses (TMR 0x60005000, CAR 0x60006000, APB_MISC
  * 0x70000000, FUSE 0x7000F800, MC 0x70019000, EMC 0x7001B000, EMC0 0x7001E000, EMC1 0x7001F000). */
 extern volatile unsigned char *tegra_minerva_base[8];
 #define TMR_BASE      ((unsigned long)tegra_minerva_base[0])
