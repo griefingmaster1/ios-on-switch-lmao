@@ -114,7 +114,10 @@ overflowed a 16 KB kernel stack at 450 s (the thread is not known). XNU 12377 le
 only, so ours now has 32 KB stacks (`vm_param.h`), booted since. One earlier second boot stopped before launchd
 wrote its log, cause unknown. Rotation used to go within minutes, mostly on waking the screen: a client's rate change
 that landed during a sample left the data-ready interrupt masked, and the watchdog took that for a dead sensor. Fixed in
-SwitchMotion's `finishAsyncIdle`, not booted yet. Shift and 123 on the
+SwitchMotion's `finishAsyncIdle`, booted since: the console rotates. In portrait the App Library's three columns
+stood half a category to the left, sized as four; fixed in `ui_scale_sites_24B119.h` (slot 4), not booted yet. Home
+Screen icons still slide about 8 px and jump back, cause unknown: HW Test read the gyroscope at 0.0017 rad/s, too
+little for it to be the offset `SwitchMotionBias.h` learns. Shift and 123 on the
 keyboard stall the app's main thread for 0.5 to 0.6 s: about 200 keys at 2.7 ms each. NVDEC decoded every HW Test codec up to 4K in a debug build on 27 December, then
 failed eight 1080p and MPEG-2 cases later that day in a release build (NVDEC errors 0x08, 0x1b and 0x28 after 11 to 44
 good frames). The H.264 case passes with the CPU held at its boot clock (`switch-no-dfll`). NVDEC's queue takes 16 jobs

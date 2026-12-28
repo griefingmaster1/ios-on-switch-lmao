@@ -488,6 +488,70 @@ TEST(XnuUiScaleSites24B119, AppLibraryCategoriesFitAcrossPortraitAndStayFourAtSc
     EXPECT_TRUE(switch_us_site_active(site, switch_ui_scale_named("1.25")));
 }
 
+TEST(XnuUiScaleSites24B119, AnIconListIsAsLargeAsTheGridItLaysOut)
+{
+    const switch_us_site *site = Named("SpringBoardHome Today View atomic visible and prefetch update");
+    ASSERT_NE(site, nullptr);
+    ASSERT_EQ(site->edits, 5u);
+
+    std::vector<uint32_t> stock;
+    std::vector<uint32_t> patched;
+    const uint64_t start = AddressOf(*site, site->edit[2], 0);
+    EXPECT_EQ(start, 0x1c5faf62cu);
+    for (unsigned e = 2; e < 5; e++) {
+        const switch_us_edit &edit = site->edit[e];
+        ASSERT_EQ(edit.kind, SWITCH_US_FIXED);
+        ASSERT_EQ(edit.at, 0u);
+        ASSERT_EQ(edit.size, edit.length);
+        ASSERT_EQ(AddressOf(*site, edit, 0), start + 4 * stock.size());
+        for (unsigned i = 0; i < edit.length; i += 4) {
+            stock.push_back(Word(edit.stock + i));
+            patched.push_back(Word(edit.patched + i));
+        }
+    }
+    ASSERT_EQ(stock.size(), 20u);
+
+    const auto target = [&](const std::vector<uint32_t> &code, size_t i) {
+        EXPECT_EQ(code[i] >> 26, 0x25u) << i;
+        return BranchTarget(start + 4 * i, code[i]);
+    };
+    EXPECT_EQ(target(stock, 0), 0x1c80d9150u);  // gridSize
+    EXPECT_EQ(target(stock, 8), 0x1c80e2e70u);  // numberOfUsedRows, of the model
+    // layoutMetricsForParameters:listModel: and the claim that must directly follow it, as stock calls them.
+    EXPECT_EQ(target(patched, 6), target(stock, 14));
+    EXPECT_EQ(target(patched, 9), target(stock, 17));
+    EXPECT_EQ(target(patched, 10), target(stock, 18));
+    EXPECT_EQ(target(patched, 12), 0x1c80d8e50u);  // gridCellInfo, of those metrics
+    EXPECT_EQ(target(patched, 13), 0x1c80e2e70u);  // numberOfUsedRows, of that grid
+
+    const std::pair<size_t, uint32_t> expected[] = {
+        {0, 0xf9402ff7u},   // ldr x23, [sp, #0x58]
+        {1, 0xd10006e8u},   // sub x8, x23, #1
+        {2, 0x9e63010bu},   // ucvtf d11, x8
+        {3, stock[10]},     // stp d9, d8, [sp, #0x10]
+        {4, stock[12]},     // str xzr, [sp, #0x48]
+        {5, stock[13]},     // mov x0, x20
+        {7, stock[15]},     // mov x2, sp
+        {8, stock[16]},     // mov x3, x19
+        {11, stock[19]},    // mov x21, x0
+        {14, stock[9]},     // mov x22, x0
+        {15, 0xaa1503e0u},  // mov x0, x21: the next stock instruction calls the metrics
+        {16, 0xd503201fu}, {17, 0xd503201fu}, {18, 0xd503201fu}, {19, 0xd503201fu},
+    };
+    for (const auto &[i, insn] : expected)
+        EXPECT_EQ(patched[i], insn) << i;
+    EXPECT_EQ(stock[19], 0xaa0003f5u);
+
+    const switch_ui_scale *scale = switch_ui_scale_named("1.25");
+    ASSERT_NE(scale, nullptr);
+    const unsigned columns = switch_ui_scale_library_columns(scale);
+    const auto left = [](unsigned sized) {
+        return (576.0 - (sized * 158.8 + (sized - 1) * 20)) / 2;
+    };
+    EXPECT_NEAR(left(4), -59.6, 0.01);  // where the first category stood on a Switch
+    EXPECT_GT(left(columns), 0);
+}
+
 TEST(XnuUiScaleSites24B119, FolderPrefetchBudgetMatchesStockCellCountOnThreeByFiveGrid)
 {
     const switch_us_site *grid = Named("SpringBoardHome home screen grid 3x5");
@@ -680,7 +744,7 @@ TEST(XnuUiScaleSites24B119, TodayViewSeparatesTrueViewportVisibilityFromBoundedP
     EXPECT_EQ(apply->slot, 4u);
     for (const switch_us_site *s : {dispatch, bounds, ranges, apply}) {
         EXPECT_TRUE(s->every_scale);
-        ASSERT_EQ(s->edits, 2u);
+        ASSERT_GE(s->edits, 2u);
     }
 
     // -[SBIconListView setVisibleRowRange:] (page 0x1c5e54000) stays untouched for SBHLibraryPodFolderView.
@@ -1760,7 +1824,7 @@ TEST(XnuUiScaleSites24B119, FocusSystemRequiresGameControllerOptInAndStartsDisab
     EXPECT_EQ(BranchTarget(AddressOf(*setup, setup_edit, 8), Word(setup_edit.stock + 8)), 0x188041e40u);
     EXPECT_EQ(Word(setup_edit.stock + 12), 0xaa0003e3u);  // mov x3, x0
     EXPECT_EQ(BranchTarget(AddressOf(*setup, setup_edit, 24), Word(setup_edit.stock + 24)), 0x1880a6cd0u);
-    EXPECT_EQ(Word(setup_edit.patched), 0xd2800003u);     // mov x3, #0
+    EXPECT_EQ(Word(setup_edit.patched), 0xd2800003u);  // mov x3, #0
     for (unsigned at = 0; at < setup_edit.length; at += 4)
         EXPECT_EQ(a64x_classify(Word(setup_edit.stock + at)), A64X_OK) << at;
     EXPECT_EQ(a64x_classify(Word(setup_edit.patched)), A64X_OK);
