@@ -157,7 +157,7 @@ byte-identical.
    was mapped. By iOS 27's downward layout of permanent I/O mappings, channel 1's values went to both channels and
    channel 0's to 0x7001A000. `TegraMinervaWindows.h` now maps the EMC and both channels as one window, and with it a
    v1 booted and ran at 1331.2 MHz the same evening. With `switch-emc-khz=1600000` it then booted and ran without trouble
-   in a first session (no log pulled yet to confirm the rate). `//drivers/TegraMinerva/test:all` runs the cell over a register file of those windows.
+   in a first session (28 December; the log reads `EMC 800000 -> 1600000 kHz`). `//drivers/TegraMinerva/test:all` runs the cell over a register file of those windows.
 8. **GPU.** VDD_GPU is the MAX77621 at 0x1C (`drivers/TegraGM20B/rail_icosa.c`): MAX77620 GPIO6 high (its enable pin,
    as L4T's probe leaves it), hekate's HOS CONTROL1/2, voltage through VOUT_DVS, on and off with VOUT bit 7. L4T's
    `NA_FREQ_CVB_TABLE` row for speedo ID 3 (810..1150 mV, 921.6 MHz top; `icosa_gpu_table_test`), the GPU speedo
