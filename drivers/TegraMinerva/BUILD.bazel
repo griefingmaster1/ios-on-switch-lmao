@@ -29,6 +29,7 @@ kernel_driver(
     srcs = [
         "hekate/sys_sdrammtc.c",
         "TegraMinervaCell.c",
+        "TegraMinervaOverclock.c",
         "TegraMinerva.cpp",
     ],
     c_copts = [

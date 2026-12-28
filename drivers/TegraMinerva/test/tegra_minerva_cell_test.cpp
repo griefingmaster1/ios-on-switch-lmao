@@ -3,6 +3,7 @@
 // inaccessible pages on both sides, so an access outside the driver's mappings faults here instead of landing in
 // whatever the kernel mapped next to them.
 #include "drivers/TegraMinerva/TegraMinervaCell.h"
+#include "drivers/TegraMinerva/TegraMinervaOverclock.h"
 #include "drivers/TegraMinerva/TegraMinervaTable.h"
 #include "drivers/TegraMinerva/TegraMinervaWindows.h"
 #include "drivers/TegraMinerva/test/minerva_rows.h"
@@ -141,6 +142,30 @@ TEST(TegraMinervaCell, GoesTo204ForSc7AndComesBack)
         EXPECT_EQ(tegra_minerva_cell_rate(), awake);
         EXPECT_NE(Registers::at(TEGRA_MINERVA_CAR, kClkSourceEmc) >> 29, 2u) << "PLLP";
     }
+}
+
+// TegraMinerva.cpp's order: 204 MHz, train, the awake rate, then the trained row.
+TEST(TegraMinervaCell, TrainsTheOverclockFrom204AndRunsIt)
+{
+    constexpr uint32_t kClkSourceEmc = 0x19c, kPllDividers = 0xffff, k1862 = 97u << 8 | 2u;
+    const Registers registers;
+    alignas(64) uint8_t rows[4 * TEGRA_MINERVA_ROW_BYTES] = {};
+    uint8_t *const oc = rows + 3 * TEGRA_MINERVA_ROW_BYTES;
+    minerva_row_fill(rows, 204000, 0x40188002, 0);
+    minerva_row_fill(rows + TEGRA_MINERVA_ROW_BYTES, 800000, 0x80188000, 0);
+    minerva_row_1600(oc - TEGRA_MINERVA_ROW_BYTES);
+    ASSERT_EQ(tegra_minerva_oc_row(oc - TEGRA_MINERVA_ROW_BYTES, oc), nullptr);
+    ASSERT_EQ(tegra_minerva_cell_setup(rows, 4, 800000), 0);
+    EXPECT_EQ(tegra_minerva_cell_train(800000), -1);
+    ASSERT_EQ(tegra_minerva_cell_switch(204000), 0);
+    ASSERT_EQ(tegra_minerva_cell_train(TEGRA_MINERVA_OC_KHZ), 0);
+    EXPECT_EQ(tegra_minerva_le32(oc + TEGRA_MINERVA_OFF_TRAINED), 1u);
+    EXPECT_EQ(tegra_minerva_cell_rate(), 204000u);
+    ASSERT_EQ(tegra_minerva_cell_switch(800000), 0);
+    ASSERT_EQ(tegra_minerva_cell_switch(TEGRA_MINERVA_OC_KHZ), 0);
+    EXPECT_EQ(tegra_minerva_cell_rate(), TEGRA_MINERVA_OC_KHZ);
+    const bool pllmb = Registers::at(TEGRA_MINERVA_CAR, kClkSourceEmc) >> 29 == 7;
+    EXPECT_EQ(Registers::at(TEGRA_MINERVA_CAR, pllmb ? kPllmbBase : kPllmBase) & kPllDividers, k1862);
 }
 
 TEST(TegraMinervaWindows, TheChannelsAreWhereTheBroadcastBaseReachesThem)

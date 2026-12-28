@@ -22,17 +22,20 @@ host_library(
     srcs = [
         "minerva_rows.c",
         "//drivers/TegraMinerva:TegraMinervaCell.c",
+        "//drivers/TegraMinerva:TegraMinervaOverclock.c",
         "//drivers/TegraMinerva:hekate/sys_sdrammtc.c",
     ],
     hdrs = [
         "minerva_rows.h",
         "//drivers/TegraMinerva:TegraMinervaCell.h",
+        "//drivers/TegraMinerva:TegraMinervaOverclock.h",
         "//drivers/TegraMinerva:TegraMinervaTable.h",
         "//drivers/TegraMinerva:TegraMinervaWindows.h",
         "//drivers/TegraMinerva:hekate/mtc.h",
         "//drivers/TegraMinerva:hekate/mtc_mc_emc_regs.h",
         "//drivers/TegraMinerva:hekate/mtc_switch_tables.h",
         "//drivers/TegraMinerva:hekate/mtc_table.h",
+        "//drivers/TegraMinerva:hekate/mtc_untrained_1600.h",
         "//drivers/TegraMinerva:hekate/types.h",
         "//drivers/TegraMinerva:shim/include/module.h",
         "//drivers/TegraMinerva:shim/include/stdlib.h",
@@ -50,5 +53,11 @@ host_library(
 host_test(
     name = "tegra_minerva_cell_test",
     srcs = ["tegra_minerva_cell_test.cpp"],
+    deps = [":cell"],
+)
+
+host_test(
+    name = "tegra_minerva_overclock_test",
+    srcs = ["tegra_minerva_overclock_test.cpp"],
     deps = [":cell"],
 )

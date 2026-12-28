@@ -9,6 +9,8 @@ Switch v1 only (`drivers/TegraMinerva`).
   defined.
 - `mtc.h`: verbatim but for its "Address bases" block, which its own comment says to change for mapped access: the
   bases are the kernel's mappings (`tegra_minerva_base`, filled by `TegraMinerva.cpp`).
+- `mtc_untrained_1600.h`: the 1600 MHz row's untrained trimmers, out of hekate's `mtc_switch_tables.h`, for the
+  1862.4 MHz row (`TegraMinervaOverclock.h`).
 - `mtc_switch_tables.h`: a stand-in. hekate's built-in tables only seed a fresh cell; this one is handed the table
   hekate already trained (see the file).
 

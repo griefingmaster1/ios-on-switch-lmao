@@ -48,7 +48,7 @@ int tegra_minerva_cell_setup(void *table, unsigned rows, unsigned from_khz)
 	cfg.train_mode = OP_SWITCH;
 	cfg.sdram_id = 0;
 	cfg.prev_temp = 0;
-	cfg.train_ram_patterns = false; /* only training uses it, and the cell is never asked to train here */
+	cfg.train_ram_patterns = false; /* only training uses it: tegra_minerva_cell_train */
 	cfg.init_done = MTC_INIT_MAGIC;
 	return 0;
 }
@@ -61,6 +61,19 @@ int tegra_minerva_cell_switch(unsigned to_khz)
 	cfg.train_mode = OP_SWITCH;
 	minerva_entry(&cfg, NULL);
 	return cfg.rate_from == to_khz ? 0 : -1;
+}
+
+int tegra_minerva_cell_train(unsigned khz)
+{
+	emc_table_t *row = row_at(khz);
+
+	if (cfg.init_done != MTC_INIT_MAGIC || !row || cfg.rate_from == khz)
+		return -1;
+	cfg.train_ram_patterns = true; /* cleared by the cell once it has loaded them */
+	cfg.rate_to = khz;
+	cfg.train_mode = OP_TRAIN;
+	minerva_entry(&cfg, NULL);
+	return row->trained ? 0 : -1;
 }
 
 void tegra_minerva_cell_periodic(void)

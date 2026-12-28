@@ -24,6 +24,9 @@ int tegra_minerva_cell_setup(void *table, unsigned rows, unsigned from_khz);
 // OP_SWITCH to the row of `to_khz`. 0 once the cell reports that row current, else -1 (the cell found no such row and
 // changed nothing). Interrupts masked.
 int tegra_minerva_cell_switch(unsigned to_khz);
+// OP_TRAIN of the untrained row of `khz` from the row the EMC is at, which it is back at afterwards; hekate trains from
+// 204 MHz. 0 once the row is trained, else -1 (no such row, or the EMC is at it). Interrupts masked.
+int tegra_minerva_cell_train(unsigned khz);
 // OP_PERIODIC_TRAIN at 1066 MHz and up (minerva_periodic_training); nothing below. Interrupts masked.
 void tegra_minerva_cell_periodic(void);
 // OP_TEMP_COMP: MR4's temperature, the refresh doubled or quadrupled above 85 C. Interrupts masked.
