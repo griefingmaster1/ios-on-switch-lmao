@@ -13,16 +13,19 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define TEGRA_MINERVA_TABLE_PA     0xFFE80000ull
-#define TEGRA_MINERVA_ROW_BYTES    4928u
-#define TEGRA_MINERVA_MAX_ROWS     8u /* hekate's trimmed table: 5 rows, 6 with ram_oc */
-#define TEGRA_MINERVA_REV          7u
-#define TEGRA_MINERVA_OFF_REV      0u
-#define TEGRA_MINERVA_OFF_RATE     64u
-#define TEGRA_MINERVA_OFF_MIN_MV   68u
-#define TEGRA_MINERVA_OFF_CLK_SRC  108u
-#define TEGRA_MINERVA_OFF_TRAINED  120u
-#define TEGRA_MINERVA_OFF_PERIODIC 124u
+#define TEGRA_MINERVA_TABLE_PA  0xFFE80000ull
+#define TEGRA_MINERVA_ROW_BYTES 4928u
+#define TEGRA_MINERVA_MAX_ROWS  8u /* hekate's trimmed table: 5 rows, 6 with ram_oc */
+#define TEGRA_MINERVA_REV       7u
+// The fastest row with timings of its own. For ram_oc hekate appends a copy of this row, trained flag included, with only
+// the rate and opt_custom changed (minerva_prep_boot_l4t), and leaves the timings to L4T.
+#define TEGRA_MINERVA_TIMED_MAX_KHZ 1600000u
+#define TEGRA_MINERVA_OFF_REV       0u
+#define TEGRA_MINERVA_OFF_RATE      64u
+#define TEGRA_MINERVA_OFF_MIN_MV    68u
+#define TEGRA_MINERVA_OFF_CLK_SRC   108u
+#define TEGRA_MINERVA_OFF_TRAINED   120u
+#define TEGRA_MINERVA_OFF_PERIODIC  124u
 
 #ifdef __cplusplus
 extern "C" {
@@ -37,8 +40,8 @@ static inline uint32_t tegra_minerva_le32(const uint8_t *p)
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
-// The rows from the start of `table`: each revision 7, a rate between 200 and 3200 MHz above the row before it, and a
-// clock source. The first row that is not ends the table. Returns how many.
+// The rows from the start of `table`: each revision 7, a rate above the row before it, from 200 MHz to
+// TEGRA_MINERVA_TIMED_MAX_KHZ, and a clock source. The first row that is not ends the table. Returns how many.
 static inline unsigned tegra_minerva_scan(const uint8_t *table, size_t bytes, struct tegra_minerva_row *rows,
                                           unsigned max)
 {
@@ -53,7 +56,7 @@ static inline unsigned tegra_minerva_scan(const uint8_t *table, size_t bytes, st
             tegra_minerva_le32(row + TEGRA_MINERVA_OFF_PERIODIC),
         };
         if (tegra_minerva_le32(row + TEGRA_MINERVA_OFF_REV) != TEGRA_MINERVA_REV || r.khz < 200000u ||
-            r.khz > 3200000u || r.khz <= last || !r.clk_src)
+            r.khz > TEGRA_MINERVA_TIMED_MAX_KHZ || r.khz <= last || !r.clk_src)
             break;
         rows[n++] = r;
         last = r.khz;

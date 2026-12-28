@@ -120,6 +120,19 @@ TEST(TegraMinervaTable, RefusesUntrainedRowsLowCoreAndUnknownRates)
     EXPECT_NE(tegra_minerva_refusal(rows, n, 2, 4, 1125), nullptr);
 }
 
+// hekate's ram_oc row is the 1600 MHz row with another rate: running it would clock the DRAM past its timings.
+TEST(TegraMinervaTable, LeavesOutTheRamOcRowWithoutItsOwnTimings)
+{
+    auto r = kHekate;
+    r.push_back(r.back());
+    r.back().khz = 1862400;
+    const auto t = table(r);
+    tegra_minerva_row rows[TEGRA_MINERVA_MAX_ROWS];
+    const unsigned n = tegra_minerva_scan(t.data(), t.size(), rows, TEGRA_MINERVA_MAX_ROWS);
+    ASSERT_EQ(n, kHekate.size());
+    EXPECT_EQ(rows[tegra_minerva_pick(rows, n, 1862400)].khz, 1600000u);
+}
+
 // SC7 goes through the 204 MHz row and comes back to the row left, also when the CAR's reading is just under its rate.
 TEST(TegraMinervaTable, Sc7HoldsTheRowItLeft)
 {
