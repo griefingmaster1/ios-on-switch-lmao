@@ -133,6 +133,12 @@
  *   under its switch; kern_exec.c sets the switch of every path that does not run here yet and says what each waits
  *   for. The third reader, add_path_buffer_texture (0x1843f63b0), has no switch and stays as shipped. Tile shaders
  *   are another bit (17) and stay off. At every scale.
+ * - QuartzCore (.01), CA::Render::Fence::applyTransaction's deadline (slots 11 and 12). SpringBoard rotates its windows
+ *   in one fence, so that all of them start turning in the same frame. The render server gives a fence 0.5 s from the
+ *   first transaction that carries it and then applies what it has. Laying the home screen out again takes a v1
+ *   1.4 s, so the first windows turned alone, uncovering black, 0.55 s in. Both paths that start the clock, a new
+ *   fence's and a known fence's first use, give 2 s. A fence whose windows are ready resolves as early as before.
+ *   At every scale.
  * 21H461's other sites are not here. 27's -[_UIBatteryView _fillLayerFrame:cornerRadius:] fills the body's own
  * frame (no inset), so SpringBoard's and Control Center's batteries have no gap to even out. +[PKIconImageCache
  * settingsIconCacheWithScale:] returns nil at every scale and 24B119 ships no iconCache artwork. Control Center's
@@ -600,6 +606,28 @@ static const struct switch_us_site switch_us_sites_24B119[] = {
 			  { 0x5f, 0x01, 0x0a, 0x6a } },
 		},
 		"QuartzCore", "variable blur mips as compute", true, 0u,
+	},
+	{   /* .01: CA::Render::Fence::applyTransaction (0x1843bfc0c), a fence it creates */
+		{ 0xe7, 0xc1, 0xb4, 0x11, 0xdb, 0x39, 0x30, 0x4d, 0x91, 0x4a, 0x72, 0xe3, 0x1f, 0xa3, 0x1b, 0x86 },
+		0x1843bc000ULL, 0x3fbc000ULL, 0x3000ULL, 11, 1,
+		{
+			/* 0x1843bfe10: bl CACurrentMediaTime; fmov d1, #0.5; fadd d0, d0, d1; str d0, [x20, #8] -> #2.0 */
+			{ 0x3fbfe10ULL, 16, 4, 4, SWITCH_US_FIXED,
+			  { 0x92, 0xa6, 0xfc, 0x97, 0x01, 0x10, 0x6c, 0x1e, 0x00, 0x28, 0x61, 0x1e, 0x80, 0x06, 0x00, 0xfd },
+			  { 0x01, 0x10, 0x60, 0x1e } },
+		},
+		"QuartzCore", "new fence deadline", true, 1u << 12,
+	},
+	{   /* .01: the same function, the first use of a fence it knows: d8 is read only by the fadd at 0x1843c05a4 */
+		{ 0xe7, 0xc1, 0xb4, 0x11, 0xdb, 0x39, 0x30, 0x4d, 0x91, 0x4a, 0x72, 0xe3, 0x1f, 0xa3, 0x1b, 0x86 },
+		0x1843c0000ULL, 0x3fc0000ULL, 0x0ULL, 12, 1,
+		{
+			/* 0x1843c00ec: adrp x28; adrp x26; fmov d8, #0.5; b 0x1843c0440 -> #2.0 */
+			{ 0x3fc00ecULL, 16, 8, 4, SWITCH_US_FIXED,
+			  { 0xfc, 0x63, 0x33, 0xd0, 0xfa, 0x63, 0x33, 0xd0, 0x08, 0x10, 0x6c, 0x1e, 0xd2, 0x00, 0x00, 0x14 },
+			  { 0x08, 0x10, 0x60, 0x1e } },
+		},
+		"QuartzCore", "known fence deadline", true, 1u << 11,
 	},
 	{   /* .30 */
 		{ 0xff, 0x9f, 0xc5, 0x5c, 0xee, 0x05, 0x3e, 0x45, 0xba, 0x2d, 0x82, 0x65, 0xba, 0xb4, 0x57, 0xee },

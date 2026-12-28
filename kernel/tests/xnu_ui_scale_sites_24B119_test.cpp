@@ -1393,6 +1393,7 @@ TEST(XnuUiScaleSites24B119, OnlyHardwareAndCompatibilitySitesApplyAtScaleOne)
                                  name == "CoreMotion motion capabilities of J181 without its motion coprocessor" ||
                                  name == "QuartzCore imageblock compute for the blur chain" ||
                                  name == "QuartzCore variable blur mips as compute" ||
+                                 name == "QuartzCore new fence deadline" || name == "QuartzCore known fence deadline" ||
                                  name == "NewsCore US storefront fallback for unsupported regions" ||
                                  name == "UIKitCore defer focus system until focus movement action" ||
                                  name == "UIKitCore require opt-in Info.plist key for game controller UI focus" ||
@@ -1553,6 +1554,57 @@ TEST(XnuUiScaleSites24B119, SpringBoardUserNotificationGraphicIconRoundsScaleUp)
     EXPECT_DOUBLE_EQ(std::ceil(1.6), 2.0);
     EXPECT_DOUBLE_EQ(std::ceil(2.0), 2.0);
     EXPECT_DOUBLE_EQ(std::ceil(3.0), 3.0);
+}
+
+// The render server drops a fence at its deadline and applies whichever windows have committed. On 27 December a v1's
+// SpringBoard took 1.36 to 1.40 s from its first rotated window to its last, in four turns of the home screen.
+TEST(XnuUiScaleSites24B119, RotationFenceOutlastsTheHomeScreensLayout)
+{
+    const switch_us_site *created = Named("QuartzCore new fence deadline");
+    const switch_us_site *known = Named("QuartzCore known fence deadline");
+    ASSERT_NE(created, nullptr);
+    ASSERT_NE(known, nullptr);
+    EXPECT_EQ(created->slot, 11u);
+    EXPECT_EQ(known->slot, 12u);
+    EXPECT_EQ(created->requires_slots, 1u << known->slot);
+    EXPECT_EQ(known->requires_slots, 1u << created->slot);
+
+    ASSERT_EQ(created->edits, 1u);
+    const switch_us_edit &fresh = created->edit[0];
+    EXPECT_EQ(AddressOf(*created, fresh, 0), 0x1843bfe10u);
+    ASSERT_EQ(fresh.length, 16u);
+    ASSERT_EQ(fresh.at, 4u);
+    ASSERT_EQ(fresh.size, 4u);
+    EXPECT_EQ(Word(fresh.stock + 8), 0x1e612800u);   // fadd d0, d0, d1
+    EXPECT_EQ(Word(fresh.stock + 12), 0xfd000680u);  // str d0, [x20, #8]: the fence's deadline
+
+    ASSERT_EQ(known->edits, 1u);
+    const switch_us_edit &constant = known->edit[0];
+    EXPECT_EQ(AddressOf(*known, constant, 0), 0x1843c00ecu);
+    ASSERT_EQ(constant.length, 16u);
+    ASSERT_EQ(constant.at, 8u);
+    ASSERT_EQ(constant.size, 4u);
+
+    // fmov d<reg>, #<imm8>, of a value whose exponent the fence's deadlines need (0.125 to 31)
+    auto seconds = [](uint32_t fmov, unsigned reg) {
+        EXPECT_EQ(fmov & 0xffe01fffu, 0x1e601000u | reg) << "fmov d" << reg;
+        const uint32_t imm8 = (fmov >> 13) & 0xffu;
+        const int exponent = static_cast<int>((imm8 >> 4) & 7u) - ((imm8 & 0x40u) != 0 ? 7 : -1);
+        return std::ldexp(1.0 + (imm8 & 0xfu) / 16.0, exponent);
+    };
+    EXPECT_DOUBLE_EQ(seconds(Word(fresh.stock + 4), 1), 0.5);
+    EXPECT_DOUBLE_EQ(seconds(Word(constant.stock + 8), 8), 0.5);
+    const double deadline = seconds(Word(fresh.patched), 1);
+    EXPECT_DOUBLE_EQ(deadline, 2.0);
+    EXPECT_DOUBLE_EQ(seconds(Word(constant.patched), 8), deadline);
+    EXPECT_GT(deadline, 1.40);
+
+    for (const switch_us_site *site : {created, known}) {
+        const switch_us_edit &edit = site->edit[0];
+        for (unsigned at = 0; at < edit.length; at += 4)
+            EXPECT_EQ(a64x_classify(Word(edit.stock + at)), A64X_OK) << site->applied << " + " << at;
+        EXPECT_EQ(a64x_classify(Word(edit.patched)), A64X_OK) << site->applied;
+    }
 }
 
 // Core Animation's compute paths over imageblocks. Its Metal context answers ContextProperty 0x29 from bit 3 of its
