@@ -1274,6 +1274,23 @@ extern "C" void switch_rtc_interrupt(void)
         __atomic_store_n(&rtc->alarmFired, true, __ATOMIC_RELEASE);
 }
 
+static void reportPmicOff()
+{
+    uint8_t why = 0;
+    if (const int err = readByte(kPmic, SWITCH_PMIC_NVERC, &why)) {
+        IOLog("SwitchReset: the PMIC's last power-off reason not read (I2C5 %d)\n", err);
+        return;
+    }
+    char names[192] = "";
+    size_t used = 0;
+    for (unsigned bit = 0; bit < 8; ++bit) {
+        if ((why >> bit & 1u) != 0)
+            used += static_cast<size_t>(
+                scnprintf(names + used, sizeof(names) - used, "%s%s", used ? ", " : "", switch_pmic_off_name(bit)));
+    }
+    IOLog("SwitchReset: the PMIC's last power-off: %s (NVERC %#x)\n", used ? names : "no reason recorded", why);
+}
+
 extern "C" int switch_pmic_start(void)
 {
     static bool started;
@@ -1300,6 +1317,7 @@ extern "C" int switch_pmic_start(void)
         if (const int clockErr = moduleClockOn()) {
             IOLog("SwitchPMIC: Wi-Fi/Bluetooth 32 kHz clock not set (%d): Bluetooth will not come up\n", clockErr);
         }
+        reportPmicOff();
         publishRTC(rtcMode, &rtcSecs, &rtcStamp);
         int recordMillic = 0;
         const enum switch_thermal_sensor recorded = switch_pmic_thermal_take(&recordMillic);

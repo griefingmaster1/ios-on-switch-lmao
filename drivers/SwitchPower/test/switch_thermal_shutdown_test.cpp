@@ -81,6 +81,12 @@ TEST(SwitchResetCause, DecodesT210sResetSource)
     EXPECT_EQ(switch_reset_cause(0x5), SWITCH_RESET_AOTAG);
     EXPECT_EQ(switch_reset_cause(0x6), SWITCH_RESET_UNKNOWN);
     EXPECT_EQ(switch_reset_cause(0xfffffff2u), SWITCH_RESET_THERMTRIP) << "only bits 2:0";
+    EXPECT_STREQ(switch_pmic_off_name(0), "shutdown request");
+    EXPECT_STREQ(switch_pmic_off_name(2), "POWER held");
+    EXPECT_STREQ(switch_pmic_off_name(3), "PMIC over temperature");
+    EXPECT_STREQ(switch_pmic_off_name(6), "main battery undervoltage");
+    EXPECT_STREQ(switch_pmic_off_name(7), "reset input");
+    EXPECT_STREQ(switch_pmic_off_name(8), "unknown");
     EXPECT_EQ(std::string(switch_reset_cause_name(SWITCH_RESET_THERMTRIP)), "thermal trip (THERMTRIP)");
 }
 

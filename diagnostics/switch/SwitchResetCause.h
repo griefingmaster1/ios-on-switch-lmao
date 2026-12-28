@@ -45,6 +45,23 @@ static inline const char *switch_reset_cause_name(enum switch_reset_cause cause)
     return names[cause <= SWITCH_RESET_UNKNOWN ? cause : SWITCH_RESET_UNKNOWN];
 }
 
+// MAX77620 NVERC (0x0c, hekate bdk/power/max77620.h): why the PMIC last turned off. It outlives the power-off, which
+// PMC_RST_STATUS only reads as a power-on.
+#define SWITCH_PMIC_NVERC 0x0c
+
+static inline const char *switch_pmic_off_name(unsigned bit)
+{
+    static const char *const names[8] = {"shutdown request",
+                                         "PMIC watchdog",
+                                         "POWER held",
+                                         "PMIC over temperature",
+                                         "main battery low (MBLSD)",
+                                         "main battery overvoltage",
+                                         "main battery undervoltage",
+                                         "reset input"};
+    return bit < 8 ? names[bit] : "unknown";
+}
+
 static inline const char *switch_thermal_sensor_name(enum switch_thermal_sensor sensor)
 {
     switch (sensor) {
