@@ -238,6 +238,9 @@ extern "C" __attribute__((weak)) int tegra_gm20b_surface_compressed(uint64_t)
     return 0;
 }
 
+extern "C" __attribute__((weak)) void tegra_gm20b_set_overlay_scanout(int)
+{}
+
 extern "C" __attribute__((weak)) int tegra_gm20b_surface_cde_info(uint64_t, uint32_t, uint32_t, uint32_t,
                                                                   struct switch_gpu_cde_info *)
 {
@@ -6989,6 +6992,7 @@ extern "C" bool native_legacy_detach_ready(void)
     const bool pitched =
         (pitch != 0u) && pitch <= native_planes::kPublishedRowAlignment && ((pitch & (pitch - 1)) == 0u);
     const bool ok = planes && turns && pitched;
+    tegra_gm20b_set_overlay_scanout(ok ? 1 : 0);
     IOLog("SwitchDisplay: backboardd %s detach layers: planes %s, IOSurfaceAccelerator quarter turns %s (transforms "
           "%#x), VIC row pitch %u%s (rows %u, plane bases %u)\n",
           ok ? "may" : "may not", planes ? "on" : "off", turns ? "proven" : "not proven", vic ? vic->rotations : 0,

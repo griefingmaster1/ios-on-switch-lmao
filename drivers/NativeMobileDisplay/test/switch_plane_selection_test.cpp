@@ -14,6 +14,9 @@ bool switch_is_iosurface(const OSObject *object)
     return object != nullptr;
 }
 
+__attribute__((format(printf, 1, 2))) void IOLog(const char *, ...)
+{}
+
 struct OriginalLegacySwapRequest {
     uint32_t updated = 0, ready = 0;
     OSObject *effective[4] = {};

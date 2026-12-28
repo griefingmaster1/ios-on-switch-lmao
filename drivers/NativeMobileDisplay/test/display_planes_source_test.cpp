@@ -121,6 +121,10 @@ TEST(DisplayPlanesSource, DriverFollowsTheRules)
     // later (Core Animation and VideoToolbox read it once).
     EXPECT_TRUE(gate.has("vic->sourcePitchAlign"));
     EXPECT_TRUE(gate.has("const bool ok = planes && turns && pitched;"));
+    // Windows B and C read no compressed blocks: the GPU driver is told before any client draws a layer they may scan.
+    EXPECT_TRUE(gate.has("tegra_gm20b_set_overlay_scanout(ok ? 1 : 0);"));
+    EXPECT_TRUE(CodeText(SourceText("../../TegraGM20B/TegraGM20BUserClientChannel.cpp"))
+                    .has("const bool canCompress = canonical && !externalScanout && !overlayScanout &&"));
     EXPECT_FALSE(code.has("publishDetachAlignment"));
     EXPECT_TRUE(Block(source, "void publishStrideRequirements()")
                     .has("OSNumber::withNumber(native_planes::kPublishedRowAlignment, 32)"));

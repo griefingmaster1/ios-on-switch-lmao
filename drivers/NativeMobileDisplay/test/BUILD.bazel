@@ -311,6 +311,7 @@ display_test(
 display_test(
     name = "display_planes_source_test",
     data = [
+        "//drivers/TegraGM20B:TegraGM20BUserClientChannel.cpp",
         "//kernel/xnu-10063.141.1/bsd:kern/kern_exec.c",
         "//kernel/xnu-12377.121.6/bsd:kern/kern_exec.c",
         "//kits/SwitchABI:interface/IOSurface.json",

@@ -114,6 +114,7 @@ uint32_t gWithId;  // atomic: entries reachable by surface ID; 0 lets every trap
 uint32_t
 	gDeferred;  // atomic: entries deferred on their records; 0 lets every import and engine go on at once
 int gExternalScanout;
+int gOverlayScanout;
 
 uint32_t pageBucket(uint64_t pa)
 {
@@ -999,6 +1000,16 @@ extern "C" void tegra_gm20b_set_external_scanout(int active)
 extern "C" int tegra_gm20b_external_scanout(void)
 {
 	return __atomic_load_n(&gExternalScanout, __ATOMIC_ACQUIRE);
+}
+
+extern "C" void tegra_gm20b_set_overlay_scanout(int active)
+{
+	__atomic_store_n(&gOverlayScanout, active ? 1 : 0, __ATOMIC_RELEASE);
+}
+
+extern "C" int tegra_gm20b_overlay_scanout(void)
+{
+	return __atomic_load_n(&gOverlayScanout, __ATOMIC_ACQUIRE);
 }
 
 // NOLINTNEXTLINE(misc-const-correctness): the host tests' stubs and the C callers share this signature

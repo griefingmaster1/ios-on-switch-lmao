@@ -45,6 +45,19 @@ static void planeWaits(PlaneDecision &d, const char *why, int code)
     d.waitCode = code;
 }
 
+// Core Animation left a hole for this layer and the panel shows black there: one line a boot.
+void planeLayerLost(const native_planes::Layer &layer, int code)
+{
+    static bool logged = false;
+    if (stats)
+        ++stPlaneDropped;
+    if (logged)
+        return;
+    logged = true;
+    IOLog("SwitchDisplay: a detached %ux%u layer (format %#x) cannot be scanned (%d): it shows black\n",
+          layer.surface.width, layer.surface.height, layer.surface.format, code);
+}
+
 void planeDecide(const OriginalLegacySwapRequest *request, PlaneDecision &d)
 {
     d = {};
@@ -133,8 +146,7 @@ void planeDecide(const OriginalLegacySwapRequest *request, PlaneDecision &d)
             return;
         }
         if (slot < 0) {
-            if (stats)
-                ++stPlaneDropped;
+            planeLayerLost(layer.layer, slot);
             continue;
         }
         overlay.on = true;

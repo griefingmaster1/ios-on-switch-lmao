@@ -111,7 +111,7 @@ freeze of the DFLL's closed loop (then `switch-no-dfll`), USB host mode and the 
 first boot and a reboot went through on 27 December with the fix for the unretired boot screen frames
 (`completionLook`): backboardd held 143 MB where it had reached 7 GB. On 28 December a release kernel
 overflowed a 16 KB kernel stack at 450 s (the thread is not known). XNU 12377 lends such a thread a page on SPTM devices
-only, so ours now has 32 KB stacks (`vm_param.h`), not booted yet. One earlier second boot stopped before launchd
+only, so ours now has 32 KB stacks (`vm_param.h`), booted since. One earlier second boot stopped before launchd
 wrote its log, cause unknown. Rotation used to go within minutes, mostly on waking the screen: a client's rate change
 that landed during a sample left the data-ready interrupt masked, and the watchdog took that for a dead sensor. Fixed in
 SwitchMotion's `finishAsyncIdle`, not booted yet. Shift and 123 on the
@@ -119,9 +119,11 @@ keyboard stall the app's main thread for 0.5 to 0.6 s: about 200 keys at 2.7 ms 
 failed eight 1080p and MPEG-2 cases later that day in a release build (NVDEC errors 0x08, 0x1b and 0x28 after 11 to 44
 good frames). The H.264 case passes with the CPU held at its boot clock (`switch-no-dfll`). NVDEC's queue takes 16 jobs
 and AVD needs 17 input buffers to cycle, but its ring stopped at 16: a CPU ahead of NVDEC wrote the next picture over
-one a queued job still read. Fixed in `NVDECRing.h`, not booted yet. Until 28 December SwitchThermal gave the
+one a queued job still read. Fixed in `NVDECRing.h`: the H.264 and MPEG-2 1080p cases pass on a v1 at full speed. Until 28 December SwitchThermal gave the
 T210 the OLED's TMP451 offset, so the SoC read 12.5 C low, and the OLED's fan curve: the fan first turned at a real
-56 C. It now has L4T's T210 offset and curve (`SwitchThermalCurve.h`, first turn at about 41 C), not booted yet. The OLED's boot script and ADT come out
+56 C. It now has L4T's T210 offset and curve (`SwitchThermalCurve.h`, first turn at about 41 C), and the fan runs on a v1. Photos
+showed a black box on the panel and in no screenshot: the GPU driver compressed app surfaces Core Animation detaches,
+and windows B and C cannot read them. Such surfaces stay uncompressed now (`SwitchGpuSurfaceComp.h`), not booted yet. The OLED's boot script and ADT come out
 byte-identical.
 
 1. **Build host.** A Mac with the pinned Xcode. Nothing below builds without it.

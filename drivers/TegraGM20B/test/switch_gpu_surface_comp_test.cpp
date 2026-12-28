@@ -73,6 +73,19 @@ TEST(SwitchGpuSurfaceComp, ExternalScanoutSuppressesOnlyCompositor4BppWithinDpBo
 	EXPECT_FALSE(switch_gpu_surface_is_external_scanout(0, 1080, 4, 1, 1));
 }
 
+TEST(SwitchGpuSurfaceComp, OverlayWindowsKeepEverySurfaceTheyMayScanUncompressed)
+{
+	// An app's own layers, windowed or full screen, and the compositor's parts of a screen.
+	EXPECT_TRUE(switch_gpu_surface_is_overlay_scanout(720, 1136, 4, 0, 1));
+	EXPECT_TRUE(switch_gpu_surface_is_overlay_scanout(720, 1280, 4, 0, 1));
+	EXPECT_TRUE(switch_gpu_surface_is_overlay_scanout(1280, 720, 4, 0, 1));
+	EXPECT_TRUE(switch_gpu_surface_is_overlay_scanout(512, 512, 4, 1, 1));
+	EXPECT_FALSE(switch_gpu_surface_is_overlay_scanout(720, 1280, 4, 1, 1));
+	EXPECT_FALSE(switch_gpu_surface_is_overlay_scanout(1280, 720, 4, 1, 1));
+	EXPECT_FALSE(switch_gpu_surface_is_overlay_scanout(720, 1136, 8, 0, 1));
+	EXPECT_FALSE(switch_gpu_surface_is_overlay_scanout(720, 1136, 4, 0, 0));
+}
+
 TEST(SwitchGpuSurfaceComp, CdeAllowsPanelScanoutC32Only)
 {
 	EXPECT_EQ(switch_gpu_surface_comp_kind_cde(720, 1280, 4, 64 * kGranule, 60 * kGranule, 0,

@@ -172,6 +172,9 @@ void *tegra_gm20b_surface_hold_info(uint64_t pa, int *tiled, struct tgm_layout *
 				    int *compressed);
 void tegra_gm20b_set_external_scanout(int active);
 int tegra_gm20b_external_scanout(void);
+// Whether backboardd may detach layers onto the display's overlay windows; set before backboardd starts.
+void tegra_gm20b_set_overlay_scanout(int active);
+int tegra_gm20b_overlay_scanout(void);
 
 // For a kernel CPU reader of a block-linear IOSurface, by the physical address of any byte of it (`pa`): the surface's bytes
 // as a CPU lock sees them (its texels as rows bytes_per_row apart, from its first byte) in a scratch, the copy engine's,

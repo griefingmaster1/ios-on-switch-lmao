@@ -23,6 +23,16 @@ static inline int switch_gpu_surface_is_external_scanout(uint32_t width, uint32_
 	return width <= 4096u && height <= 4096u;
 }
 
+/* A surface Core Animation may detach onto window B or C, which read no compressed blocks: only window A has a CDE path,
+ * and only the compositor's own panel-sized frame goes to it. */
+static inline int switch_gpu_surface_is_overlay_scanout(uint32_t width, uint32_t height,
+							uint32_t bpp, int compositor,
+							int overlays_active)
+{
+	return overlays_active && bpp == 4u &&
+	       !(compositor && switch_gpu_surface_is_panel_scanout(width, height));
+}
+
 static inline uint32_t switch_gpu_surface_comp_kind_cde(uint32_t width, uint32_t height,
 							uint32_t bpp, uint64_t alloc_bytes,
 							uint64_t layout_bytes, int scanned,

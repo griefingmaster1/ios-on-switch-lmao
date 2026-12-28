@@ -259,7 +259,12 @@ IOReturn AGXDeviceUserClient::surfaceLayoutInfo(const TegraGM20BAbiSurfaceLayout
 		switch_gpu_surface_is_external_scanout(
 			uint32_t(surface.width), uint32_t(surface.height), surface.bpp,
 			static_cast<int>(critical_), tegra_gm20b_external_scanout()) != 0;
-	const bool canCompress = canonical && !externalScanout && bo->backingMemory && bo->mem &&
+	const bool overlayScanout =
+		surface.width <= UINT32_MAX && surface.height <= UINT32_MAX &&
+		switch_gpu_surface_is_overlay_scanout(
+			uint32_t(surface.width), uint32_t(surface.height), surface.bpp,
+			static_cast<int>(critical_), tegra_gm20b_overlay_scanout()) != 0;
+	const bool canCompress = canonical && !externalScanout && !overlayScanout && bo->backingMemory && bo->mem &&
 				 tgm_mem_can_compress(bo->mem);
 	tgm_coh_hold_asker(coh);
 	if (object)
