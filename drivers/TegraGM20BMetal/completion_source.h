@@ -68,8 +68,9 @@ template <typename Ranges> std::optional<size_t> completionTarget(const Ranges &
 }
 
 // completionTarget for ranges a frame holds (frameDue: 0, or when its frame's end is past due): with only quiet ranges in
-// flight and the newest held, nothing is waited on until its due time unless a thread waits for one; heldUntil is when
-// to look again.
+// flight and the newest held, the newest one past due is waited on, unless a thread waits for one; with none past due,
+// heldUntil is when the oldest will be. Each range keeps its own deadline: frames that follow each other within
+// kFrameEndNs would put off one taken from the newest for good, and nothing in flight would ever retire.
 struct CompletionLook {
     std::optional<size_t> target;
     uint64_t heldUntil = 0;
@@ -79,18 +80,25 @@ template <typename Ranges>
 CompletionLook completionLook(const Ranges &inflight, bool promised, bool waited, uint64_t now)
 {
     size_t ranges = 0;
-    uint64_t due = 0;
+    uint64_t newestDue = 0, heldUntil = 0;
+    std::optional<size_t> pastDue;
     for (const auto &range : inflight) {
         if (!range.quiet)
             return {ranges, 0};
-        due = range.frameDue;
+        newestDue = range.frameDue;
+        if (newestDue && newestDue <= now)
+            pastDue = ranges;
+        else if (newestDue && !heldUntil)
+            heldUntil = newestDue;
         ++ranges;
     }
     if (!ranges || (promised && !waited))
         return {};
-    if (!waited && due > now)
-        return {std::nullopt, due};
-    return {ranges - 1, 0};
+    if (waited || newestDue <= now)
+        return {ranges - 1, 0};
+    if (pastDue)
+        return {pastDue, 0};
+    return {std::nullopt, heldUntil};
 }
 
 }  // namespace gm20b

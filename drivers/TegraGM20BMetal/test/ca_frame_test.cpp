@@ -5,6 +5,7 @@
 // (completion_source.h quietEnd, frameHeld, completionLook) over the kernel's (SwitchGpuQuiet.h): the interrupts,
 // the interrupt passes, the completion thread's wakes, the owner's wake-entry thread calls, and the handlers' order.
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <deque>
 #include <vector>
 #include "../completion_source.h"
@@ -162,6 +163,38 @@ TEST(CaFrame, AFrameWithNoPresentIsAskedForOnePeriodAfterItsLastCommit)
     EXPECT_EQ(c.threadCalls, 1u);
     EXPECT_EQ(c.interrupts, 1u);
     EXPECT_EQ(c.handlers, (std::vector<unsigned>{1}));
+}
+
+// Frames the display does not scan in place (none ends loud), one a display period, as the boot screen draws them: each
+// is retired within a period of its own deadline however many follow it.
+TEST(CaFrame, SteadyFramesWithNoLoudEndRetireWhileMoreKeepComing)
+{
+    for (const uint64_t period : {gm20b::kFrameEndNs - 1, gm20b::kFrameEndNs, gm20b::kFrameEndNs / 2}) {
+        Channel c(true);
+        size_t most = 0;
+        for (unsigned frame = 1; frame <= 600; ++frame) {
+            c.commit(frame, true, false);
+            c.run();
+            c.elapse(period);
+            c.run();
+            most = std::max(most, c.inflight.size());
+        }
+        EXPECT_LE(most, 3u) << "period " << period;
+        ASSERT_GE(c.handlers.size(), 597u) << "period " << period;
+        for (unsigned i = 0; i < c.handlers.size(); ++i)
+            ASSERT_EQ(c.handlers[i], i + 1);
+    }
+}
+
+TEST(CaFrame, AHeldRangeIsLookedAtAgainWhenTheOldestIsDue)
+{
+    const std::vector<Channel::Range> inflight = {{1, true, 100, 1}, {2, true, 110, 2}, {3, true, 120, 3}};
+    const auto early = gm20b::completionLook(inflight, false, false, 99);
+    EXPECT_FALSE(early.target);
+    EXPECT_EQ(early.heldUntil, 100u);
+    EXPECT_EQ(gm20b::completionLook(inflight, false, false, 115).target, std::optional<size_t>(1));
+    EXPECT_EQ(gm20b::completionLook(inflight, false, false, 120).target, std::optional<size_t>(2));
+    EXPECT_EQ(gm20b::completionLook(inflight, false, true, 99).target, std::optional<size_t>(2));
 }
 
 // A thread in waitUntilCompleted does not wait for the frame: the range is asked for at once.

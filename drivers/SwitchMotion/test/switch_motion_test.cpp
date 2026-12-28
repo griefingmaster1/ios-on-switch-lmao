@@ -1872,42 +1872,40 @@ TEST(SwitchMotion, GiveUpDuringSuspendWakesWaiterAndNeverSubmitsAfterSpiSuspend)
         gOnLockSleep = nullptr;
         teardown();
     }
-    {  // Watchdog giveUp() during in-flight sample + suspend(): finishAsyncIdle() must not submit ApplyOff.
-        Icm42607 chip;
-        check(start(chip), "giveUp pending off: started");
-        setInterval(kSwitchHIDAccelerometer, 10000);
-        gNow += 30000000;
-        const int16_t accel[3] = {100, -200, 4096}, none[3] = {};
-        gDeferAsyncSpi = true;
-        chip.produce(accel, none);
-        check(deliver() == 1, "giveUp pending off: started async sample");
-        ASSERT_FALSE(gDeferredSpi.empty());
+}
 
-        // Complete IntStatusDrdy (dropping INT2) while keeping AccelData deferred in flight.
-        struct tegra_spi_request *drdyReq = gDeferredSpi.front();
-        gDeferredSpi.erase(gDeferredSpi.begin());
-        const int drdyStatus = tegra_spi_transfer(4, drdyReq->cs, drdyReq->tx, drdyReq->rx, drdyReq->len);
-        drdyReq->complete(drdyReq->ctx, drdyStatus);
-        ASSERT_FALSE(chip.line());
-        ASSERT_FALSE(gDeferredSpi.empty());
+TEST(SwitchMotion, WatchdogNeverTakesAnUnfinishedSampleForSilence)
+{
+    Icm42607 chip;
+    ASSERT_TRUE(start(chip));
+    setInterval(kSwitchHIDAccelerometer, 10000);
+    gNow += 30000000;
+    const int16_t accel[3] = {100, -200, 4096}, none[3] = {};
+    gDeferAsyncSpi = true;
+    chip.produce(accel, none);
+    ASSERT_EQ(deliver(), 1u);
 
-        // Watchdog triggers giveUp() while SPI is in flight, setting pendingGiveUpOff = true.
-        IOTimerEventSource::last->fire();
-        chip.ops.clear();
+    struct tegra_spi_request *drdyReq = gDeferredSpi.front();
+    gDeferredSpi.erase(gDeferredSpi.begin());
+    const int drdyStatus = tegra_spi_transfer(4, drdyReq->cs, drdyReq->tx, drdyReq->rx, drdyReq->len);
+    drdyReq->complete(drdyReq->ctx, drdyStatus);
+    ASSERT_FALSE(chip.line());
+    ASSERT_FALSE(gDeferredSpi.empty());
 
-        gLockSleepTimeouts = 0;
-        const unsigned suspendsBefore = gSpiSuspends;
-        gOnLockSleep = [] {
-            gDeferAsyncSpi = false;
-            pumpDeferredSpi();
-        };
-        switch_motion_suspend();
-        EXPECT_EQ(gLockSleepTimeouts, 0u);
-        EXPECT_EQ(gSpiSuspends, suspendsBefore + 1u);
-        // After SPI4 suspends, no ApplyOff write (PwrMgmt0 = 0x1f -> 0) may occur.
-        for (const std::string &op : chip.ops)
-            EXPECT_EQ(op.find("W 1f 00"), std::string::npos) << "must not submit ApplyOff during/after suspend: " << op;
-        gOnLockSleep = nullptr;
-        teardown();
-    }
+    IOTimerEventSource *watchdog = IOTimerEventSource::last;
+    watchdog->fire();
+    watchdog->fire();
+    EXPECT_FALSE(loggedSubstr("raised no data-ready"));
+    EXPECT_TRUE(watchdog->armed);
+
+    gDeferAsyncSpi = false;
+    pumpDeferredSpi();
+    EXPECT_TRUE(dataReady()->enabled) << "sampling goes on after the late transfer";
+
+    watchdog->fire();
+    EXPECT_FALSE(loggedSubstr("raised no data-ready")) << "the late sample counts for its period";
+    watchdog->fire();
+    EXPECT_TRUE(loggedSubstr("raised no data-ready")) << "a part that then stays silent is still given up";
+    EXPECT_FALSE(dataReady()->enabled);
+    teardown();
 }

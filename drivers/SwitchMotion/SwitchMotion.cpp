@@ -564,7 +564,8 @@ class SwitchMotion : public IOService {
     const FamilyInfo *info = nullptr;
     // Packed {intervalUS (low 32), batchUS (high 32)} per channel, written atomically by featureReceived.
     uint64_t channelConfig[3] = {};
-    uint64_t irqStamp = 0;  // primary IRQ timestamp captured in interruptFilter
+    uint64_t irqStamp = 0;       // primary IRQ timestamp captured in interruptFilter
+    uint64_t watchdogStamp = 0;  // irqStamp at the watchdog's last period
 
     // SPI staging buffers (spiZeroTx[1..] stays zeroed so 1-byte reads never zero a 256-byte stack array).
     tegra_spi_request spiReq = {};
@@ -2154,12 +2155,17 @@ void SwitchMotion::programTimerFired(OSObject *owner, IOTimerEventSource *)
 
 // Armed only while converting. No sample in a whole period: either the latched line is high and its interrupt never
 // reached us (tegra_gpio_check_delivery panics and says where it stopped), or the part stopped producing data-ready.
+// Not the part's silence: an interrupt that came and waits for this work loop, or a transfer in flight, which keeps PX2
+// masked and has TegraSPI's own timeout.
 void SwitchMotion::watchdogFired(OSObject *owner, IOTimerEventSource *sender)
 {
     auto *self = OSDynamicCast(SwitchMotion, owner);
     if (!self || !self->converting || __atomic_load_n(&self->stopped, __ATOMIC_ACQUIRE))
         return;
-    if (!self->samples) {
+    const uint64_t stamp = __atomic_load_n(&self->irqStamp, __ATOMIC_ACQUIRE);
+    const bool interrupted = stamp != self->watchdogStamp;
+    self->watchdogStamp = stamp;
+    if (!self->samples && !interrupted && self->asyncMode == AsyncMode::Idle) {
         tegra_gpio_check_delivery(TEGRA_GPIO_IMU_INT, "SwitchMotion");
         const uint32_t milliHz = self->info->rates[self->rate].milliHz;
         IOLog("SwitchMotion: off: %s raised no data-ready on PX2 in %u ms at %u.%u Hz (accel %d, gyro %d): INT2 not "

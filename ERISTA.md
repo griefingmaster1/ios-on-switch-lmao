@@ -107,9 +107,11 @@ Done: 1 to 3, the brightness of 4, 6, 8 and most of 9. On 30 November 2026 the t
 the Home Screen with the first-boot arguments; by 3 December the GPU (768 MHz), the CPU on the DFLL (1785 MHz), audio,
 Bluetooth, rotation and USB to a Mac work, booted with `-v switch-no-sleep switch-no-nvdec switch-no-wlan`. Wi-Fi
 came up on two cold boots out of two on 27 December. Open: the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional
-freeze of the DFLL's closed loop (then `switch-no-dfll`), USB host mode, motion (HW Test got no samples on 27 December), the
-audio squeal of phase 9, and first-boot setup, where backboardd grows to 3-7 GB while SplashBoard draws every app's
-launch image, and the jetsam kills that follow can hang SpringBoard.migrator (27 December). Shift and 123 on the
+freeze of the DFLL's closed loop (then `switch-no-dfll`), USB host mode and the audio squeal of phase 9. Two fixes wait for
+a boot on the console. backboardd grew to 3-7 GB during first-boot setup, and the jetsam kills that followed could hang
+SpringBoard.migrator: the Metal driver put off retiring the boot screen's frames for as long as another came each display
+period, and kept every one (`completionLook`). Rotation could go for a whole boot, since SwitchMotion's watchdog took a
+sample delayed by load for a dead sensor; only debug builds check again after the sensor starts. Shift and 123 on the
 keyboard stall the app's main thread for 0.5 to 0.6 s: about 200 keys at 2.7 ms each. NVDEC decoded every HW Test codec up to 4K in a debug build on 27 December, then
 failed eight 1080p and MPEG-2 cases later that day in a release build (NVDEC errors 0x08, 0x1b and 0x28 after 11 to 44
 good frames), with the battery at 44 C while charging and the thermal state at serious. The runs also differ by the
