@@ -462,7 +462,8 @@ TEST(Gm20bFixedPll, SlowChipsAndOtherRatesKeepTheDefault)
 		EXPECT_EQ(pick.uv, kV1Default.uv) << khz;
 	}
 	for (const int speedo : {-1, 0, 1500, 2000})
-		EXPECT_EQ(tgm_fixed_choose(921600, speedo, kV1Default).khz, kV1Default.khz) << speedo;
+		EXPECT_EQ(tgm_fixed_choose(921600, speedo, kV1Default).khz, kV1Default.khz)
+			<< speedo;
 }
 
 TEST(Gm20bFixedPll, EverySpeedoStaysWithinTheRail)

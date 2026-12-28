@@ -165,9 +165,9 @@ int tgm_clk_raise(char *line, unsigned int len)
 					   tegra_gm20b_dvfs_na_uv, speedo, &na_best);
 #if SWITCH_BOARD_ICOSA
 	/* T210 NA voltages sit near the ceiling: the fixed PLL's margin is taken on the frequency, not the voltage */
-	fixed_khz = tgm_fixed_select_rate_khz(tegra_gm20b_fixed_target_khz(), ceil_uv, ICOSA_FIXED_PLL_MARGIN_PCT,
-					      tegra_gm20b_dvfs_khz, tegra_gm20b_dvfs_na_uv, speedo,
-					      &fixed_best);
+	fixed_khz = tgm_fixed_select_rate_khz(tegra_gm20b_fixed_target_khz(), ceil_uv,
+					      ICOSA_FIXED_PLL_MARGIN_PCT, tegra_gm20b_dvfs_khz,
+					      tegra_gm20b_dvfs_na_uv, speedo, &fixed_best);
 #else
 	fixed_khz = tgm_napll_select_rate_khz(GPU_FIXED_TARGET_KHZ, ceil_uv, FIXED_PLL_MARGIN_PCT,
 					      tegra_gm20b_dvfs_khz, tegra_gm20b_dvfs_na_uv, speedo,

@@ -32,7 +32,8 @@ static inline int tgm_fixed_div100(int x) /* Linux DIV_ROUND_CLOSEST(x, 100) */
 
 /* {wanted_khz, its voltage rounded up to a rail step}, or `fallback` for a rate that is not offered or that this chip's
  * speedo puts above the rail's maximum. Never below the fallback's voltage. */
-static inline struct tgm_fixed_pick tgm_fixed_choose(uint32_t wanted_khz, int speedo, struct tgm_fixed_pick fallback)
+static inline struct tgm_fixed_pick tgm_fixed_choose(uint32_t wanted_khz, int speedo,
+						     struct tgm_fixed_pick fallback)
 {
 	unsigned int i = 0;
 
