@@ -2,6 +2,7 @@
 #pragma once
 #include <stdint.h>
 #include "../../kits/SwitchEngineIO/SwitchEngineQueueBase.h"
+#include "TegraNVDECABI.h"
 
 struct SwitchHost1xResult;
 struct switch_gpu_bridge;
@@ -24,7 +25,7 @@ struct SwitchNVDECJob {
     uint32_t semanticState = 0;
 };
 
-struct SwitchNVDECQueue : SwitchEngineQueueBase<SwitchNVDECJob, 16> {
+struct SwitchNVDECQueue : SwitchEngineQueueBase<SwitchNVDECJob, TEGRA_NVDEC_JOBS_IN_FLIGHT> {
     enum : uint32_t {
         kSlotEmpty = 0,
         kSlotPending = 1,

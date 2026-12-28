@@ -7,7 +7,7 @@
 #define NVDEC_RING_H
 #include "H264NVDEC.h"
 
-#define NVDEC_RING_MAX 16
+#define NVDEC_RING_MAX (TEGRA_NVDEC_JOBS_IN_FLIGHT + 1)
 
 typedef struct {
     uint32_t handle;
@@ -20,7 +20,8 @@ typedef struct {
     uint32_t count, next;
 } NVDECRing;
 
-// Every input at `bytes`; -1 when one could not be had (none is then held).
+// Every input at `bytes`; -1 when one could not be had, or for more than NVDEC_RING_MAX: fewer than asked would have the
+// CPU write one a job still reads (none is then held).
 int nvdec_ring_alloc(NVDECRing *ring, const H264Backend *b, uint64_t bytes);
 void nvdec_ring_release(NVDECRing *ring, const H264Backend *b);
 // The input the next job fills.

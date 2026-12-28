@@ -23,7 +23,7 @@
 //
 // Jobs (tegra_nvdec_run): host1x channel 0 in NVDEC's class, each method written through the engine's THI
 // METHOD0/METHOD1 pair (averne's av_nvtegra_cmdbuf_push_value; L4T nvhost), the picture setup from a kernel-only slot,
-// then an OP_DONE increment of NVDEC's syncpoint: the job's fence. At most 8 jobs are queued, which bounds both the
+// then an OP_DONE increment of NVDEC's syncpoint: the job's fence. At most 16 jobs are queued, which bounds both the
 // push buffer and the 16 setup slots. Every job runs with the engine's GP timer on (the checker requires it), which
 // ends a picture the firmware cannot finish after 1 << 27 cycles (329 ms at 408 MHz, 291 ms at 460.8 MHz) with an
 // error status, so bad input never holds the engine: waits are bounded by kJobBoundUs per queued job, whatever timeout

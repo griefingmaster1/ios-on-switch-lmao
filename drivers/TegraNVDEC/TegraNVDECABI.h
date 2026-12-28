@@ -40,10 +40,11 @@
 #define TEGRA_NVDEC_ABI_H
 #include <stdint.h>
 
-#define TEGRA_NVDEC_ABI_VERSION  12
-#define TEGRA_NVDEC_OPEN_TYPE    0x4e44       // 'ND'
-#define TEGRA_NVDEC_TUNNEL_MAGIC 0x4e44544eu  // 'NDTN'
-#define TEGRA_NVDEC_TUNNEL_PROBE 0xffffffffu
+#define TEGRA_NVDEC_ABI_VERSION    12
+#define TEGRA_NVDEC_JOBS_IN_FLIGHT 16           // TegraNVDECInfo.jobs_in_flight (Queue room)
+#define TEGRA_NVDEC_OPEN_TYPE      0x4e44       // 'ND'
+#define TEGRA_NVDEC_TUNNEL_MAGIC   0x4e44544eu  // 'NDTN'
+#define TEGRA_NVDEC_TUNNEL_PROBE   0xffffffffu
 
 enum TegraNVDECMethod {
     TegraNVDECMethodGetInfo = 1,         // -> TegraNVDECInfo

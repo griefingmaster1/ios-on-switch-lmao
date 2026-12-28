@@ -12,7 +12,7 @@
 #include "../../../TegraNVDEC/TegraNVDECCheck.h"
 
 enum {
-    FAKE_ENGINE_DEPTH = 8,  // SwitchNVDECQueue::kSlots
+    FAKE_ENGINE_DEPTH = TEGRA_NVDEC_JOBS_IN_FLIGHT,
     FAKE_ENGINE_HANDLES = 65,
 };
 

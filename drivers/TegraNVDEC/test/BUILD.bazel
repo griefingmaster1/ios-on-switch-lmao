@@ -204,6 +204,7 @@ host_library(
     hdrs = [
         "//drivers/TegraNVDEC:SwitchNVDECSemantics.h",
         "//drivers/TegraNVDEC:SwitchNVDECQueue.h",
+        "//drivers/TegraNVDEC:TegraNVDECABI.h",
         "//kits/SwitchEngineIO:SwitchEngineQueueBase.h",
         "//drivers/TegraHost1x:SwitchHost1xSemantics.h",
         "//drivers/TegraHost1x:SwitchHost1xResults.h",

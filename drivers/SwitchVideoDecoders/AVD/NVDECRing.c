@@ -6,7 +6,9 @@
 int nvdec_ring_alloc(NVDECRing *ring, const H264Backend *b, uint64_t bytes)
 {
     nvdec_ring_release(ring, b);
-    const uint32_t count = b->inputs < 1 ? 1 : b->inputs > NVDEC_RING_MAX ? NVDEC_RING_MAX : b->inputs;
+    if (b->inputs > NVDEC_RING_MAX)
+        return -1;
+    const uint32_t count = b->inputs < 1 ? 1 : b->inputs;
     for (uint32_t i = 0; i < count; i++) {
         NVDECInput *input = &ring->input[i];
         void *va;
