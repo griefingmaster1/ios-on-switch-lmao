@@ -65,6 +65,7 @@ bool thread_call_free(thread_call_t call)
 
 std::vector<switch_display_memory_head> gEmcCalls;
 int gEmcError = 0;
+bool gEmcRefusesTwoBig = false;
 unsigned gRetains = 0;
 
 void IOLog(const char *, ...)
@@ -78,6 +79,9 @@ int switch_emc_display_memory_ready()
 int switch_emc_display_memory_reserve(const switch_display_memory_head *request)
 {
     gEmcCalls.push_back(*request);
+    if (gEmcRefusesTwoBig && request->windows[0].required_buffering_bytes == 90000 &&
+        request->windows[1].required_buffering_bytes == 90000)
+        return -28;
     return gEmcError;
 }
 
@@ -220,6 +224,57 @@ TEST_F(AsyncDisplayBandwidth, AQueuedReservationAnswersPendingAndTheWorkerReport
         EXPECT_EQ(display.planeReserveBandwidth(set), error == 0);
         EXPECT_EQ(Display::planeReserveAnswer, error);
     }
+}
+
+// A swap's admission wants the video on B or C, the change into landscape wants it on A, once a frame each: a grant that
+// replaced the other's would leave both pending forever, and every landscape frame dropped.
+TEST_F(AsyncDisplayBandwidth, AlternatingDemandsAreGrantedTogether)
+{
+    Display display;
+    const Display::PlaneSet set = overlaySet();
+    const uint64_t peak = 2400000000;
+    switch_display_memory_window video = {};
+    ASSERT_TRUE(switch_display::memoryWindow(video, 2000000000, 1920, 1080, 300, 534, true, false, true));
+    const switch_display_memory_window updated[4] = {{}, video}, active[2] = {};
+    const switch_display_memory_window turned[3] = {video, display.displayMemory.uiWindow(), {}};
+    const auto reserve = [&](const switch_display_memory_head *head) {
+        return display.reserveDisplayMemory(head);
+    };
+    const auto answer = [] {
+        if (Display::displayMemoryAsync.call->pending)
+            runWorker();
+    };
+
+    bool admitted = false, armed = false;
+    for (unsigned frame = 0; frame != 3; ++frame) {
+        admitted = display.displayMemory.admit(updated, active, peak, reserve);
+        answer();
+        armed = display.displayMemory.armWindows(turned, peak, reserve);
+        answer();
+    }
+    EXPECT_TRUE(admitted);
+    EXPECT_TRUE(armed);
+    EXPECT_LE(gEmcCalls.size(), 2u);
+}
+
+// What is held together may not fit where the last demand alone does: that one is asked for before it is refused.
+TEST_F(AsyncDisplayBandwidth, ARefusedJoinFallsBackToTheDemandItself)
+{
+    Display display;
+    const switch_display_memory_window ui = display.displayMemory.uiWindow(), big = {2000000000, 90000, 0, 1};
+    const switch_display_memory_window first[3] = {ui, big, {}}, second[3] = {big, ui, {}};
+    const auto reserve = [&](const switch_display_memory_head *head) {
+        return display.reserveDisplayMemory(head);
+    };
+    EXPECT_FALSE(display.displayMemory.armWindows(first, 2400000000, reserve));
+    runWorker();
+    gEmcRefusesTwoBig = true;
+    EXPECT_FALSE(display.displayMemory.armWindows(second, 2400000000, reserve));
+    runWorker();
+    gEmcRefusesTwoBig = false;
+    ASSERT_EQ(gEmcCalls.size(), 3u);
+    EXPECT_EQ(gEmcCalls[2].windows[1].required_buffering_bytes, ui.required_buffering_bytes);
+    EXPECT_TRUE(display.displayMemory.armWindows(second, 2400000000, reserve));
 }
 
 TEST_F(AsyncDisplayBandwidth, UiPlanQueuesAsynchronouslyWithoutBlocking)

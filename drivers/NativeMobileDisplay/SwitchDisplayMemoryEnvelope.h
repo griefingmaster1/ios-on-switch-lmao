@@ -25,8 +25,23 @@ public:
         return true;
     }
 
-private:
+    static bool sameTiming(const switch_display_memory_head &a, const switch_display_memory_head &b)
+    {
+        return a.head == b.head && a.pixel_clock_hz == b.pixel_clock_hz && a.active_width == b.active_width &&
+               a.active_height == b.active_height && a.total_width == b.total_width && a.total_height == b.total_height;
+    }
 
+    // `need` and `other` at once: a plan for the result covers either.
+    static switch_display_memory_head joined(switch_display_memory_head need, const switch_display_memory_head &other)
+    {
+        if (need.peak_bytes_per_second < other.peak_bytes_per_second)
+            need.peak_bytes_per_second = other.peak_bytes_per_second;
+        for (unsigned i = 0; i != 3; ++i)
+            mergeMemoryWindow(need.windows[i], other.windows[i]);
+        return need;
+    }
+
+private:
     switch_display_memory_head request(uint64_t peak) const
     {
         auto result = mode;
@@ -39,12 +54,8 @@ private:
         if (!configured)
             return false;
         next.bandwidth_envelope = preserve ? 1u : 0u;
-        if (preserve) {
-            if (next.peak_bytes_per_second < held.peak_bytes_per_second)
-                next.peak_bytes_per_second = held.peak_bytes_per_second;
-            for (unsigned i = 0; i != 3; ++i)
-                mergeMemoryWindow(next.windows[i], held.windows[i]);
-        }
+        if (preserve)
+            next = joined(next, held);
         if (applied && same(next, held))
             return true;
         if (apply(&next))

@@ -434,6 +434,48 @@ TEST(LandscapeDisplay, AFailedRotatedReservationStaysPortrait)
     EXPECT_EQ(d.retiredUnshown, 2u);
 }
 
+// The governor answers off the display's workloop. Neither direction may drop its composition over an answer still out:
+// entering would lose the frame, leaving would leave a hole in the UI where the overlay was.
+TEST(LandscapeDisplay, APendingReservationKeepsTheChangeWanted)
+{
+    for (const bool leaving : {false, true}) {
+        Display d;
+        if (leaving)
+            landscape(d);
+        else
+            portrait(d);
+        ASSERT_FALSE(d.stage(leaving ? portraitVideo(3) : landscapeVideo(3)));
+        reserveError = Display::kDisplayMemoryPending;
+        d.displayMemory.invalidate();
+        ASSERT_TRUE(d.displayMemory.configure(display_test::switchPanelMode(), 720, 1280, false));
+        d.landscapeFrameEnd();
+        EXPECT_TRUE(d.landscapeState.wanted);
+        EXPECT_FALSE(d.landscapeState.switching);
+        EXPECT_EQ(d.landscapeState.failures, 0u);
+        EXPECT_EQ(d.retiredUnshown, 0u);
+        reserveError = 0;
+        ++d.frameEnds;
+        d.landscapeFrameEnd();
+        EXPECT_TRUE(d.landscapeState.switching);
+        ASSERT_TRUE(d.boundary());
+        EXPECT_EQ(d.landscapeOn(), !leaving);
+        EXPECT_TRUE(d.planeSetOf(d.planeLatch.active).window[0].on);
+    }
+}
+
+TEST(LandscapeDisplay, AnAnswerThatNeverComesGivesTheChangeUp)
+{
+    Display d;
+    portrait(d);
+    ASSERT_FALSE(d.stage(landscapeVideo(2)));
+    reserveError = Display::kDisplayMemoryPending;
+    for (unsigned i = 0; i <= Display::kLandscapeQuietFrames; ++i, ++d.frameEnds)
+        d.landscapeFrameEnd();
+    EXPECT_FALSE(d.landscapeState.wanted);
+    EXPECT_EQ(d.landscapeState.failures, 1u);
+    EXPECT_EQ(d.retiredUnshown, 2u);
+}
+
 TEST(LandscapeDisplay, LeaveNowPutsThePortraitWindowsIntoTheAssemblyAtOnce)
 {
     Display d;

@@ -117,7 +117,9 @@ that landed during a sample left the data-ready interrupt masked, and the watchd
 SwitchMotion's `finishAsyncIdle`, booted since: the console rotates. In portrait the App Library's three columns
 stood half a category to the left, sized as four; fixed in `ui_scale_sites_24B119.h` (slot 4), not booted yet. Home
 Screen icons still slide about 8 px and jump back, cause unknown: HW Test read the gyroscope at 0.0017 rad/s, too
-little for it to be the offset `SwitchMotionBias.h` learns. Shift and 123 on the
+little for it to be the offset `SwitchMotionBias.h` learns. A turned video in a small window (1080p into 300x534) lost
+every frame for its whole 10 s on 28 December: a swap's memory admission and the change into landscape replaced each
+other's grant every frame. Fixed in `SwitchDisplayBandwidthDisplay.h`, not booted yet. Shift and 123 on the
 keyboard stall the app's main thread for 0.5 to 0.6 s: about 200 keys at 2.7 ms each. NVDEC decoded every HW Test codec up to 4K in a debug build on 27 December, then
 failed eight 1080p and MPEG-2 cases later that day in a release build (NVDEC errors 0x08, 0x1b and 0x28 after 11 to 44
 good frames). The H.264 case passes with the CPU held at its boot clock (`switch-no-dfll`). NVDEC's queue takes 16 jobs

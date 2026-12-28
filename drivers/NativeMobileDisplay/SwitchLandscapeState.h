@@ -7,6 +7,7 @@ struct LandscapeState {
     PlaneSet held = {};  // the composition that changes the mode, waiting for a quiet frame end (newest wins)
     bool wanted = false, switching = false;
     uint32_t failures = 0;  // changes of mode that failed since boot (a reservation, no quiet frame end, a recovery)
+    bool refused = false;   // the last change's reservation was refused: said once, until one is granted
     uint64_t wantedAt = 0;
     int csc[2] = {-1, -1};  // window A's CSC (matrix, full range) as planeCsc keeps B's and C's
     bool filtersWritten = false;

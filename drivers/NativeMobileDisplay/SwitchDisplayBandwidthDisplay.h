@@ -14,6 +14,7 @@ struct DisplayMemoryAsync {
     IOSimpleLock *lock;
     thread_call_t call;
     switch_display_memory_head desired;
+    switch_display_memory_head asked;  // the last caller's own demand, which `desired` joins to what is held
     switch_display_memory_head committed;
     switch_display_memory_head refused;
     bool desiredValid;
@@ -34,9 +35,7 @@ static bool displayMemoryHeadSame(const switch_display_memory_head &a, const swi
 
 static bool displayMemoryHeadCovers(const switch_display_memory_head &held, const switch_display_memory_head &need)
 {
-    if (held.head != need.head || held.pixel_clock_hz != need.pixel_clock_hz ||
-        held.active_width != need.active_width || held.active_height != need.active_height ||
-        held.total_width != need.total_width || held.total_height != need.total_height ||
+    if (!switch_display::MemoryEnvelope::sameTiming(held, need) ||
         held.peak_bytes_per_second < need.peak_bytes_per_second)
         return false;
     for (unsigned i = 0; i != 3; ++i) {
@@ -45,7 +44,7 @@ static bool displayMemoryHeadCovers(const switch_display_memory_head &held, cons
             continue;
         if (!h.active || h.peak_bytes_per_second < n.peak_bytes_per_second ||
             h.required_buffering_bytes < n.required_buffering_bytes ||
-            h.latency_buffering_bytes < n.latency_buffering_bytes)
+            h.latency_buffering_bytes > n.latency_buffering_bytes)
             return false;
     }
     return true;
@@ -146,7 +145,7 @@ void stopDisplayMemoryWorker()
 void displayMemoryWorkerRun()
 {
     for (;;) {
-        switch_display_memory_head request = {};
+        switch_display_memory_head request = {}, asked = {};
         IOSimpleLockLock(displayMemoryAsync.lock);
         if (!displayMemoryAsync.desiredValid || displayMemoryAsync.stopping || displayMemoryAsync.suspending) {
             displayMemoryAsync.scheduled = false;
@@ -154,10 +153,15 @@ void displayMemoryWorkerRun()
             return;
         }
         request = displayMemoryAsync.desired;
+        asked = displayMemoryAsync.asked;
         displayMemoryAsync.desiredValid = false;
         IOSimpleLockUnlock(displayMemoryAsync.lock);
 
-        const int error = (switch_emc_display_memory_reserve)(&request);
+        int error = (switch_emc_display_memory_reserve)(&request);
+        if (error && !displayMemoryHeadSame(request, asked)) {
+            request = asked;
+            error = (switch_emc_display_memory_reserve)(&request);
+        }
 
         bool again = false;
         bool committed = false;
@@ -200,9 +204,20 @@ void displayMemoryWorkerRun()
     }
 }
 
+// A raise joins the raises granted or queued before it. Two callers raise in turn every frame (a swap's admission, a
+// change into landscape); a grant that replaced the other's would leave each of them pending forever.
 void enqueueDisplayMemoryLocked(const switch_display_memory_head &head, bool &schedule)
 {
-    displayMemoryAsync.desired = head;
+    using switch_display::MemoryEnvelope;
+    switch_display_memory_head next = head;
+    const auto join = [&](bool valid, const switch_display_memory_head &other) {
+        if (valid && head.bandwidth_envelope && other.bandwidth_envelope && MemoryEnvelope::sameTiming(head, other))
+            next = MemoryEnvelope::joined(next, other);
+    };
+    join(displayMemoryAsync.committedValid, displayMemoryAsync.committed);
+    join(displayMemoryAsync.desiredValid, displayMemoryAsync.desired);
+    displayMemoryAsync.asked = head;
+    displayMemoryAsync.desired = next;
     displayMemoryAsync.desiredValid = true;
     displayMemoryAsync.refusedValid = false;
     if (!displayMemoryAsync.scheduled) {
@@ -243,6 +258,7 @@ int reserveDisplayMemory(const switch_display_memory_head *head)
         release();
     return result;
 }
+
 bool displayMemoryAsyncNeedsRetry() const
 {
     if (!displayMemoryAsync.lock)

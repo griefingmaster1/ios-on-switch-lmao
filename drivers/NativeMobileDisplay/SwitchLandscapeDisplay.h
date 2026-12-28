@@ -108,6 +108,14 @@ const char *landscapeBusy()
     return nullptr;
 }
 
+// The EMC governor has yet to answer the reservation of a change of mode: neither granted nor refused, so the change
+// stays wanted. The frame end after the answer takes it, or kLandscapeQuietFrames gives up.
+bool landscapeAwaitsMemory(const PlaneSet &p)
+{
+    return frameEnds - landscapeState.wantedAt < kLandscapeQuietFrames && !planeReserveBandwidth(p) &&
+           planeReserveAnswer == kDisplayMemoryPending;
+}
+
 // Every DC A frame end, after planeFrameEnd.
 void landscapeFrameEnd()
 {
@@ -131,6 +139,8 @@ void landscapeFrameEnd()
         return;
     }
     PlaneSet p = landscapeState.held;
+    if (landscapeAwaitsMemory(p))
+        return;
     landscapeState.wanted = false;
     landscapeState.held = {};
     if (p.landscape)
@@ -208,8 +218,11 @@ void landscapeEnter(PlaneSet p)
     mediaFlipFromGate();
     if (landscapeRunFailsEnter() || !planeReserveBandwidth(p)) {
         ++landscapeState.failures;
-        IOLog("SwitchDisplay: window A's rotated reservation could not be armed: that change into landscape is "
-              "dropped\n");
+        if (!landscapeState.refused)
+            IOLog("SwitchDisplay: window A's rotated reservation could not be armed (%d): changes into landscape are "
+                  "dropped until one is\n",
+                  planeReserveAnswer);
+        landscapeState.refused = true;
         planeTarget = planeSetOf(planeLatch.active);
         retireUnshown(p.seq);
         if (kickDeferred) {
@@ -218,6 +231,7 @@ void landscapeEnter(PlaneSet p)
         }
         return;
     }
+    landscapeState.refused = false;
     PlaneSet commit = p;
     if (!commit.pendingSeq)
         commit.pendingSeq = commit.seq;
