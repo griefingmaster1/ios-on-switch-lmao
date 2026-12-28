@@ -380,7 +380,16 @@ extern uint64_t                 gDramBase, gDramSize;
  * helps avoid kernel stack overflows when compiling with "-O0".
  */
 #ifndef KERNEL_STACK_MULTIPLIER
+#if CONFIG_SPTM
 #define KERNEL_STACK_MULTIPLIER (1)
+#else
+/*
+ * Apple's devices lend a thread an extra 16K page when an interrupt would
+ * overflow its stack (EL1_SP0_REDZONE_CHECK, sop.c). Only SPTM kernels have
+ * that, so without it the page has to be there from the start.
+ */
+#define KERNEL_STACK_MULTIPLIER (2)
+#endif /* CONFIG_SPTM */
 #endif /* KERNEL_STACK_MULTIPLIER */
 # define KERNEL_STACK_SIZE      (4*4096*KERNEL_STACK_MULTIPLIER)
 #endif /* XNU_KERNEL_PRIVATE */

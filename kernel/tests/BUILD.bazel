@@ -92,6 +92,12 @@ xnu_test(
 )
 
 xnu_test(
+    name = "xnu_kernel_stack_size_test",
+    defines = ['VM_PARAM=\\"$(rootpath //kernel/xnu-12377.121.6/osfmk:mach/arm/vm_param.h)\\"'],
+    xnu27_data = ["osfmk:mach/arm/vm_param.h"],
+)
+
+xnu_test(
     name = "xnu_el2_pmu_handoff_source_test",
     xnu_data = ["osfmk:arm64/start.s"],
 )

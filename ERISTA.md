@@ -109,7 +109,9 @@ Bluetooth, rotation and USB to a Mac work, booted with `-v switch-no-sleep switc
 came up on two cold boots out of two on 27 December. Open: the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional
 freeze of the DFLL's closed loop (then `switch-no-dfll`), USB host mode and the audio squeal of phase 9. The
 first boot and a reboot went through on 27 December with the fix for the unretired boot screen frames
-(`completionLook`): backboardd held 143 MB where it had reached 7 GB. One earlier second boot stopped before launchd
+(`completionLook`): backboardd held 143 MB where it had reached 7 GB. On 28 December a release kernel
+overflowed a 16 KB kernel stack at 450 s (the thread is not known). XNU 12377 lends such a thread a page on SPTM devices
+only, so ours now has 32 KB stacks (`vm_param.h`), not booted yet. One earlier second boot stopped before launchd
 wrote its log, cause unknown. Rotation used to go within minutes, mostly on waking the screen: a client's rate change
 that landed during a sample left the data-ready interrupt masked, and the watchdog took that for a dead sensor. Fixed in
 SwitchMotion's `finishAsyncIdle`, not booted yet. Shift and 123 on the
