@@ -714,6 +714,7 @@ class SwitchMotion : public IOService {
     void finishAsyncIdle();
     void transferFailed(const char *what, uint8_t reg, int err);
     void giveUp();
+    void describeSilence(char *buffer, size_t size);
     void teardown();
     bool identify();
     bool reset();
@@ -2153,6 +2154,24 @@ void SwitchMotion::programTimerFired(OSObject *owner, IOTimerEventSource *)
         self->pumpAsync();
 }
 
+// Work loop, no transfer in flight, for the watchdog's one line. ST: registers at their reset values mean the part lost
+// its setup; the programmed ones with a data-ready bit in STATUS mean it converts and its line does not reach the pin.
+void SwitchMotion::describeSilence(char *buffer, size_t size)
+{
+    char pin[256];
+    tegra_gpio_describe(TEGRA_GPIO_IMU_INT, pin, sizeof(pin));
+    if (part->family != Family::ST) {
+        snprintf(buffer, size, "%s", pin);
+        return;
+    }
+    uint8_t regs[st::Ctrl4C - st::Int2Ctrl + 1];
+    uint8_t status;
+    readRegisters(st::Int2Ctrl, regs, sizeof(regs));
+    readRegisters(st::Status, &status, 1);
+    snprintf(buffer, size, "INT2_CTRL %#x WHO_AM_I %#x CTRL1_XL %#x CTRL2_G %#x CTRL3_C %#x CTRL4_C %#x STATUS %#x, %s",
+             regs[0], regs[1], regs[2], regs[3], regs[4], regs[5], status, pin);
+}
+
 // Armed only while converting. No sample in a whole period: either the latched line is high and its interrupt never
 // reached us (tegra_gpio_check_delivery panics and says where it stopped), or the part stopped producing data-ready.
 // Not the part's silence: an interrupt that came and waits for this work loop, or a transfer in flight, which keeps PX2
@@ -2168,10 +2187,12 @@ void SwitchMotion::watchdogFired(OSObject *owner, IOTimerEventSource *sender)
     if (!self->samples && !interrupted && self->asyncMode == AsyncMode::Idle) {
         tegra_gpio_check_delivery(TEGRA_GPIO_IMU_INT, "SwitchMotion");
         const uint32_t milliHz = self->info->rates[self->rate].milliHz;
+        char state[400];
+        self->describeSilence(state, sizeof(state));
         IOLog("SwitchMotion: off: %s raised no data-ready on PX2 in %u ms at %u.%u Hz (accel %d, gyro %d): INT2 not "
-              "wired or the part stopped\n",
+              "wired or the part stopped: %s\n",
               self->part->name, kWatchdogMS, milliHz / 1000, milliHz % 1000 / 100, static_cast<int>(self->on[Accel]),
-              static_cast<int>(self->on[Gyro]));
+              static_cast<int>(self->on[Gyro]), state);
         self->giveUp();
         return;
     }

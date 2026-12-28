@@ -1087,7 +1087,7 @@ static void icm42607Faults()
         gChip->ops.clear();
         IOTimerEventSource::last->fire();
         expectLog("IOLog: SwitchMotion: off: ICM-42607-P raised no data-ready on PX2 in 1000 ms at 100.0 Hz (accel 1, "
-                  "gyro 0): INT2 not wired or the part stopped",
+                  "gyro 0): INT2 not wired or the part stopped: GPIO 186 (stub)",
                   "no data-ready");
         expectOps({"W 2d 00", "W 20 0c", "W 21 2c", "W 23 37", "W 24 47", "W 1f 00"}, "no data-ready: part off");
         check(!dataReady()->enabled && !IOTimerEventSource::last->armed, "no data-ready: masked, no watchdog");
@@ -1870,6 +1870,24 @@ TEST(SwitchMotion, GiveUpDuringSuspendWakesWaiterAndNeverSubmitsAfterSpiSuspend)
         EXPECT_EQ(gLockSleepTimeouts, 0u) << "giveUp() during suspending must wake &spiInFlight without timing out";
         EXPECT_EQ(gSpiSuspends, suspendsBefore + 1u);
         gOnLockSleep = nullptr;
+        teardown();
+    }
+}
+
+TEST(SwitchMotion, SilentStPartIsLoggedWithItsRegisters)
+{
+    for (const bool lostSetup : {false, true}) {
+        Lsm6ds3h chip;
+        ASSERT_TRUE(start(chip));
+        setInterval(kSwitchHIDAccelerometer, 10000);
+        if (lostSetup)
+            chip.resetValues();
+        IOTimerEventSource::last->fire();
+        EXPECT_TRUE(loggedSubstr(lostSetup ? "INT2_CTRL 0 WHO_AM_I 0x69 CTRL1_XL 0 CTRL2_G 0 CTRL3_C 0x4 CTRL4_C 0 "
+                                             "STATUS 0, GPIO 186 (stub)"
+                                           : "INT2_CTRL 0x1 WHO_AM_I 0x69 CTRL1_XL 0x4c CTRL2_G 0 CTRL3_C 0x44 "
+                                             "CTRL4_C 0x8 STATUS 0, GPIO 186 (stub)"));
+        EXPECT_FALSE(dataReady()->enabled);
         teardown();
     }
 }
