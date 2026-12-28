@@ -267,6 +267,8 @@ int tegra_gm20b_rail_get_uv(int *uv);
 int tegra_gm20b_rail_set_uv(int uv);
 int tegra_gm20b_rail_max_uv(void);
 int tegra_gm20b_rail_boot_uv(void); /* VDD_GPU set at each ungate, before the clock is raised */
+nvxnu_u32 tegra_gm20b_wanted_khz(void);       /* boot-arg switch-gpu-khz, 0 without it; read once (TegraGM20B.cpp) */
+nvxnu_u32 tegra_gm20b_fixed_target_khz(void); /* the Switch v1's GPU rate (rail_icosa.c) */
 int tegra_gm20b_gpu_speedo(void);   /* the GPU speedo value as L4T derives it for this board */
 nvxnu_u32 tegra_gm20b_dvfs_khz(int row); /* the board's L4T GPU rate of table row, 0 past the end */
 int tegra_gm20b_dvfs_na_uv(

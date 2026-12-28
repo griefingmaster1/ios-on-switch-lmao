@@ -167,6 +167,11 @@ byte-identical.
    runs (1 December 2026) stayed at 76.8 MHz: the OLED's picker took the 20% on the voltage, which no T210 row fits.
    At 76.8 MHz HW Test's heavy GPU tests ran into context-switch timeouts, and the recovery left a present waiting
    on a killed channel: three SwitchDisplay "not completed in 10000 ms" panics. Then drop `switch-no-gpu`.
+   L4T runs this PLL noise-aware, which `NA_FREQ_CVB_TABLE` is for; without that mode its `FIXED_FREQ_CVB_TABLE` rates
+   768 MHz at 1025 mV and 921.6 MHz at 1137.5 mV at the same speedo, against the row's 1150 mV maximum. Boot-arg
+   `switch-gpu-khz=921600` (or `768000`) runs that rate at that voltage; a chip that would need more than 1150 mV, and
+   any other value, keeps the default. 921.6 MHz has not run on hardware, and by voltage squared times clock it draws
+   about 1.7 times the default's dynamic power. The default stays 56 mV under the fixed table and has held on two consoles.
 9. **Wi-Fi, Bluetooth, audio, video engines.** Bluetooth needed nothing. Audio: PLLA_MISC0 takes the T210 default
    (0x12000020), not the B01's lock-enable value. After each power-on of the APE partition the driver runs the T210's
    MBIST workaround (without it the AHUB's RAMs can come up corrupted, the likely cause of a loud squeal reported on
@@ -189,7 +194,12 @@ byte-identical.
    27 December. If it fails, power.log says how, and `switch-no-wlan` skips Wi-Fi. `switch-wlan-dump` prints the PCIe-side
    registers just before that read and panics, for a diff against switchroot Linux. The PCIe bring-up
    also calibrates the UPHY PLL that USB's SuperSpeed lane runs on. NVDEC works.
-10. **Sleep (SC7).** Last, because it depends on the panel cold init and T210 warmboot.
+10. **Sleep (SC7).** hekate already loads the T210's firmware for it (`sc7entry.bin`, `sc7exit.bin`) and hands the entry
+   firmware to BL31, whose SYSTEM_SUSPEND uses it when no BPMP firmware runs (`plat_psci_handlers.c`). XNU's side is
+   still the T210B01's: `SwitchSuspend` requires the BPMP firmware, which hekate does not start on a T210, so it holds
+   system sleep off. To write: an entry path without that firmware (EMC back to hekate's rate first, SwitchEMC's rate again
+   after wake), the panel's cold init, and the T210's DFLL, SOC_THERM, MAX77621 and MBIST steps on wake. Without
+   `switch-no-sleep` only the panel turns off on lock, which has not run on a v1 yet.
 
 ## Risk
 

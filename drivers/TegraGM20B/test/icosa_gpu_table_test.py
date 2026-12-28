@@ -1,6 +1,6 @@
-"""rail_icosa.c's GPU table, floor and trips against L4T's tegra210-dvfs.c excerpt and the pinned Icosa DTB.
+"""The Switch v1's GPU tables, floor and trips against L4T's tegra210-dvfs.c excerpt and the pinned Icosa DTB.
 
-Run as: icosa_gpu_table_test.py RAIL_ICOSA_C L4T_EXCERPT ICOSA_DTB
+Run as: icosa_gpu_table_test.py RAIL_ICOSA_C L4T_EXCERPT ICOSA_DTB FIXED_PLL_H
 """
 
 import re
@@ -44,6 +44,7 @@ class IcosaGpuTable(unittest.TestCase):
         cls.rail = Path(sys.argv[1]).read_text()
         cls.l4t = Path(sys.argv[2]).read_text()
         cls.dt = dtb_nodes(Path(sys.argv[3]).read_bytes())
+        cls.fixed = Path(sys.argv[4]).read_text()
 
     def l4t_rows(self) -> list[tuple[int, ...]]:
         body = self.l4t[self.l4t.index('#define NA_FREQ_CVB_TABLE') :]
@@ -62,6 +63,19 @@ class IcosaGpuTable(unittest.TestCase):
         l4t = [r for r in self.l4t_rows() if r[0] <= self.row_field('max_freq')]
         self.assertEqual(len(l4t), 12)
         self.assertEqual(self.rail_rows(), l4t)
+
+    def test_fixed_pll_rows_are_l4ts(self):
+        body = self.l4t[self.l4t.index('#define FIXED_FREQ_CVB_TABLE') : self.l4t.index('#define NA_FREQ_CVB_TABLE')]
+        found = re.findall(r'\{\s*(\d+), \{ \}, \{\s*(-?\d+),\s*(-?\d+),\s*(-?\d+) \}, \}', body)
+        l4t = [tuple(map(int, row)) for row in found]
+        self.assertEqual(len(l4t), 12)
+        ours = [
+            tuple(map(int, row)) for row in re.findall(r'\{(\d+), (-?\d+), (-?\d+), (-?\d+)\}', self.fixed)
+        ]
+        self.assertEqual([row[0] for row in ours], [768000, 921600])
+        self.assertLessEqual(set(ours), set(l4t))
+        top = int(re.search(r'#define TGM_FIXED_UV_MAX (\d+)', self.fixed).group(1))
+        self.assertEqual(top, self.row_field('max_mv') * 1000)
 
     def test_floor_and_ceiling_fit_the_row(self):
         floor = int(re.search(r'#define GPU_UV_FLOOR (\d+)', self.rail).group(1))

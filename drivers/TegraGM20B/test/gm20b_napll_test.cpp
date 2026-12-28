@@ -9,6 +9,7 @@
 #include <vector>
 
 extern "C" {
+#include "drivers/TegraGM20B/TegraGM20BFixedPll.h"
 #include "drivers/TegraGM20B/TegraGM20BNapll.h"
 }
 
@@ -261,7 +262,8 @@ TEST(Gm20bNapll, FixedFrequencyMarginTakesTheRowItsMarginedRateFits)
 	uint32_t best = 0;
 	/* 768 MHz + 20 % = 921.6 MHz, which fits 800 mV on the B01 rows */
 	EXPECT_EQ(tgm_fixed_select_rate_khz(768000u, 800000, 20, b01RowKhz, b01RowNaUv, 1673, &best), 768000u);
-	EXPECT_EQ(best, 768000u);
+	/* 844.8 MHz + 20 % = 1013.8 MHz: the 1075.2 MHz row fits too */
+	EXPECT_EQ(best, 844800u);
 	/* 690 mV fits up to 844.8 MHz with no margin: 691.2 MHz + 20 % = 829.4 MHz (row 844.8) fits, 768 MHz does not */
 	EXPECT_EQ(tgm_fixed_select_rate_khz(921600u, 690000, 20, b01RowKhz, b01RowNaUv, 1673, &best), 691200u);
 	EXPECT_EQ(best, 691200u);
@@ -437,6 +439,51 @@ TEST(Gm20bNapll, RunningCheckHandlesBothFixedAndNapllModes)
 						TGM_GPCPLL_CFG_IDDQ,
 					TGM_GPCPLL_DVFS1_EN_DFS),
 		  0);
+}
+
+constexpr tgm_fixed_pick kV1Default = {768000, 968750};
+
+TEST(Gm20bFixedPll, AskedRateGetsTheFixedPllVoltage)
+{
+	/* the test console's speedo: 1024562 and 1134491 uV before the rail's 6.25 mV step */
+	const tgm_fixed_pick top = tgm_fixed_choose(921600, 2093, kV1Default);
+	EXPECT_EQ(top.khz, 921600u);
+	EXPECT_EQ(top.uv, 1137500);
+	const tgm_fixed_pick stock = tgm_fixed_choose(768000, 2093, kV1Default);
+	EXPECT_EQ(stock.khz, 768000u);
+	EXPECT_EQ(stock.uv, 1025000);
+}
+
+TEST(Gm20bFixedPll, SlowChipsAndOtherRatesKeepTheDefault)
+{
+	for (const uint32_t khz : {0u, 1u, 460800u, 844800u, 921000u, 998400u, 921600000u}) {
+		const tgm_fixed_pick pick = tgm_fixed_choose(khz, 2093, kV1Default);
+		EXPECT_EQ(pick.khz, kV1Default.khz) << khz;
+		EXPECT_EQ(pick.uv, kV1Default.uv) << khz;
+	}
+	for (const int speedo : {-1, 0, 1500, 2000})
+		EXPECT_EQ(tgm_fixed_choose(921600, speedo, kV1Default).khz, kV1Default.khz) << speedo;
+}
+
+TEST(Gm20bFixedPll, EverySpeedoStaysWithinTheRail)
+{
+	for (const uint32_t khz : {768000u, 921600u}) {
+		for (int speedo = 1; speedo <= 3000; ++speedo) {
+			const tgm_fixed_pick pick = tgm_fixed_choose(khz, speedo, kV1Default);
+			ASSERT_GE(pick.uv, kV1Default.uv) << speedo;
+			ASSERT_LE(pick.uv, TGM_FIXED_UV_MAX) << speedo;
+			ASSERT_EQ((pick.uv - 606250) % TGM_FIXED_UV_STEP, 0) << speedo;
+		}
+	}
+}
+
+TEST(Gm20bFixedPll, ThrottledRatesDivideTheVco)
+{
+	/* the 1843.2 MHz VCO reaches the power budget's 460.8 and 153.6 MHz and the idle clock's 76.8 MHz */
+	for (const uint32_t khz : {460800u, 153600u, 76800u}) {
+		EXPECT_EQ(921600u * 2 % (2 * khz), 0u) << khz;
+		EXPECT_LE(921600u / khz, 31u) << khz;
+	}
 }
 
 TEST(Gm20bNapll, GpuClockAndSleepWireNapllLifecycle)

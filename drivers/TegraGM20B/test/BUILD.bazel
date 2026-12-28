@@ -2185,10 +2185,12 @@ py_test(
         "$(rootpath //drivers/TegraGM20B:rail_icosa.c)",
         "$(rootpath l4t_tegra210_gpu_dvfs.txt)",
         "$(rootpath //bazel/pinned:firmware/icosa-sku0.dtb)",
+        "$(rootpath //drivers/TegraGM20B:TegraGM20BFixedPll.h)",
     ],
     data = [
         "l4t_tegra210_gpu_dvfs.txt",
         "//bazel/pinned:firmware/icosa-sku0.dtb",
+        "//drivers/TegraGM20B:TegraGM20BFixedPll.h",
         "//drivers/TegraGM20B:rail_icosa.c",
     ],
 )

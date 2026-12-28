@@ -312,6 +312,16 @@ extern "C" int tegra_gm20b_bringup_busy(void)
 				 __atomic_load_n(&gRailMoving, __ATOMIC_ACQUIRE) > 0));
 }
 
+#if SWITCH_BOARD_ICOSA
+extern "C" uint32_t tegra_gm20b_wanted_khz(void)
+{
+	static uint32_t wanted = UINT32_MAX;
+	if (__atomic_load_n(&wanted, __ATOMIC_RELAXED) == UINT32_MAX)
+		__atomic_store_n(&wanted, switch_boot_u32("switch-gpu-khz", 0), __ATOMIC_RELAXED);
+	return __atomic_load_n(&wanted, __ATOMIC_RELAXED);
+}
+#endif
+
 extern "C" int switch_tiled_cache_on(void)
 {
 	return static_cast<int>(!switch_boot_flag("switch-no-tiled-cache"));

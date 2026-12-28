@@ -20,6 +20,7 @@
 #include <stdint.h>
 #include "shim/include/nvxnu.h"
 #include "../TegraI2C/TegraI2C.h"
+#include "TegraGM20BFixedPll.h"
 
 #if SWITCH_BOARD_ICOSA
 
@@ -49,9 +50,10 @@
 #define CNFG_OUT_HIGH 0x08u
 
 #define GPU_UV_FLOOR 810000 /* the speedo ID 3 row's pll_min_millivolts */
-/* The first hardware runs stop at 768 MHz, whose worst voltage over the trips is 968.75 mV at GPU speedo 2093 (the test
- * console's); tgm_clk_raise sets VDD_GPU to this ceiling and runs the fastest rate under it. The table's 921.6 MHz top
- * (1050 mV there) and its 1150 mV max follow once it holds (ERISTA.md, phase 8). Above the 950 mV floor below 15 C. */
+/* The default: 768 MHz, whose worst voltage over the trips is 968.75 mV at GPU speedo 2093 (the test console's);
+ * tgm_clk_raise sets VDD_GPU to the ceiling and runs the fastest rate under it, up to tegra_gm20b_fixed_target_khz().
+ * Boot-arg switch-gpu-khz moves both (TegraGM20BFixedPll.h). Above the 950 mV floor below 15 C. */
+#define GPU_DEFAULT_KHZ 768000
 #define GPU_UV_CEIL 968750
 #define GPU_VOUT_RAMP_US 1000
 #define GPU_ENABLE_RAMP_US 500
@@ -141,6 +143,19 @@ static int enable_pin_high(void)
 	return ret;
 }
 
+static struct tgm_fixed_pick fixed_pick(void)
+{
+	const struct tgm_fixed_pick fallback = {GPU_DEFAULT_KHZ, GPU_UV_CEIL};
+	const uint32_t wanted = tegra_gm20b_wanted_khz();
+
+	return wanted ? tgm_fixed_choose(wanted, tegra_gm20b_gpu_speedo(), fallback) : fallback;
+}
+
+uint32_t tegra_gm20b_fixed_target_khz(void)
+{
+	return fixed_pick().khz;
+}
+
 int tegra_gm20b_rail_get_uv(int *uv)
 {
 	uint8_t code = 0;
@@ -153,13 +168,14 @@ int tegra_gm20b_rail_get_uv(int *uv)
 
 int tegra_gm20b_rail_set_uv(int uv)
 {
+	const int ceil_uv = tegra_gm20b_rail_max_uv();
 	uint8_t code = 0;
 	int ret = 0;
 
 	if (uv < GPU_UV_FLOOR)
 		uv = GPU_UV_FLOOR;
-	if (uv > GPU_UV_CEIL)
-		uv = GPU_UV_CEIL;
+	if (uv > ceil_uv)
+		uv = ceil_uv;
 	code = (uint8_t)((uv - MAX77621_UV_MIN + MAX77621_UV_STEP - 1) / MAX77621_UV_STEP);
 	ret = gpu_pmic_present();
 	nvxnu_step("tegra-gm20b: M1 step: MAX77621@0x%02x VOUT_DVS -> %02x (%d uV) (ret %d)\n", VDD_GPU_ADDR, code,
@@ -197,12 +213,12 @@ int tegra_gm20b_rail_enable(int on)
 
 int tegra_gm20b_rail_max_uv(void)
 {
-	return GPU_UV_CEIL;
+	return fixed_pick().uv;
 }
 
 int tegra_gm20b_rail_boot_uv(void)
 {
-	return GPU_UV_CEIL;
+	return tegra_gm20b_rail_max_uv();
 }
 
 /* L4T tegra210-dvfs.c NA_FREQ_CVB_TABLE (kHz; c0..c5 of its pll column), rows up to the speedo ID 3 row's max_freq. */
