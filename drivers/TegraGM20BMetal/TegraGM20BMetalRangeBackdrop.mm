@@ -52,10 +52,18 @@ bool backdropEligibleOwner(__unsafe_unretained SwitchMetalTexture *tex, __unsafe
            tex->_raw.format == owner->_raw.format;
 }
 
+// Whether a stamp (backdropLiveStamp) sees every write of `owner`'s memory. It does not for an IOSurface: another process's
+// GPU writes move no count held here and leave the surface's seed, so an app's redrawn layer would match its old stamp.
+bool backdropWritesTracked(__unsafe_unretained SwitchMetalTexture *owner)
+{
+    return !owner->_surface && !owner->_surfaceWrites && !owner->_buffer &&
+           !owner->_aliasable.load(std::memory_order_acquire);
+}
+
 bool backdropMemoOwnerEligible(__unsafe_unretained SwitchMetalTexture *tex,
                                __unsafe_unretained SwitchMetalTexture *&owner)
 {
-    return backdropEligibleOwner(tex, owner) && !owner->_buffer && !owner->_aliasable.load(std::memory_order_acquire);
+    return backdropEligibleOwner(tex, owner) && backdropWritesTracked(owner);
 }
 
 bool backdropMemoRenderTargetEligible(__unsafe_unretained SwitchMetalTexture *tex,
@@ -416,7 +424,7 @@ bool SwitchMetalRangeEncode::tryBackdropComputeFastPath(size_t at, const SwitchM
 
     __unsafe_unretained SwitchMetalTexture *srcOwners[gm20b::kBackdropMemoMaxSources] = {};
     uint8_t nSrc = 0;
-    bool memoEligible = !dstOwner->_buffer && !dstOwner->_aliasable.load(std::memory_order_acquire);
+    bool memoEligible = backdropWritesTracked(dstOwner);
     for (uint32_t m = readMask; m; m &= m - 1) {
         const uint32_t slot = uint32_t(__builtin_ctz(m));
         if (slot >= 31)
@@ -426,7 +434,7 @@ bool SwitchMetalRangeEncode::tryBackdropComputeFastPath(size_t at, const SwitchM
                 (__bridge SwitchMetalTexture *)snapshotObjectAt(plan.kernelTextures, state.textures, slot, own), owner) ||
             owner == dstOwner)
             return false;
-        if (owner->_buffer || owner->_aliasable.load(std::memory_order_acquire))
+        if (!backdropWritesTracked(owner))
             memoEligible = false;
         srcOwners[nSrc++] = owner;
     }

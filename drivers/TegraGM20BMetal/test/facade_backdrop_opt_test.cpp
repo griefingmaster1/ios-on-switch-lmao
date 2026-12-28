@@ -699,4 +699,47 @@ TEST(FacadeBackdropOpt, RenderPassBackdropMemoHitsCopiesAndInvalidates)
     gm20b::resetBackdropMemoEnabledForTest();
 }
 
+// Another process may have drawn into the surface between the two passes, and nothing in this process would say so.
+TEST(FacadeBackdropOpt, PassesOverASharedSurfaceAreAlwaysDrawn)
+{
+    ASSERT_NE(env().device, nil);
+    ASSERT_NE(env().blurRender, nil);
+    ASSERT_NE(env().narrowBlurCompute, nil);
+    gm20b::setBackdropMemoEnabledForTest(true);
+
+    id<MTLCommandQueue> queue = [env().device newCommandQueue];
+    id<MTLTexture> surface = scale_frames::surfaceTarget(env().device, 384, 640);
+    ASSERT_NE(surface, nil);
+    id<MTLTexture> plain = makeTexture(384, 640, false, false);
+    id<MTLTexture> computed = makeTexture(384, 640);
+    const float colour[4] = {0.25f, 0.5f, 0.75f, 1.0f};
+    const uint32_t params[4] = {1, 2, 3, 4};
+
+    for (int iter = 0; iter < 3; ++iter) {
+        SCOPED_TRACE(iter);
+        const auto draws = [&](id<MTLTexture> src, id<MTLTexture> dst) {
+            const size_t jobs = jobCount();
+            id<MTLCommandBuffer> cb = [queue commandBuffer];
+            encodeBlurRenderPass(cb, src, dst, colour);
+            [cb commit];
+            [cb waitUntilCompleted];
+            EXPECT_EQ(cb.status, MTLCommandBufferStatusCompleted);
+            return countDrawLaunches(jobs);
+        };
+        EXPECT_EQ(draws(surface, plain), 1u);
+        EXPECT_EQ(draws(plain, surface), 1u);
+
+        const size_t jobs = jobCount();
+        id<MTLCommandBuffer> cb = [queue commandBuffer];
+        encodeComputePass(cb, env().narrowBlurCompute, surface, computed, params, sizeof(params), nil,
+                          env().samplerLinear);
+        [cb commit];
+        [cb waitUntilCompleted];
+        ASSERT_EQ(cb.status, MTLCommandBufferStatusCompleted);
+        EXPECT_EQ(harness::computeLaunches(jobs), 1u);
+    }
+
+    gm20b::resetBackdropMemoEnabledForTest();
+}
+
 }  // namespace
