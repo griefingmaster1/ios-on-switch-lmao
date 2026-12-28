@@ -170,6 +170,8 @@ int tegra_gpio_set_debounce(unsigned gpio, unsigned ms);
 // and CNF, as hekate gpio_direction_output. Starts the controller if needed. 0 on success, -1 for a bad pin or if
 // the controller could not be started.
 int tegra_gpio_output(unsigned gpio, int value);
+// Hands a pin back to its pinmux function. 0 on success, -1 as tegra_gpio_output.
+int tegra_gpio_special(unsigned gpio);
 
 // System sleep (drivers/SwitchSuspend): save every port before SC7 and write it back after, with the controller's
 // clock re-enabled. Boot CPU, interrupts off, other cores off; no-ops before tegra_gpio_start().

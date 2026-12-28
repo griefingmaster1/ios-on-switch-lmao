@@ -20,6 +20,11 @@ extern "C" {
 // below it. 0 with the EMC at that row; else a negative errno with the reason in `why` and the EMC as it was (every
 // refusal comes before the cell runs). `rows` (may be NULL) receives the table's rates, comma separated.
 int tegra_minerva_switch(uint32_t now_khz, uint32_t want_khz, char *why, size_t len, char *rows, size_t rows_len);
+// Around SC7, whose warm boot restores the DRAM at 204 MHz: `enter` moves the EMC there from `now_khz` and holds the
+// rate it left, `leave` returns to it. Both 0 with nothing to do, else tegra_minerva_switch's error with the EMC as it
+// was; a failed `enter` means SC7 must not be entered. The display and the other isochronous clients are stopped.
+int tegra_minerva_sc7_enter(uint32_t now_khz, char *why, size_t len);
+int tegra_minerva_sc7_leave(uint32_t now_khz, char *why, size_t len);
 // The rate the cell holds current (kHz), 0 when tegra_minerva_switch never ran or failed.
 uint32_t tegra_minerva_rate(void);
 // Every 100 ms while tegra_minerva_rate() is 1066 MHz or more: the row's periodic training. Every tenth call also

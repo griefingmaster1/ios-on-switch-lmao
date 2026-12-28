@@ -86,6 +86,24 @@ static inline int tegra_minerva_pick(const struct tegra_minerva_row *rows, unsig
     return row;
 }
 
+// SC7 needs the DRAM at the rate its warm boot restores (hekate's T210 boot parameters in the PMC's scratch registers):
+// L4T's tegra210_emc_suspend sets the same 204 MHz.
+#define TEGRA_MINERVA_SC7_KHZ 204000u
+
+static inline int tegra_minerva_at_sc7_rate(uint32_t khz)
+{
+    return khz >= TEGRA_MINERVA_SC7_KHZ / 100u * 99u && khz <= TEGRA_MINERVA_SC7_KHZ / 100u * 101u;
+}
+
+// The awake rate's row across SC7: `now_khz`'s row, held as the row's own rate because a clock reading just under it
+// would pick the row below on the way back. 0 when the EMC is at the SC7 rate already or at no row.
+static inline uint32_t tegra_minerva_sc7_held(const struct tegra_minerva_row *rows, unsigned n, uint32_t now_khz)
+{
+    const int row = tegra_minerva_row_of(rows, n, now_khz);
+
+    return row >= 0 && rows[row].khz > TEGRA_MINERVA_SC7_KHZ ? rows[row].khz : 0;
+}
+
 // Why a switch from `from` to `to` (both rows of `rows`) may not run, or NULL: the destination must be trained (hekate
 // trains every row it keeps; an untrained one means the table is not what its L4T launch left) and VDD_CORE must be at
 // least the row's minimum (hekate leaves 1125 mV on the T210; 1600 MHz asks 887).

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // The built-in display across SC7, where the SoC rail is off and every display controller, DSI, MIPI-cal and clock register is
-// lost: the display's suspend and resume hooks for the sleep code, and the cold power-up/power-down of the Switch OLED's
-// display pipeline they use (DSI A, MIPI pad calibration, display controller A's base configuration, the Samsung AMS699VC01
-// panel). The sequences are hekate's (bdk/display/di.c display_init and _display_panel_and_hw_end, register tables in di.inl,
-// clock_enable_plld in bdk/soc/clock.c), T210B01 branches, panel PANEL_SAM_AMS699VC01, the one hekate uses on every Aula.
+// lost: the display's suspend and resume hooks for the sleep code, and the cold power-up/power-down of the display
+// pipeline they use (DSI A, MIPI pad calibration, display controller A's base configuration, the panel). The sequences are hekate's (bdk/display/di.c display_init and _display_panel_and_hw_end, register tables in di.inl,
+// clock_enable_plld in bdk/soc/clock.c): on the OLED the T210B01 branches with PANEL_SAM_AMS699VC01, the one hekate uses
+// on every Aula; on the Switch v1 the T210's, with the LCD's supplies, backlight and init (TegraDisplayLcd.h).
 #ifndef TEGRA_DISPLAY_POWER_H
 #define TEGRA_DISPLAY_POWER_H
 #include <stdbool.h>
@@ -15,7 +15,7 @@ extern "C" {
 // The hooks (NativeLegacyDisplay.cpp). Thread context; they sleep; never from the display's work loop or with its gate held
 // (the panel's DCS commands wait for the frame ends that loop delivers). Call them with SwitchBacklight idle, i.e. no display
 // power request (display power) in flight. Each one panics with one line if the display never started, if it lacks the DC A
-// interrupt, if SwitchBrightness is not linked, or if the panel is not the AMS699VC01.
+// interrupt, if SwitchBrightness is not linked, or if an OLED's panel is not the AMS699VC01.
 //
 // tegra_display_suspend: if the panel is lit, TegraPanel's power-off (brightness 0, display off, sleep in; what display power off
 // does); DC A stopped with its interrupts masked and window A's registers kept; then tegra_display_power_down(). About 0.45 s lit.

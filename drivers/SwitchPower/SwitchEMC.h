@@ -28,6 +28,10 @@ void switch_emc_retick(void);
 // SC7, from switch_thermal_suspend/resume (thread context).
 void switch_emc_suspend(void);
 void switch_emc_resume(void);
+// The Switch v1's DRAM rate around SC7 (SwitchEMCMinerva.h), inside the pair above with the display down: 204 MHz on the
+// way in, the awake rate on the way out. One line in `line` either way; nonzero from the first means SC7 must not run.
+int switch_emc_sc7_enter(char *line, size_t size);
+int switch_emc_sc7_leave(char *line, size_t size);
 void switch_emc_display_power(bool on);
 void switch_emc_power_mode(bool lpm, bool game_mode);
 void switch_emc_thermal_update(int soc_millic);

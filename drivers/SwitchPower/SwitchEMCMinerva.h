@@ -56,4 +56,63 @@ void SwitchEMC::startMinervaTraining()
     minervaTimer->setTimeoutMS(kMinervaTrainMS);
 }
 
+namespace {
+int moveForSc7(bool entering, char *line, size_t size)
+{
+    static volatile uint8_t *gCar;
+    volatile uint8_t *const car = mapEmcMmio(&gCar, switchclk::kCarPA, 0x1000);
+    if (!car) {
+        snprintf(line, size, "the CAR is not mapped");
+        return -12;
+    }
+    const unsigned before = switchclk::readEmc(car).kHz;
+    char why[128] = "";
+    int err = entering ? tegra_minerva_sc7_enter(before, why, sizeof(why))
+                       : tegra_minerva_sc7_leave(before, why, sizeof(why));
+    // The cell reports a change its clock handshake refused as done, so the CAR decides.
+    const unsigned after = switchclk::readEmc(car).kHz;
+    if (!err && entering && !tegra_minerva_at_sc7_rate(after)) {
+        snprintf(why, sizeof(why), "the clock did not reach %u kHz", TEGRA_MINERVA_SC7_KHZ);
+        err = -5;
+    }
+    if (err)
+        snprintf(line, size, "EMC %u -> %u kHz: %s (%d)", before, after, why, err);
+    else
+        snprintf(line, size, "EMC %u -> %u kHz", before, after);
+    return err;
+}
+}  // namespace
+
+// The training timer runs until the rate leaves the row it trains, not from the governor's pause: Shut Down pauses too
+// and keeps the rate.
+IOReturn SwitchEMC::sc7RateAction(OSObject *owner, void *entering, void *line, void *size, void *result)
+{
+    auto *self = static_cast<SwitchEMC *>(owner);
+    const bool enter = *static_cast<const bool *>(entering);
+    if (enter && self->minervaTimer)
+        self->minervaTimer->cancelTimeout();
+    const int err = moveForSc7(enter, static_cast<char *>(line), *static_cast<const size_t *>(size));
+    if ((!enter || err) && self->minervaTimer && tegra_minerva_rate() >= kMinervaTrainFromKhz)
+        self->minervaTimer->setTimeoutMS(kMinervaTrainMS);
+    *static_cast<int *>(result) = err;
+    return kIOReturnSuccess;
+}
+
+int SwitchEMC::sc7Rate(bool entering, char *line, size_t size)
+{
+    int err = -5;
+    loop->runAction(&SwitchEMC::sc7RateAction, this, &entering, line, &size, &err);
+    return err;
+}
+
+namespace {
+// Without switch-emc-khz no SwitchEMC runs and the EMC is at hekate's 800 MHz: nothing else touches the cell.
+int sc7Rate(bool entering, char *line, size_t size)
+{
+    if (SwitchEMC *emc = __atomic_load_n(&gEMC, __ATOMIC_ACQUIRE))
+        return emc->sc7Rate(entering, line, size);
+    return moveForSc7(entering, line, size);
+}
+}  // namespace
+
 #endif

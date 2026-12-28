@@ -56,6 +56,7 @@ kernel_driver(
     hdr_deps = [
         "diagnostics/switch",
         "drivers/ArmGIC",
+        "drivers/SwitchBrightness",
         "drivers/SwitchPower",
         "drivers/SwitchSuspend",
         "drivers/TegraDisplayFlip",
@@ -64,6 +65,7 @@ kernel_driver(
         "drivers/TegraHost1x",
         "drivers/TegraSMMU",
         "drivers/TegraVIC",
+        "kits/SwitchBoard",
         "kits/SwitchBootArgs",
         "kits/SwitchCAR",
         "kits/SwitchDMA",

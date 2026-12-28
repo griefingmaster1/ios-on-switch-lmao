@@ -24,6 +24,7 @@ void minerva_row_fill(void *bytes, uint32_t khz, uint32_t clk_src, int periodic)
     row->num_up_down = 24;
     row->vref_num = 4;
     row->training_mod_num = 20;
+    row->burst_regs.emc_fbio_cfg5 = 1;  // LPDDR4: the next switch reads it back
     row->burst_regs.emc_fbio_cfg7 = 7;  // both channels
     row->burst_regs.emc_cfg_dig_dll = 1;
     row->ptfv_list.ptfv_dvfs_samples = 1;

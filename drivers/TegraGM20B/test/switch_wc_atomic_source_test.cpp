@@ -109,6 +109,8 @@ const Mapping kMappings[] = {
 	 "the shim's mapping"},
 	{"drivers/TegraI2C/TegraI2C.cpp", "ml_io_map", 5, R"(\b(gCar|gPinmux|gApbMisc)\b)",
 	 "CAR, pinmux and APB_MISC"},
+	{"drivers/TegraMinerva/TegraMinerva.cpp", "ml_io_map", 1, nullptr,
+	 "hekate's trained DRAM table, copied out word by word"},
 	{"kits/SwitchLinux/SwitchLinux.cpp", "ml_io_map", 2, nullptr,
 	 "switch_linux_ioremap's definition"},
 	{"kits/SwitchLinux/SwitchLinux.cpp", "ml_io_map_wcomb", 2, nullptr,

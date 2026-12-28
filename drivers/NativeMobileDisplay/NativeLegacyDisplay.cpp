@@ -23,6 +23,7 @@
 #include <libkern/c++/OSData.h>
 #include <pexpert/pexpert.h>
 #include "../ArmGIC/SwitchInterrupts.h"
+#include "../../kits/SwitchBoard/SwitchBoard.h"
 #include "../../kits/SwitchBootArgs/SwitchBootArgs.h"
 #include "../../kits/SwitchDMA/SwitchDcache.h"
 #include "../../kits/SwitchDMA/SwitchDMABuffer.h"
@@ -6855,11 +6856,13 @@ static NativeLegacyDisplay *sc7Display(const char *step)
     NativeLegacyDisplay *display = __atomic_load_n(&NativeLegacyDisplay::primaryDisplay, __ATOMIC_ACQUIRE);
     if (!display || !display->getWorkLoop())
         panic("SwitchDisplay: %s before the display started", step);
+#if SWITCH_BOARD_T210B01
     const uint32_t panel = tegra_display_panel_id();
     if (panel != TEGRA_DISPLAY_PANEL_AMS699VC01) {
         panic("SwitchDisplay: %s: panel %#x has no cold init here (only the OLED's AMS699VC01, %#x)", step, panel,
               TEGRA_DISPLAY_PANEL_AMS699VC01);
     }
+#endif
     return display;
 }
 

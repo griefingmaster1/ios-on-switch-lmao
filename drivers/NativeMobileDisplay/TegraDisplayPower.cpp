@@ -4,18 +4,21 @@
 // The register tables are taken from hekate (github.com/CTCaer/hekate, GPL-2.0-only): bdk/display/di.inl, with the
 // register names of bdk/display/di.h.
 //
-// Cold power-up and power-down of the Switch OLED display pipeline around SC7; see TegraDisplayPower.h.
+// Cold power-up and power-down of the display pipeline around SC7; see TegraDisplayPower.h.
 // Register indices are 32-bit word indices as in hekate bdk/display/di.h (DISPLAY_A, DSI and MIPI_CAL are base + index * 4);
 // CAR, PMC and APB_MISC offsets are bytes (hekate bdk/soc/clock.h, pmc_t210.h, t210.h, pinmux.h). Tables are hekate's
-// bdk/display/di.inl, T210B01 variants, in the same order.
+// bdk/display/di.inl, in the same order: the T210B01's variants on the OLED, the T210's on the Switch v1.
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
 #include "../TegraDisplayFlip/SwitchDisplayPriority.h"
+#include "TegraDisplayLcd.h"
 #include "TegraDisplayPower.h"
 #include "TegraMipiCal.h"
+#include "../SwitchBrightness/TegraPanelPwm.h"
 #include "../SwitchSuspend/SwitchSleepSteps.h"
 #include "../TegraGPIO/TegraGPIO.h"
 #include "../TegraSMMU/TegraSMMU.h"
+#include "../../kits/SwitchBoard/SwitchBoard.h"
 #include "../../kits/SwitchCAR/SwitchCAR.h"
 #include "../../kits/SwitchCAR/SwitchPMC.h"
 #include "../../kits/SwitchMMIO/SwitchMMIOKernel.h"
@@ -64,8 +67,8 @@ enum : uint32_t {
 constexpr unsigned kDpdDsiPad = 2, kDpdMipiBiasPad = 3,
                    kDpdDsibPad = 32 + 7;  // Linux tegra210 io_pads dsi, mipi-bias, dsib .dpd
 
-// APB_MISC (bytes): GP_DSI_PAD_CONTROL (T210B01 only), PINMUX_AUX_LCD_RST (pull-down, function 0).
-constexpr uint32_t kGpDsiPadControl = 0xAC0, kPinmuxLcdRst = 0x3000 + 0x204, kPinmuxPullDown = 1u << 2;
+// APB_MISC (bytes): PINMUX_AUX_LCD_RST (pull-down, function 0).
+constexpr uint32_t kPinmuxLcdRst = 0x3000 + 0x204, kPinmuxPullDown = 1u << 2;
 constexpr unsigned kPanelReset = TEGRA_GPIO(V, 2);
 
 // DC_CMD_<client>_INCR_SYNCPT_CNTRL's NO_STALL (TRM 24.6.2).
@@ -149,7 +152,7 @@ enum : uint32_t {
     DSI_PAD_CONTROL_CD = 0x4C,
     DSI_VIDEO_MODE_CONTROL = 0x4E,
     DSI_PAD_CONTROL_1 = 0x4F,
-    DSI_INIT_SEQ_DATA_15_B01 = 0x62,
+    DSI_INIT_SEQ_DATA_15 = SWITCH_BOARD_T210B01 ? 0x62 : 0x5F,
 };
 
 constexpr uint32_t kDsiTriggerHost = 1u << 1;
@@ -220,7 +223,7 @@ constexpr Reg kDcInit[] = {
     {DC_CMD_STATE_CONTROL, kAllUpdate},
     {DC_CMD_STATE_CONTROL, kAllActReq},
 };
-// _di_dsi_seq_pkt_reset_config0, then DSI_INIT_SEQ_DATA_15_B01 = 0, then _di_dsi_seq_pkt_reset_config1.
+// _di_dsi_seq_pkt_reset_config0, then DSI_INIT_SEQ_DATA_15 = 0, then _di_dsi_seq_pkt_reset_config1.
 constexpr Reg kDsiReset0[] = {
     {DSI_WR_DATA, 0},
     {DSI_INT_ENABLE, 0},
@@ -230,7 +233,7 @@ constexpr Reg kDsiReset0[] = {
     {DSI_INIT_SEQ_DATA_0 + 1, 0},
     {DSI_INIT_SEQ_DATA_0 + 2, 0},
     {DSI_INIT_SEQ_DATA_0 + 3, 0},
-    {DSI_INIT_SEQ_DATA_15_B01, 0},
+    {DSI_INIT_SEQ_DATA_15, 0},
 };
 constexpr Reg kDsiReset1[] = {
     {DSI_DCS_CMDS, 0},
@@ -247,6 +250,7 @@ constexpr Reg kDsiReset1[] = {
     {DSI_PKT_SEQ_0_LO + 9, 0},
     {DSI_PKT_SEQ_0_LO + 11, 0},
     {DSI_CONTROL, 0},
+#if SWITCH_BOARD_T210B01
     // _di_dsi_init_pads_t210b01: DSI_PAD_CONTROL_1..4, 5_B01..7_B01.
     {DSI_PAD_CONTROL_1 + 0, 0},
     {DSI_PAD_CONTROL_1 + 1, 0},
@@ -255,6 +259,7 @@ constexpr Reg kDsiReset1[] = {
     {DSI_PAD_CONTROL_1 + 4, 0},
     {DSI_PAD_CONTROL_1 + 5, 0},
     {DSI_PAD_CONTROL_1 + 6, 0},
+#endif
 };
 // _di_dsi_init_config: PHY timings at 19.2 MHz, timeouts, pads powered, DSI enabled.
 constexpr Reg kDsiInit[] = {
@@ -333,6 +338,7 @@ constexpr Reg kMipiPadCal[] = {
     {MIPI_CAL_BIAS_PAD_CFG0, 0},
     {MIPI_CAL_BIAS_PAD_CFG2, 0},
 };
+#if SWITCH_BOARD_T210B01
 // _di_dsi_pad_cal_config_t210b01 (DSI words).
 constexpr Reg kDsiPadCal[] = {
     {DSI_PAD_CONTROL_1 + 0, 0},       {DSI_PAD_CONTROL_1 + 1, 0},       {DSI_PAD_CONTROL_1 + 2, 0},
@@ -345,6 +351,27 @@ constexpr Reg kMipiDsiCal[] = {
     {0x18 / 4, 0},        {0x1C / 4, 0},        {0x20 / 4, 0},        {0x24 / 4, 0},        {0x28 / 4, 0},
     {0x40 / 4, 0},        {0x44 / 4, 0},        {0x68 / 4, 0},        {0x70 / 4, 0},        {0x74 / 4, 0},
 };
+constexpr uint32_t kGpDsiPadControl = 0xAC0;
+constexpr uint32_t kMipiBiasPadCfg1 = 0, kBtaTakeover = 0x40103;
+constexpr uint32_t kPlldMisc1 = 0, kPlldSdmLowPower = 0xFC00;
+#else
+// _di_dsi_pad_cal_config_t210 (DSI words).
+constexpr Reg kDsiPadCal[] = {
+    {DSI_PAD_CONTROL_1 + 0, 0},
+    {DSI_PAD_CONTROL_1 + 1, 0},
+    {DSI_PAD_CONTROL_1 + 2, 0x3333},
+    {DSI_PAD_CONTROL_1 + 3, 0},
+};
+// _di_mipi_dsi_cal_prod_config_t210, then _di_mipi_dsi_cal_unused_config.
+constexpr Reg kMipiDsiCal[] = {
+    {0x38 / 4, 0x200200}, {0x3C / 4, 0x200200}, {0x64 / 4, 0x200002}, {0x68 / 4, 0x200002}, {0x14 / 4, 0},
+    {0x18 / 4, 0},        {0x1C / 4, 0},        {0x20 / 4, 0},        {0x24 / 4, 0},        {0x28 / 4, 0},
+    {0x40 / 4, 0},        {0x44 / 4, 0},        {0x68 / 4, 0},        {0x70 / 4, 0},        {0x74 / 4, 0},
+};
+constexpr uint32_t kMipiBiasPadCfg1 = 0x300, kBtaTakeover = 0x50204;
+constexpr uint32_t kPlldMisc1 = 0x20, kPlldSdmLowPower = 0x0AAA;
+#endif
+constexpr uint32_t kPlldSdm = 0xFC00;
 // _di_dc_video_mode_config up to (not including) the start of continuous display: 720x1280 timings, DSI data enable.
 constexpr Reg kDcTimings[] = {
     {DC_DISP_DISP_TIMING_OPTIONS, 0},       {DC_DISP_REF_TO_SYNC, 0x10000}, {DC_DISP_SYNC_WIDTH, 0x10048},
@@ -369,6 +396,9 @@ constexpr Reg kDcDisable[] = {
 };
 
 SwitchMMIOWords gDc, gDsi, gMipiCal, gApbMisc;
+#if SWITCH_BOARD_ICOSA
+SwitchMMIOWords gPwm;
+#endif
 volatile uint8_t *gDsiBase = nullptr;
 bool gMapped = false;
 IOLock *gMapLock = nullptr;
@@ -401,18 +431,23 @@ void map()
         gApbMisc = SwitchMMIOWords(switch_mmio_map(kApbMiscPA, 0x4000));
         if (!gDc || !gDsi || !gMipiCal || !gApbMisc)
             panic("TegraDisplay: cannot map the display registers");
+#if SWITCH_BOARD_ICOSA
+        gPwm = SwitchMMIOWords(switch_mmio_map(tegra_panel_pwm::kPwmPA, 0x1000));
+        if (!gPwm)
+            panic("TegraDisplay: cannot map the backlight PWM");
+#endif
         __atomic_store_n(&gMapped, true, __ATOMIC_RELEASE);
     }
     IOLockUnlock(lock);
 }
 
-// hekate clock_enable_plld (T210B01: no PLLD_MISC1 setup, SDM_DIN -1024): DISP1 from PLLD_OUT0, then wait up to 1 ms for lock.
-void setPlld(uint32_t divp, uint32_t divn)
+// hekate clock_enable_plld: DISP1 from PLLD_OUT0, then wait up to 1 ms for lock.
+void setPlld(uint32_t divp, uint32_t divn, uint32_t sdm)
 {
     switch_car_write(CLK_SOURCE_DISP1, 2u << 29);
     switch_car_write(PLLD_BASE, kPllEnable | kPllLock | (divp << 20) | (divn << 11) | 1);
-    switch_car_write(PLLD_MISC1, 0);
-    switch_car_write(PLLD_MISC, (1u << 21) | (1u << 19) | (1u << 18) | (1u << 16) | 0xFC00);
+    switch_car_write(PLLD_MISC1, kPlldMisc1);
+    switch_car_write(PLLD_MISC, (1u << 21) | (1u << 19) | (1u << 18) | (1u << 16) | sdm);
     if (!switch_car_wait(PLLD_BASE, kPllLock, kPllLock, 1000)) {
         panic("TegraDisplay: PLLD (P %u N %u) did not lock: BASE %#x MISC %#x", divp, divn, switch_car_read(PLLD_BASE),
               switch_car_read(PLLD_MISC));
@@ -434,7 +469,17 @@ bool waitLpTrigger()
     return false;
 }
 
-// hekate _display_dsi_send_cmd in LP mode: one packet word, host trigger, then the panel's settle time.
+// hekate _display_dsi_send_cmd in LP mode: the packet, then the host trigger.
+void sendLp(const uint32_t *words, unsigned count)
+{
+    for (unsigned i = 0; i < count; ++i)
+        gDsi[DSI_WR_DATA] = words[i];
+    gDsi[DSI_TRIGGER] = kDsiTriggerHost;
+    waitLpTrigger();
+}
+
+#if SWITCH_BOARD_T210B01
+// One packet word, then the panel's settle time.
 void sendLp(uint32_t word, unsigned ms = 0)
 {
     gDsi[DSI_WR_DATA] = word;
@@ -444,13 +489,86 @@ void sendLp(uint32_t word, unsigned ms = 0)
         IOSleep(ms);
 }
 
-void sendLp(const uint32_t *words, unsigned count)
+// PANEL_SAM_AMS699VC01 (hekate display_init): sleep out, color mode basic, brightness + dimming control, level 2 unlock,
+// PWM transition 6 frames (ELVSS at offset 7), relock, brightness 0. hekate then sends display on; here the panel goes back
+// to sleep with these registers set, as TegraPanel's power-off leaves it, so the same tegra_panel_power_on() wakes it.
+void initPanel()
 {
-    for (unsigned i = 0; i < count; ++i)
-        gDsi[DSI_WR_DATA] = words[i];
-    gDsi[DSI_TRIGGER] = kDsiTriggerHost;
-    waitLpTrigger();
+    sendLp((0x11u << 8) | 0x05, 180);            // EXIT_SLEEP_MODE
+    sendLp(((0xA0u | 0x03u << 8) << 8) | 0x15);  // MIPI_DCS_PRIV_SM_SET_COLOR_MODE basic
+    sendLp(((0x53u | 0x28u << 8) << 8) | 0x15);  // SET_CONTROL_DISPLAY brightness control | dimming
+    {
+        const uint32_t unlock[] = {0x539, 0x5A5A5AE2, 0x5A};
+        sendLp(unlock, 3);
+    }
+    sendLp(((0xB0u | 7u << 8) << 8) | 0x15);  // MIPI_DCS_PRIV_SM_SET_REG_OFFSET 7
+    sendLp(((0xB1u | 6u << 8) << 8) | 0x15);  // MIPI_DCS_PRIV_SM_SET_ELVSS 6
+    {
+        const uint32_t lock[] = {0x539, 0xA55A5AE2, 0xA5};
+        sendLp(lock, 3);
+    }
+    {
+        const uint32_t brightness[] = {0x339, 0x000051};
+        sendLp(brightness, 2);
+    }
+    IOSleep(5);
+    sendLp((0x10u << 8) | 0x05, 120);  // ENTER_SLEEP_MODE
 }
+#else
+constexpr unsigned kLcdSupplies[] = {TEGRA_GPIO(I, 0), TEGRA_GPIO(I, 1)};  // +5.4 V, -5.4 V
+constexpr unsigned kBacklightPwm = TEGRA_GPIO(V, 0), kBacklightEnable = TEGRA_GPIO(V, 1), kClkPwm = 17;
+constexpr uint32_t CLK_SOURCE_PWM = 0x110, kPwmSource = (6u << 29) | 4u;  // CLK_M / 3: 6.4 MHz, as SwitchThermal's fan
+
+void lcdPinsUp()
+{
+    using namespace tegra_display_lcd;
+    for (const uint32_t pin : kLcdPads)
+        gApbMisc[pin / 4] = kPullDown;
+    for (const unsigned supply : kLcdSupplies)
+        tegra_gpio_output(supply, 1);
+    IOSleep(10);
+    tegra_gpio_output(kBacklightPwm, 0);
+    tegra_gpio_output(kBacklightEnable, 1);
+}
+
+void lcdPinsDown()
+{
+    using namespace tegra_display_lcd;
+    for (const unsigned supply : kLcdSupplies)
+        tegra_gpio_output(supply, 0);
+    tegra_gpio_special(kBacklightPwm);
+    gApbMisc[kPinmuxBacklightPwm / 4] = kTristate | kPullDown | kFunctionPwm0;
+}
+
+void initPanel()
+{
+    const tegra_display_lcd::Init init = tegra_display_lcd::init(tegra_display_panel_id());
+    for (size_t i = 0; i < init.count; ++i) {
+        sendLp(init.packets[i].words, init.packets[i].count);
+        if (init.packets[i].ms)
+            IOSleep(init.packets[i].ms);
+    }
+}
+
+// The backlight's PWM at duty 0 and on its pin again. The fan shares the block (SwitchThermal fanPowerOn): only a
+// stopped one is reset.
+void backlightPwmUp()
+{
+    using namespace tegra_display_lcd;
+    if (!switch_car_clock_enabled(kClkPwm) || switch_car_reset_asserted(kClkPwm)) {
+        switch_car_reset_assert(kClkPwm);
+        switch_car_clock_disable(kClkPwm);
+        switch_car_write(CLK_SOURCE_PWM, kPwmSource);
+        switch_car_clock_enable(kClkPwm);
+        IODelay(2);
+        switch_car_reset_deassert(kClkPwm);
+    }
+    gPwm[tegra_panel_pwm::kCsr0 / 4] = tegra_panel_pwm::csr(0);
+    gApbMisc[kPinmuxBacklightPwm / 4] = kPullDown | kFunctionPwm0;
+    IODelay(2);
+    tegra_gpio_special(kBacklightPwm);
+}
+#endif
 
 bool dcScanningActive()
 {
@@ -500,6 +618,10 @@ extern "C" void tegra_display_power_down(void)
     gDsi[DSI_PAD_CONTROL_0] = kDsiPadsDown;
     tegra_gpio_output(kPanelReset, 0);
     IOSleep(10);
+#if SWITCH_BOARD_ICOSA
+    lcdPinsDown();
+    IOSleep(10);
+#endif
     switch_sleep_mark(SWITCH_STEP_DISPLAY_DSI_OFF);
     switch_car_reset_assert(kClkMipiCal);
     switch_car_reset_assert(kClkDsi);
@@ -575,14 +697,19 @@ extern "C" void tegra_display_power_up(void)
         panic("TegraDisplay: DSI pads stay in deep power down: DPD_STATUS %#x DPD2_STATUS %#x",
               switch_pmc_read(IO_DPD_STATUS), switch_pmc_read(IO_DPD2_STATUS));
     }
-    // Panel reset held (the OLED has no LCD AVDD/WLED pins), pad regulators up, T210B01 DSI pad control cleared.
+#if SWITCH_BOARD_ICOSA
+    lcdPinsUp();
+#endif
+    // Panel reset held, pad regulators up, T210B01 DSI pad control cleared.
     gApbMisc[kPinmuxLcdRst / 4] = kPinmuxPullDown;
     tegra_gpio_output(kPanelReset, 0);
     gMipiCal[MIPI_CAL_BIAS_PAD_CFG2] = 0;
     gMipiCal[MIPI_CAL_BIAS_PAD_CFG0] = 0;
+#if SWITCH_BOARD_T210B01
     gApbMisc[kGpDsiPadControl / 4] = 0;
-    // PLLD for command mode (97.8 MHz, DSI bit clock 48.9 MHz), DC A base configuration, DSI init in LP mode.
-    setPlld(3, 20);
+#endif
+    // PLLD for command mode (97.8 MHz, DSI bit clock 48.9 MHz; 100 and 50 MHz on the T210), DC A base configuration, DSI init in LP mode.
+    setPlld(3, 20, kPlldSdmLowPower);
     write(gDc, kDcInit);
     write(gDsi, kDsiReset0);
     write(gDsi, kDsiReset1);
@@ -594,31 +721,10 @@ extern "C" void tegra_display_power_up(void)
     IOSleep(10);
     tegra_gpio_output(kPanelReset, 1);
     IOSleep(60);
-    gDsi[DSI_BTA_TIMING] = 0x40103;  // Aula device takeover timeout
-    // PANEL_SAM_AMS699VC01 (hekate display_init): sleep out, color mode basic, brightness + dimming control, level 2 unlock,
-    // PWM transition 6 frames (ELVSS at offset 7), relock, brightness 0. hekate then sends display on; here the panel goes back
-    // to sleep with these registers set, as TegraPanel's power-off leaves it, so the same tegra_panel_power_on() wakes it.
-    sendLp((0x11u << 8) | 0x05, 180);            // EXIT_SLEEP_MODE
-    sendLp(((0xA0u | 0x03u << 8) << 8) | 0x15);  // MIPI_DCS_PRIV_SM_SET_COLOR_MODE basic
-    sendLp(((0x53u | 0x28u << 8) << 8) | 0x15);  // SET_CONTROL_DISPLAY brightness control | dimming
-    {
-        const uint32_t unlock[] = {0x539, 0x5A5A5AE2, 0x5A};
-        sendLp(unlock, 3);
-    }
-    sendLp(((0xB0u | 7u << 8) << 8) | 0x15);  // MIPI_DCS_PRIV_SM_SET_REG_OFFSET 7
-    sendLp(((0xB1u | 6u << 8) << 8) | 0x15);  // MIPI_DCS_PRIV_SM_SET_ELVSS 6
-    {
-        const uint32_t lock[] = {0x539, 0xA55A5AE2, 0xA5};
-        sendLp(lock, 3);
-    }
-    {
-        const uint32_t brightness[] = {0x339, 0x000051};
-        sendLp(brightness, 2);
-    }
-    IOSleep(5);
-    sendLp((0x10u << 8) | 0x05, 120);  // ENTER_SLEEP_MODE
+    gDsi[DSI_BTA_TIMING] = kBtaTakeover;
+    initPanel();
     // HS: PLLD 468 MHz (DSI bit clock 234 MHz, pixel clock 78 MHz for 60 Hz), video packet sequence, host mode.
-    setPlld(1, 24);
+    setPlld(1, 24, kPlldSdm);
     write(gDsi, kDsiVideo);
     gDc[DC_DISP_DISP_CLOCK_CONTROL] = 4;  // PIXEL_CLK_DIVIDER_PCD1 | SHIFT_CLK_DIVIDER(4)
     write(gDsi, kDsiHostMode);
@@ -627,7 +733,7 @@ extern "C" void tegra_display_power_up(void)
     // nothing read between. Here one runs and its status says whether the clock lane finished (TegraMipiCal.h).
     write(gMipiCal, kMipiPadCal);
     gMipiCal[MIPI_CAL_BIAS_PAD_CFG2] = 0x10010;
-    gMipiCal[MIPI_CAL_BIAS_PAD_CFG1] = 0;
+    gMipiCal[MIPI_CAL_BIAS_PAD_CFG1] = kMipiBiasPadCfg1;
     write(gDsi, kDsiPadCal);
     write(gMipiCal, kMipiDsiCal);
     const auto sleepMs = [] {
@@ -649,4 +755,7 @@ extern "C" void tegra_display_power_up(void)
     }
 #endif
     write(gDc, kDcTimings);
+#if SWITCH_BOARD_ICOSA
+    backlightPwmUp();
+#endif
 }

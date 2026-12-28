@@ -123,6 +123,26 @@ TEST(TegraMinervaCell, PeriodicTrainingAndTemperatureStayInsideTheWindows)
     EXPECT_EQ(tegra_minerva_cell_rate(), 1331200u);
 }
 
+// Around SC7: down to 204 MHz on PLLP, then, set up again after the warm boot, back to the awake row.
+TEST(TegraMinervaCell, GoesTo204ForSc7AndComesBack)
+{
+    constexpr uint32_t kClkSourceEmc = 0x19c, kPllpOver2 = 0x40188002;
+    const Registers registers;
+    for (const uint32_t awake : {800000u, 1600000u}) {
+        alignas(64) uint8_t rows[2 * TEGRA_MINERVA_ROW_BYTES] = {};
+        minerva_row_fill(rows, 204000, kPllpOver2, 0);
+        minerva_row_fill(rows + TEGRA_MINERVA_ROW_BYTES, awake, 0x80188000, awake > 1066000);
+        ASSERT_EQ(tegra_minerva_cell_setup(rows, 2, awake), 0);
+        ASSERT_EQ(tegra_minerva_cell_switch(204000), 0);
+        EXPECT_EQ(tegra_minerva_cell_rate(), 204000u);
+        EXPECT_EQ(Registers::at(TEGRA_MINERVA_CAR, kClkSourceEmc) >> 29, 2u) << "PLLP";
+        ASSERT_EQ(tegra_minerva_cell_setup(rows, 2, 204000), 0);
+        ASSERT_EQ(tegra_minerva_cell_switch(awake), 0);
+        EXPECT_EQ(tegra_minerva_cell_rate(), awake);
+        EXPECT_NE(Registers::at(TEGRA_MINERVA_CAR, kClkSourceEmc) >> 29, 2u) << "PLLP";
+    }
+}
+
 TEST(TegraMinervaWindows, TheChannelsAreWhereTheBroadcastBaseReachesThem)
 {
     const auto &emc = tegra_minerva_windows[TEGRA_MINERVA_EMC];

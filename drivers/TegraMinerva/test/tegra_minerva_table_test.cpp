@@ -120,4 +120,23 @@ TEST(TegraMinervaTable, RefusesUntrainedRowsLowCoreAndUnknownRates)
     EXPECT_NE(tegra_minerva_refusal(rows, n, 2, 4, 1125), nullptr);
 }
 
+// SC7 goes through the 204 MHz row and comes back to the row left, also when the CAR's reading is just under its rate.
+TEST(TegraMinervaTable, Sc7HoldsTheRowItLeft)
+{
+    const auto t = table(kHekate);
+    tegra_minerva_row rows[TEGRA_MINERVA_MAX_ROWS];
+    const unsigned n = tegra_minerva_scan(t.data(), t.size(), rows, TEGRA_MINERVA_MAX_ROWS);
+    EXPECT_EQ(tegra_minerva_pick(rows, n, TEGRA_MINERVA_SC7_KHZ), 0);
+    EXPECT_EQ(rows[0].khz, TEGRA_MINERVA_SC7_KHZ);
+    for (const uint32_t khz : {800000u, 1600000u}) {
+        EXPECT_EQ(tegra_minerva_sc7_held(rows, n, khz), khz);
+        EXPECT_EQ(tegra_minerva_sc7_held(rows, n, khz - 1), khz);
+    }
+    EXPECT_EQ(tegra_minerva_sc7_held(rows, n, 204000), 0u);
+    EXPECT_EQ(tegra_minerva_sc7_held(rows, n, 1000000), 0u);
+    EXPECT_TRUE(tegra_minerva_at_sc7_rate(204000));
+    EXPECT_FALSE(tegra_minerva_at_sc7_rate(800000));
+    EXPECT_FALSE(tegra_minerva_at_sc7_rate(0));
+}
+
 }  // namespace

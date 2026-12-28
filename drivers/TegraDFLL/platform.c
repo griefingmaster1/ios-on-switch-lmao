@@ -957,11 +957,29 @@ int tdfll_platform_init(char *why, size_t len)
 }
 
 #if SWITCH_BOARD_ICOSA
+/* The T210 has no BPMP firmware: BL31 itself writes DFLL_CTRL open loop on the way into SC7 and reads the PWM output bit to
+ * tell sc7exit which part drives VDD_CPU (tegra_soc_cpu_prepare_pmic: set is the PWM regulator, clear the MAX77621, this
+ * board's). The block must answer, and neither output may move the rail when the loop opens. */
 int tdfll_platform_sc7_arm(char *why, size_t len)
 {
-	/* The T210 has no BPMP firmware to read the DFLL block on the way into SC7. */
+	u32 out_cfg = 0;
+	int err = map_blocks(why, len);
+
+	if (err)
+		return err;
+	err = cl_dvfs_bring_up(why, len);
+	if (err)
+		return err;
+	out_cfg = switch_mmio_read32(dfll, DFLL_OUTPUT_CFG) &
+		  ~(DFLL_OUTPUT_CFG_I2C_ENABLE | DFLL_OUTPUT_CFG_PWM_ENABLE);
+	switch_mmio_write32(dfll, DFLL_OUTPUT_CFG, out_cfg);
+	switch_mmio_write32(dfll, DFLL_OUTPUT_FORCE, 0);
+	switch_mmio_write32(dfll, DFLL_INTR_EN, 0);
+	out_cfg = switch_mmio_read32(dfll, DFLL_OUTPUT_CFG);
+	if (out_cfg & (DFLL_OUTPUT_CFG_I2C_ENABLE | DFLL_OUTPUT_CFG_PWM_ENABLE))
+		return fail(why, len, -EIO, "DFLL_OUTPUT_CFG %#x keeps an output on", out_cfg);
 	if (why && len)
-		snprintf(why, len, "T210: nothing to arm");
+		snprintf(why, len, "OUT %#x (MAX77621)", out_cfg);
 	return 0;
 }
 #else

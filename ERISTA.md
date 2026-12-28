@@ -130,9 +130,9 @@ byte-identical.
    switch-no-bt switch-no-audio switch-no-nvdec switch-no-dfll`. The goal is the Home Screen on hekate's scanout.
 4. **Panel and backlight.** Brightness is PWM0's duty (`drivers/SwitchBrightness/TegraPanelPwm.h`), which hekate
    leaves clocked and muxed. Lock and shutdown send display off and sleep in over the same DCS engine, and wake sends
-   sleep out and display on; the panel keeps its registers in sleep mode. Still to do: the cold init/deinit for SC7
-   (`bdk/display/di.c`, the non-AMS699VC01 branches, picked by the `SECURE_SCRATCH113` panel ID), and
-   `backlight-calibration-parameters` for the LCD's luminance (`SwitchBacklightMath.h` assumes 400 nits).
+   sleep out and display on; the panel keeps its registers in sleep mode. The cold init and
+   deinit for SC7 are phase 10's. Still to do: `backlight-calibration-parameters` for the LCD's luminance
+   (`SwitchBacklightMath.h` assumes 400 nits).
 5. **USB, touch, buttons.** Use the T210 XUSB pad values. Charging comes before any long session.
 6. **CPU DVFS.** On the DFLL, as L4T runs the T210: its `CPU_CVB_TABLE_ODN` rows (speedo ID 3, 825..1257 mV) over
    VDD_CPU's MAX77621 at 0x1B, which the DFLL writes through VOUT_DVS (0x01; the enable bit is VOUT's and never
@@ -194,12 +194,14 @@ byte-identical.
    27 December. If it fails, power.log says how, and `switch-no-wlan` skips Wi-Fi. `switch-wlan-dump` prints the PCIe-side
    registers just before that read and panics, for a diff against switchroot Linux. The PCIe bring-up
    also calibrates the UPHY PLL that USB's SuperSpeed lane runs on. NVDEC works.
-10. **Sleep (SC7).** hekate already loads the T210's firmware for it (`sc7entry.bin`, `sc7exit.bin`) and hands the entry
-   firmware to BL31, whose SYSTEM_SUSPEND uses it when no BPMP firmware runs (`plat_psci_handlers.c`). XNU's side is
-   still the T210B01's: `SwitchSuspend` requires the BPMP firmware, which hekate does not start on a T210, so it holds
-   system sleep off. To write: an entry path without that firmware (EMC back to hekate's rate first, SwitchEMC's rate again
-   after wake), the panel's cold init, and the T210's DFLL, SOC_THERM, MAX77621 and MBIST steps on wake. Without
-   `switch-no-sleep` only the panel turns off on lock, which has not run on a v1 yet.
+10. **Sleep (SC7).** Written, not run on a v1 yet, and off unless the `switch-sc7` boot-arg is there. hekate loads the
+   T210's firmware for it (`sc7entry.bin`, `sc7exit.bin`) and hands the entry firmware to BL31, whose SYSTEM_SUSPEND
+   uses it when no BPMP firmware runs (`plat_psci_handlers.c`). On the way in the CPU moves the EMC to 204 MHz, the rate
+   the warm boot restores (L4T does the same), and sleep is called off if the CAR does not show that rate. The awake
+   rate comes back after I2C5 does. The panel gets hekate's cold init for its ID (`TegraDisplayLcd.h`), and the DFLL's
+   outputs are off before BL31 opens its loop. The PCIe link's return and BL31's Security Engine save are unchecked on
+   this board. Without `switch-no-sleep` and without `switch-sc7`, lock turns only the panel off, which has not run on a
+   v1 either.
 
 ## Risk
 

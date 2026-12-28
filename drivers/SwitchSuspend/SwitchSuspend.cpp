@@ -28,6 +28,7 @@
 #include <pexpert/pexpert.h>
 #include "../SwitchBattery/SwitchBattery.h"
 #include "../SwitchJoyCon/SwitchJoyCon.h"
+#include "../SwitchPower/SwitchEMC.h"
 #include "../SwitchPower/SwitchPower.h"
 #include "../SwitchPower/SwitchRtcWake.h"
 #include "../SwitchPower/SwitchTegraRTC.h"
@@ -40,6 +41,8 @@
 #include "../TegraSMMU/TegraSMMU.h"
 #include "../../diagnostics/switch/SwitchPowerTrail.h"
 #include "../../kernel/switch/include/switch/idle.h"
+#include "../../kits/SwitchBoard/SwitchBoard.h"
+#include "../../kits/SwitchBootArgs/SwitchBootArgs.h"
 #include "../../kits/SwitchMMIO/SwitchKernelContext.h"
 #include "../../kits/SwitchMMIO/SwitchMMIOKernel.h"
 #include "SwitchSc7Wake.h"
@@ -221,10 +224,20 @@ bool SwitchSuspend::start(IOService *provider)
 #if DEVELOPMENT || DEBUG
         tag = "display_off";
 #endif
+#if SWITCH_BOARD_ICOSA
+        // No BPMP firmware here: BL31 enters SC7 with hekate's sc7entry.bin and offers SYSTEM_SUSPEND only when it has
+        // it, which armcpu_system_sleep_enable asks.
+    } else if (!switch_boot_flag("switch-sc7")) {
+        blocker = "deep sleep on the Switch v1 needs the switch-sc7 boot-arg";
+#if DEVELOPMENT || DEBUG
+        tag = "sc7_opt_in";
+#endif
+#else
     } else if (!tegra_bpmp_sc7_ready()) {
         blocker = "BPMP firmware is not ready for SC7";
 #if DEVELOPMENT || DEBUG
         tag = "bpmp_unready";
+#endif
 #endif
     } else {
         blocker = checkPmc(why, sizeof(why));
@@ -397,10 +410,14 @@ void SwitchSuspend::sleepDevices()
         char line[160] = "";
         switch_sleep_mark(SWITCH_STEP_SLEEP_BPMP);
         const uint64_t at = mach_absolute_time();
+#if SWITCH_BOARD_ICOSA
+        const int err = switch_emc_sc7_enter(line, sizeof(line));
+#else
         const int pasrErr = tegra_bpmp_set_pasr_mask(0);
         if (pasrErr && pasrErr != -TEGRA_BPMP_ENOSYS && pasrErr != -TEGRA_BPMP_ENODEV)
             switch_power_journal("SwitchSuspend: sleep bpmp pasr full-retain skipped (%d)", pasrErr);
         const int err = tegra_bpmp_sc7_suspend(line, sizeof(line));
+#endif
         if (err) {
             __atomic_store_n(&sc7Aborted, true, __ATOMIC_RELEASE);
 #if DEVELOPMENT || DEBUG
@@ -614,7 +631,12 @@ void SwitchSuspend::wakeDevices()
         char line[160] = "";
         switch_sleep_mark(SWITCH_STEP_WAKE_BPMP);
         const uint64_t at = mach_absolute_time();
+#if SWITCH_BOARD_ICOSA
+        if (switch_emc_sc7_leave(line, sizeof(line)))
+            switch_power_event("SwitchSuspend: wake %u: %s", sleeps + 1, line);
+#else
         (void)tegra_bpmp_sc7_resume(line, sizeof(line));
+#endif
         switch_power_journal("SwitchSuspend: wake bpmp: %llu us: %s", switch_ns_since(at) / 1000, line);
     }
     unsigned rtcWake = SWITCH_RTC_WAKE_NONE;

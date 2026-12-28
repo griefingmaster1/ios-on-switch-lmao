@@ -87,6 +87,7 @@ display_header_tests({
         "SwitchUnderflowDisplay.h",
     ],
     "switch_window_aperture_test": ["SwitchWindowAperture.h"],
+    "tegra_display_lcd_test": ["TegraDisplayLcd.h"],
     "tegra_mipi_cal_test": ["TegraMipiCal.h"],
 })
 

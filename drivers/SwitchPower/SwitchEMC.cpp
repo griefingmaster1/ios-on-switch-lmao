@@ -24,6 +24,7 @@
 #include "../TegraBPMP/TegraBPMP.h"
 #include "../TegraI2C/TegraI2C.h"
 #include "../TegraMinerva/TegraMinerva.h"
+#include "../TegraMinerva/TegraMinervaTable.h"
 #include "../SwitchSuspend/SwitchWake.h"
 #include "../../kits/SwitchCAR/SwitchCAR.h"
 #include "../../kits/SwitchIdle/switch_idle.h"
@@ -240,6 +241,7 @@ class SwitchEMC : public OSObject {
     unsigned raiseIcosaEmc(unsigned now);
     void startMinervaTraining();
     static void minervaFired(OSObject *owner, IOTimerEventSource *timer);
+    static IOReturn sc7RateAction(OSObject *owner, void *entering, void *line, void *size, void *result);
 #endif
     void uncoveredDisplayMemory(uint32_t runningKhz, const char *why);
     bool programMemory(uint32_t before, uint32_t after, bool force = false);
@@ -259,6 +261,9 @@ public:
     void govern(bool resume = false);
     void governAsync();
     void pause();
+#if SWITCH_BOARD_ICOSA
+    int sc7Rate(bool entering, char *line, size_t size);
+#endif
     void hint();
     void setDisplayPower(bool on);
     void setPowerMode(bool lpm, bool game);
@@ -872,6 +877,18 @@ extern "C" void switch_emc_resume(void)
         emc->govern(true);
 }
 
+#if SWITCH_BOARD_ICOSA
+extern "C" int switch_emc_sc7_enter(char *line, size_t size)
+{
+    return sc7Rate(true, line, size);
+}
+
+extern "C" int switch_emc_sc7_leave(char *line, size_t size)
+{
+    return sc7Rate(false, line, size);
+}
+
+#endif
 extern "C" void switch_emc_display_power(bool on)
 {
     if (SwitchEMC *emc = __atomic_load_n(&gEMC, __ATOMIC_ACQUIRE))

@@ -110,6 +110,7 @@ host_test(
         "//drivers/SwitchSuspend:SwitchSuspend.cpp",
         "//drivers/SwitchSuspend:SwitchSuspendTimers.cpp",
         "//drivers/TegraBPMP:TegraBPMP.c",
+        "//drivers/TegraDFLL:platform.c",
         "//drivers/TegraI2C:TegraI2C.cpp",
         "//drivers/TegraSE:TegraSE.cpp",
     ],

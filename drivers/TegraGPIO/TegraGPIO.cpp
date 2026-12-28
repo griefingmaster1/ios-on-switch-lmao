@@ -238,6 +238,11 @@ public:
 
     void setDebounce(unsigned pin, unsigned ms);
     void setOutput(unsigned pin, bool high);
+
+    void setSpecial(unsigned pin)
+    {
+        maskWrite(pin, MSK_CNF, false);
+    }
 };
 
 OSDefineMetaClassAndStructors(TegraGPIO, IOInterruptController)
@@ -804,5 +809,14 @@ extern "C" int tegra_gpio_output(unsigned gpio, int value)
     if (!c)
         return -1;
     c->setOutput(gpio, value != 0);
+    return 0;
+}
+
+extern "C" int tegra_gpio_special(unsigned gpio)
+{
+    TegraGPIO *c = gpio < TEGRA_GPIO_COUNT ? ensureController() : nullptr;
+    if (!c)
+        return -1;
+    c->setSpecial(gpio);
     return 0;
 }

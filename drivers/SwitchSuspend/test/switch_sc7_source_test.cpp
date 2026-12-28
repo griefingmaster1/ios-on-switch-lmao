@@ -78,6 +78,34 @@ TEST(SwitchSc7Source, PmicProgramsSlpenAndClearWakeEn0ForSc7)
     EXPECT_TRUE(resume.has("IOSleep(1)"));
 }
 
+// The Switch v1 has no BPMP firmware: the CPU takes the DRAM to the rate the warm boot restores, after everything that
+// needs its bandwidth is down and before I2C5 (which reads VDD_CORE) sleeps; a refusal aborts SC7.
+TEST(SwitchSc7Source, IcosaMovesTheDramRateItselfAndSleepsOnlyWhenAsked)
+{
+    const std::string src = Configured(SourceText("../SwitchSuspend.cpp"), "SWITCH_BOARD_ICOSA", true);
+    const CodeText start(Block(src, "bool SwitchSuspend::start("));
+    EXPECT_TRUE(start.before("switch_boot_flag(\"switch-sc7\")", "armcpu_system_sleep_enable("));
+    EXPECT_FALSE(start.has("tegra_bpmp_sc7_ready()"));
+    const CodeText sleep(Block(src, "void SwitchSuspend::sleepDevices()"));
+    EXPECT_FALSE(sleep.has("tegra_bpmp_sc7_suspend("));
+    EXPECT_TRUE(sleep.before("switch_sleep_devices();", "switch_emc_sc7_enter(line, sizeof(line));"));
+    EXPECT_TRUE(sleep.before("switch_emc_sc7_enter(line, sizeof(line));",
+                             "__atomic_store_n(&sc7Aborted, true, __ATOMIC_RELEASE);"));
+    EXPECT_TRUE(sleep.before("switch_emc_sc7_enter(line, sizeof(line));", "tegra_i2c_suspend();"));
+    const CodeText wake(Block(src, "void SwitchSuspend::wakeDevices()"));
+    EXPECT_TRUE(wake.before("tegra_i2c_resume();", "switch_emc_sc7_leave(line, sizeof(line))"));
+    EXPECT_TRUE(wake.before("switch_emc_sc7_leave(line, sizeof(line))", "switch_wake_devices(darkWake)"));
+
+    const std::string oled = Configured(SourceText("../SwitchSuspend.cpp"), "SWITCH_BOARD_ICOSA", false);
+    EXPECT_EQ(oled.find("switch_emc_sc7_"), std::string::npos);
+    EXPECT_EQ(oled.find("switch-sc7"), std::string::npos);
+
+    const std::string dfll = Configured(SourceText("../../TegraDFLL/platform.c"), "SWITCH_BOARD_ICOSA", true);
+    const CodeText arm(Block(dfll, "int tdfll_platform_sc7_arm("));
+    EXPECT_TRUE(arm.before("cl_dvfs_bring_up(why, len);", "switch_mmio_write32(dfll, DFLL_OUTPUT_CFG, out_cfg);"));
+    EXPECT_TRUE(arm.has("~(DFLL_OUTPUT_CFG_I2C_ENABLE | DFLL_OUTPUT_CFG_PWM_ENABLE)"));
+}
+
 TEST(SwitchSc7Source, SuspendSequencesPmcCntrl2C7PauseBpmpAndPmic)
 {
     const std::string suspendSrc = SourceText("../SwitchSuspend.cpp");

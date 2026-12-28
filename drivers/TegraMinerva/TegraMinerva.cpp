@@ -17,6 +17,7 @@ constexpr uint8_t kMax77620 = 0x3c, kMax77620Sd0 = 0x16;  // VDD_CORE: 600 mV + 
 alignas(64) uint8_t gTable[TEGRA_MINERVA_MAX_ROWS * TEGRA_MINERVA_ROW_BYTES];
 tegra_minerva_row gRows[TEGRA_MINERVA_MAX_ROWS];
 unsigned gCount = 0, gTicks = 0;
+uint32_t gSc7HeldKhz = 0;
 bool gMapped = false;
 
 bool mapBases()
@@ -101,6 +102,22 @@ extern "C" int tegra_minerva_switch(uint32_t now_khz, uint32_t want_khz, char *w
         return fail(why, len, -5, "the cell did not switch");
     gTicks = 0;
     return 0;
+}
+
+extern "C" int tegra_minerva_sc7_enter(uint32_t now_khz, char *why, size_t len)
+{
+    gSc7HeldKhz = 0;
+    if (const int err = tegra_minerva_switch(now_khz, TEGRA_MINERVA_SC7_KHZ, why, len, nullptr, 0))
+        return err;
+    gSc7HeldKhz = tegra_minerva_sc7_held(gRows, gCount, now_khz);
+    return 0;
+}
+
+extern "C" int tegra_minerva_sc7_leave(uint32_t now_khz, char *why, size_t len)
+{
+    const uint32_t held = gSc7HeldKhz;
+    gSc7HeldKhz = 0;
+    return held ? tegra_minerva_switch(now_khz, held, why, len, nullptr, 0) : 0;
 }
 
 extern "C" uint32_t tegra_minerva_rate(void)
