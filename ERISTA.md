@@ -162,10 +162,10 @@ byte-identical.
    in a first session (28 December; the log reads `EMC 800000 -> 1600000 kHz`). `//drivers/TegraMinerva/test:all` runs the cell
    over a register file of those windows. For `ram_oc` hekate only copies the 1600 MHz row under a new rate
    and leaves the timings to L4T, so the driver skips that row and ends the table at 1600 MHz.
-   `switch-emc-khz=1862400` adds one faster row of the driver's own (`TegraMinervaOverclock.h`): the 1600 MHz row with
-   its minimum delays recounted, trained from 204 MHz with VDD_DDR (MAX77620 SD1) at 1150 mV, then 8 MiB written and
-   read back. If a step fails, the log says why and the EMC ends at 1600 MHz. RL, WL and QUSE stay the 1600 MHz row's.
-   It has not run on a console, and the memory check cannot show that it is stable.
+   `switch-emc-khz=` 1728000, 1862400, 1932800, 1996800, 2064000 or 2131200 adds one faster row of the driver's own
+   (`TegraMinervaOverclock.h`): the 1600 MHz row with its minimum delays recounted, trained from 204 MHz with VDD_DDR
+   (MAX77620 SD1) at 1125 to 1200 mV by rate, then 32 MiB written and read back. If a step fails, the log says why and the EMC ends at 1600 MHz. RL, WL and QUSE stay the 1600 MHz row's.
+   No step has run on a console, and the memory check cannot show that it is stable.
 8. **GPU.** VDD_GPU is the MAX77621 at 0x1C (`drivers/TegraGM20B/rail_icosa.c`): MAX77620 GPIO6 high (its enable pin,
    as L4T's probe leaves it), hekate's HOS CONTROL1/2, voltage through VOUT_DVS, on and off with VOUT bit 7. L4T's
    `NA_FREQ_CVB_TABLE` row for speedo ID 3 (810..1150 mV, 921.6 MHz top; `icosa_gpu_table_test`), the GPU speedo

@@ -21,6 +21,7 @@ tegra_minerva_row gRows[TEGRA_MINERVA_MAX_ROWS];
 unsigned gCount = 0, gTicks = 0;
 uint32_t gSc7HeldKhz = 0;
 bool gMapped = false, gOverclockChecked = false;
+uint8_t gBootSd1;  // VDD_DDR as the boot chain left it
 
 bool mapBases()
 {
@@ -67,15 +68,12 @@ int cellSwitch(uint32_t khz)
     return err;
 }
 
-bool raiseDdr()
+bool writeSd1(uint8_t code)
 {
-    uint8_t sd1 = 0;
+    uint8_t sd1 = 0, now = 0;
     if (tegra_i2c_read(kPmicBus, kMax77620, TEGRA_MINERVA_SD1_REG, &sd1, 1))
         return false;
-    if ((sd1 & TEGRA_MINERVA_SD1_MASK) >= TEGRA_MINERVA_OC_DDR_CODE)
-        return true;
-    sd1 = static_cast<uint8_t>((sd1 & ~TEGRA_MINERVA_SD1_MASK) | TEGRA_MINERVA_OC_DDR_CODE);
-    uint8_t now = 0;
+    sd1 = static_cast<uint8_t>((sd1 & ~TEGRA_MINERVA_SD1_MASK) | code);
     if (tegra_i2c_write(kPmicBus, kMax77620, TEGRA_MINERVA_SD1_REG, &sd1, 1) ||
         tegra_i2c_read(kPmicBus, kMax77620, TEGRA_MINERVA_SD1_REG, &now, 1) || now != sd1)
         return false;
@@ -83,44 +81,55 @@ bool raiseDdr()
     return true;
 }
 
-// Append the 1862.4 MHz row and train it as hekate trains its own: from 204 MHz, then back at the awake rate before the
+bool raiseDdr(uint32_t mv)
+{
+    uint8_t sd1 = 0;
+    if (tegra_i2c_read(kPmicBus, kMax77620, TEGRA_MINERVA_SD1_REG, &sd1, 1))
+        return false;
+    gBootSd1 = sd1 & TEGRA_MINERVA_SD1_MASK;
+    const uint8_t code = tegra_minerva_sd1_code(mv);
+    return gBootSd1 >= code || writeSd1(code);
+}
+
+// Append the step's row and train it as hekate trains its own: from 204 MHz, then back at the awake rate before the
 // first switch to it (hekate's "FSP WAR"). NULL, or why the table still ends at 1600 MHz.
-const char *addOverclock(int from, uint32_t core_mv)
+const char *addOverclock(const tegra_minerva_oc_step &step, int from, uint32_t core_mv)
 {
     constexpr uint32_t kClkSourceEmc = 0x19c, kPllp = 2;
     if (from < 0 || gRows[from].khz > 1066000u || gRows[0].khz != TEGRA_MINERVA_SC7_KHZ ||
         gCount >= TEGRA_MINERVA_MAX_ROWS)
-        return "hekate left the EMC at a rate 1862.4 MHz is not trained from";
+        return "hekate left the EMC at a rate an overclock is not trained from";
     if (core_mv < TEGRA_MINERVA_OC_CORE_MV)
-        return "VDD_CORE is below 1862.4 MHz's 1125 mV";
+        return "VDD_CORE is below the overclock's 1125 mV";
     uint8_t *row = gTable + gCount * TEGRA_MINERVA_ROW_BYTES;
-    if (const char *no = tegra_minerva_oc_row(row - TEGRA_MINERVA_ROW_BYTES, row))
+    if (const char *no = tegra_minerva_oc_row(row - TEGRA_MINERVA_ROW_BYTES, step.khz, row))
         return no;
-    if (!raiseDdr())
-        return "VDD_DDR did not take 1862.4 MHz's 1150 mV";
+    if (!raiseDdr(step.ddr_mv))
+        return "VDD_DDR did not take the overclock's voltage";
     if (tegra_minerva_cell_setup(gTable, gCount + 1, gRows[from].khz) ||
         (from != 0 && cellSwitch(TEGRA_MINERVA_SC7_KHZ)))
         return "the cell did not go to 204 MHz to train";
     int trained = -1;
     if (switch_mmio_read32(tegra_minerva_base[TEGRA_MINERVA_CAR], kClkSourceEmc) >> 29 == kPllp) {
         const boolean_t was = ml_set_interrupts_enabled(FALSE);
-        trained = tegra_minerva_cell_train(TEGRA_MINERVA_OC_KHZ);
+        trained = tegra_minerva_cell_train(step.khz);
         ml_set_interrupts_enabled(was);
     }
     if (from != 0)
         cellSwitch(gRows[from].khz);
-    if (trained)
-        return "the cell did not train 1862.4 MHz";
-    gRows[gCount] = {TEGRA_MINERVA_OC_KHZ, TEGRA_MINERVA_OC_CORE_MV, gRows[gCount - 1].clk_src, 1,
-                     gRows[gCount - 1].periodic};
+    if (trained) {
+        writeSd1(gBootSd1);
+        return "the cell did not train the overclock";
+    }
+    gRows[gCount] = {step.khz, TEGRA_MINERVA_OC_CORE_MV, gRows[gCount - 1].clk_src, 1, gRows[gCount - 1].periodic};
     gCount++;
     return nullptr;
 }
 
-// Four times the L2, so that what is read back comes from the DRAM.
+// Sixteen times the L2, so that what is read back comes from the DRAM.
 bool memoryHolds()
 {
-    constexpr size_t kBytes = 8u << 20, kWords = kBytes / sizeof(uint64_t);
+    constexpr size_t kBytes = 32u << 20, kWords = kBytes / sizeof(uint64_t);
     IOBufferMemoryDescriptor *memory =
         IOBufferMemoryDescriptor::inTaskWithOptions(kernel_task, kIODirectionInOut, kBytes, PAGE_SIZE);
     if (!memory)
@@ -166,8 +175,9 @@ extern "C" int tegra_minerva_switch(uint32_t now_khz, uint32_t want_khz, char *w
         return fail(why, len, -2, "no trained table at 0xFFE80000 (hekate's L4T launch leaves one there)");
     const int from = tegra_minerva_row_of(gRows, gCount, now_khz);
     const uint32_t mv = coreMv();
-    if (tegra_minerva_oc_wanted(want_khz) && gRows[gCount - 1].khz != TEGRA_MINERVA_OC_KHZ) {
-        if (const char *no = addOverclock(from, mv))
+    if (want_khz > TEGRA_MINERVA_TIMED_MAX_KHZ / 100u * 101u && gRows[gCount - 1].khz <= TEGRA_MINERVA_TIMED_MAX_KHZ) {
+        const tegra_minerva_oc_step *step = tegra_minerva_oc_named(want_khz);
+        if (const char *no = step ? addOverclock(*step, from, mv) : "no overclock step has that rate")
             fail(why, len, 0, no);
     }
     const int to = tegra_minerva_pick(gRows, gCount, want_khz);
@@ -182,13 +192,16 @@ extern "C" int tegra_minerva_switch(uint32_t now_khz, uint32_t want_khz, char *w
         return fail(why, len, -22, "the cell found no row for the EMC's rate");
     if (cellSwitch(gRows[to].khz))
         return fail(why, len, -5, "the cell did not switch");
-    if (gRows[to].khz == TEGRA_MINERVA_OC_KHZ && !gOverclockChecked && !memoryHolds()) {
-        gCount--;
-        if (cellSwitch(gRows[gCount - 1].khz))
-            return fail(why, len, -5, "the DRAM lost data at 1862.4 MHz and the cell did not leave it");
-        fail(why, len, 0, "the DRAM lost data at 1862.4 MHz");
+    if (gRows[to].khz > TEGRA_MINERVA_TIMED_MAX_KHZ && !gOverclockChecked) {
+        if (!memoryHolds()) {
+            gCount--;
+            if (cellSwitch(gRows[gCount - 1].khz))
+                return fail(why, len, -5, "the DRAM lost data at the overclock and the cell did not leave it");
+            writeSd1(gBootSd1);
+            fail(why, len, 0, "the DRAM lost data at the overclock");
+        }
+        gOverclockChecked = true;
     }
-    gOverclockChecked = gOverclockChecked || gRows[to].khz == TEGRA_MINERVA_OC_KHZ;
     gTicks = 0;
     return 0;
 }

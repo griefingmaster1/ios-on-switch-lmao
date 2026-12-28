@@ -147,25 +147,33 @@ TEST(TegraMinervaCell, GoesTo204ForSc7AndComesBack)
 // TegraMinerva.cpp's order: 204 MHz, train, the awake rate, then the trained row.
 TEST(TegraMinervaCell, TrainsTheOverclockFrom204AndRunsIt)
 {
-    constexpr uint32_t kClkSourceEmc = 0x19c, kPllDividers = 0xffff, k1862 = 97u << 8 | 2u;
-    const Registers registers;
-    alignas(64) uint8_t rows[4 * TEGRA_MINERVA_ROW_BYTES] = {};
-    uint8_t *const oc = rows + 3 * TEGRA_MINERVA_ROW_BYTES;
-    minerva_row_fill(rows, 204000, 0x40188002, 0);
-    minerva_row_fill(rows + TEGRA_MINERVA_ROW_BYTES, 800000, 0x80188000, 0);
-    minerva_row_1600(oc - TEGRA_MINERVA_ROW_BYTES);
-    ASSERT_EQ(tegra_minerva_oc_row(oc - TEGRA_MINERVA_ROW_BYTES, oc), nullptr);
-    ASSERT_EQ(tegra_minerva_cell_setup(rows, 4, 800000), 0);
-    EXPECT_EQ(tegra_minerva_cell_train(800000), -1);
-    ASSERT_EQ(tegra_minerva_cell_switch(204000), 0);
-    ASSERT_EQ(tegra_minerva_cell_train(TEGRA_MINERVA_OC_KHZ), 0);
-    EXPECT_EQ(tegra_minerva_le32(oc + TEGRA_MINERVA_OFF_TRAINED), 1u);
-    EXPECT_EQ(tegra_minerva_cell_rate(), 204000u);
-    ASSERT_EQ(tegra_minerva_cell_switch(800000), 0);
-    ASSERT_EQ(tegra_minerva_cell_switch(TEGRA_MINERVA_OC_KHZ), 0);
-    EXPECT_EQ(tegra_minerva_cell_rate(), TEGRA_MINERVA_OC_KHZ);
-    const bool pllmb = Registers::at(TEGRA_MINERVA_CAR, kClkSourceEmc) >> 29 == 7;
-    EXPECT_EQ(Registers::at(TEGRA_MINERVA_CAR, pllmb ? kPllmbBase : kPllmBase) & kPllDividers, k1862);
+    constexpr uint32_t kClkSourceEmc = 0x19c, kPllDividers = 0xffff;
+
+    constexpr struct {
+        uint32_t khz, dividers;
+    } kSteps[] = {{1728000, 90u << 8 | 2u},  {1862400, 97u << 8 | 2u},  {1932800, 151u << 8 | 3u},
+                  {1996800, 104u << 8 | 2u}, {2064000, 215u << 8 | 4u}, {2131200, 111u << 8 | 2u}};
+
+    for (const auto &step : kSteps) {
+        const Registers registers;
+        alignas(64) uint8_t rows[4 * TEGRA_MINERVA_ROW_BYTES] = {};
+        uint8_t *const oc = rows + 3 * TEGRA_MINERVA_ROW_BYTES;
+        minerva_row_fill(rows, 204000, 0x40188002, 0);
+        minerva_row_fill(rows + TEGRA_MINERVA_ROW_BYTES, 800000, 0x80188000, 0);
+        minerva_row_1600(oc - TEGRA_MINERVA_ROW_BYTES);
+        ASSERT_EQ(tegra_minerva_oc_row(oc - TEGRA_MINERVA_ROW_BYTES, step.khz, oc), nullptr);
+        ASSERT_EQ(tegra_minerva_cell_setup(rows, 4, 800000), 0);
+        EXPECT_EQ(tegra_minerva_cell_train(800000), -1);
+        ASSERT_EQ(tegra_minerva_cell_switch(204000), 0);
+        ASSERT_EQ(tegra_minerva_cell_train(step.khz), 0);
+        EXPECT_EQ(tegra_minerva_le32(oc + TEGRA_MINERVA_OFF_TRAINED), 1u);
+        EXPECT_EQ(tegra_minerva_cell_rate(), 204000u);
+        ASSERT_EQ(tegra_minerva_cell_switch(800000), 0);
+        ASSERT_EQ(tegra_minerva_cell_switch(step.khz), 0);
+        EXPECT_EQ(tegra_minerva_cell_rate(), step.khz);
+        const bool pllmb = Registers::at(TEGRA_MINERVA_CAR, kClkSourceEmc) >> 29 == 7;
+        EXPECT_EQ(Registers::at(TEGRA_MINERVA_CAR, pllmb ? kPllmbBase : kPllmBase) & kPllDividers, step.dividers);
+    }
 }
 
 TEST(TegraMinervaWindows, TheChannelsAreWhereTheBroadcastBaseReachesThem)
