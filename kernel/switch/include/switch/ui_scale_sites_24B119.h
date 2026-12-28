@@ -54,6 +54,11 @@
  *   max(oldPrefetchedEndRow, visEnd + 1))) \ visible (empty when visLen == 0 or visLoc >= gridRows) in a single
  *   setCellVisibility:1 call, leaving setVisibleRowRange: stock for SBHLibraryPodFolderView and cleanupViews/
  *   hideAllIcons unchanged. Applied at every scale.
+ * - SpringBoardHome (.17), -[SBHDefaultIconListLayoutProvider makeLayoutForIconLocation:] for the App Library: an
+ *   iPad's categories are four across in both orientations, a constant, and -[SBHLibraryPodFolderView
+ *   _iconListFrameForPageRect:] centers the list without fitting it, so four are cut off at both edges of a portrait
+ *   screen narrower than iPad mini's 744 points. The portrait count (x28) becomes what fits; landscape keeps four
+ *   (sp + 0x98). Applied at fractional scales only.
  * - IconServices (.17), -[ISImageDescriptor scale] (0x1c24c32fc): at fractional UI scales (1.25, 1.6), SwiftUI and
  *   MobileGestalt pass the fractional displayScale into ISImageDescriptor, while ISGenerationRequest renders and writes
  *   2x icons into ISStoreIndex; ISIconCache truncates [descriptor scale] via fcvtzu to 1, causing 100% disk-cache
@@ -449,6 +454,18 @@ static const struct switch_us_site switch_us_sites_24B119[] = {
 			    0xf3, 0x03, 0x00, 0xaa, 0xf8, 0xfa, 0x8a, 0x94, 0x08, 0x10, 0x6e, 0x1e, 0x08, 0x68, 0x68, 0x1e } },
 		},
 		"SpringBoardHome", "keep adjacent page visible across horizontal swipes", true, 0u,
+	},
+	{   /* .17 */
+		{ 0x4a, 0x4b, 0x97, 0x5a, 0xb4, 0x57, 0x33, 0x56, 0x93, 0xa8, 0x4f, 0x80, 0xc9, 0x09, 0x55, 0x7d },
+		0x1c5e48000ULL, 0x5a48000ULL, 0x1000ULL, 8, 1,
+		{
+			/* 0x1c5e49824: mov v0.16b, v14.16b; mov x26, #0x7fffffffffffffff; ldr x28, [sp, #0x98]; b
+			 * -> mov w28, #columns */
+			{ 0x5a49824ULL, 16, 8, 4, SWITCH_US_LIBRARY_COLUMNS,
+			  { 0xc0, 0x1d, 0xae, 0x4e, 0x1a, 0x00, 0xf0, 0x92, 0xfc, 0x4f, 0x40, 0xf9, 0xf7, 0xfc, 0xff, 0x17 },
+			  { 0 } },
+		},
+		"SpringBoardHome", "App Library categories that fit across portrait", false, 0u,
 	},
 	{   /* dyld_shared_cache_arm64e.36 of 24B119 (text 0x220400000, file 0) */
 		{ 0xd8, 0x79, 0x2a, 0xca, 0x66, 0xfc, 0x3c, 0xf6, 0xb5, 0x58, 0xc6, 0xf4, 0x75, 0x99, 0x92, 0x10 },

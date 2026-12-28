@@ -462,6 +462,30 @@ unsigned UbfmLsl32Shift(uint32_t insn)
 }
 }  // namespace
 
+TEST(XnuUiScaleSites24B119, AppLibraryCategoriesFitAcrossPortraitAndStayFourAtScaleOne)
+{
+    const switch_us_site *site = Named("SpringBoardHome App Library categories that fit across portrait");
+    ASSERT_NE(site, nullptr);
+    EXPECT_EQ(AddressOf(*site, site->edit[0], site->edit[0].at), 0x1c5e4982cULL);
+    const struct {
+        const char *scale;
+        unsigned columns;
+        double width;
+    } cases[] = {{"1", 4, 720}, {"1.25", 3, 576}, {"1.6", 2, 450}};
+    for (const auto &c : cases) {
+        const switch_ui_scale *scale = switch_ui_scale_named(c.scale);
+        ASSERT_NE(scale, nullptr);
+        EXPECT_EQ(switch_ui_scale_library_columns(scale), c.columns) << c.scale;
+        EXPECT_LE(c.columns * 158 + (c.columns - 1) * 20, c.width) << c.scale;
+        uint8_t insn[4];
+        ASSERT_TRUE(switch_ui_scale_edit_bytes(SWITCH_US_LIBRARY_COLUMNS, scale, insn, sizeof(insn)));
+        const uint8_t expected[4] = {static_cast<uint8_t>(0x1c | c.columns << 5), 0x00, 0x80, 0x52};
+        EXPECT_EQ(std::memcmp(insn, expected, sizeof(insn)), 0) << c.scale;
+    }
+    EXPECT_FALSE(switch_us_site_active(site, switch_ui_scale_named("1")));
+    EXPECT_TRUE(switch_us_site_active(site, switch_ui_scale_named("1.25")));
+}
+
 TEST(XnuUiScaleSites24B119, FolderPrefetchBudgetMatchesStockCellCountOnThreeByFiveGrid)
 {
     const switch_us_site *grid = Named("SpringBoardHome home screen grid 3x5");

@@ -162,7 +162,18 @@ enum switch_ui_scale_edit_kind {
 	 * frinta d0, d0; fdiv d0, d0, d2; fminnm d0, d0, d2. None where SWITCH_US_GRID_SCALE has none.
 	 */
     SWITCH_US_GRID_PAGE_SCALE,
+    SWITCH_US_LIBRARY_COLUMNS, /* 4 bytes: mov w28, #switch_ui_scale_library_columns */
 };
+
+/*
+ * App Library categories side by side across the portrait screen: Apple's four where they fit. A category is as wide as
+ * the equivalent phone's small widget, 158 points at most, with 20 between two.
+ */
+static inline unsigned switch_ui_scale_library_columns(const struct switch_ui_scale *scale)
+{
+    const unsigned fit = (720u * scale->den / scale->num + 20u) / (158u + 20u);
+    return fit < 4u ? fit : 4u;
+}
 
 /* Writes the edit's bytes for the scale; false when the kind's length is not size or the kind has none at the scale. */
 static inline bool switch_ui_scale_edit_bytes(enum switch_ui_scale_edit_kind kind, const struct switch_ui_scale *scale,
@@ -243,6 +254,12 @@ static inline bool switch_ui_scale_edit_bytes(enum switch_ui_scale_edit_kind kin
         switch_a64_put(out + 28, 0x1e627800u); /* fminnm d0, d0, d2 */
         return true;
     }
+    case SWITCH_US_LIBRARY_COLUMNS:
+        if (size != 4) {
+            return false;
+        }
+        switch_a64_put(out, switch_a64_movz_w(28, (uint16_t)switch_ui_scale_library_columns(scale)));
+        return true;
     case SWITCH_US_FIXED:
         break;
     }
