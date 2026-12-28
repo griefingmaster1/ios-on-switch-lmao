@@ -31,6 +31,8 @@ TEST(SwitchSc7Source, ArmCpuSupportsIos27HaltFastResumeAndSafeSc7Exit)
     EXPECT_FALSE(psci.has("switch_power_trail_mark_now("));
     EXPECT_TRUE(psci.has("switch_suspend_sc7_aborted()"));
     EXPECT_TRUE(psci.has("switch_cpu_abort_sleep()"));
+    EXPECT_TRUE(psci.before("mrs %0, isr_el1", "psciCall(false, 0xc400000e"));
+    EXPECT_TRUE(psci.before("psciCall(false, 0xc400000e", "switch_suspend_sc7_refused("));
 
     const CodeText exitFn(Block(src, "static void sc7Exit()"));
     EXPECT_TRUE(exitFn.has("switch_sleep_trail(SWITCH_STEP_RESUME);"));
@@ -104,6 +106,20 @@ TEST(SwitchSc7Source, IcosaMovesTheDramRateItselfAndSleepsOnlyWhenAsked)
     const CodeText arm(Block(dfll, "int tdfll_platform_sc7_arm("));
     EXPECT_TRUE(arm.before("cl_dvfs_bring_up(why, len);", "switch_mmio_write32(dfll, DFLL_OUTPUT_CFG, out_cfg);"));
     EXPECT_TRUE(arm.has("~(DFLL_OUTPUT_CFG_I2C_ENABLE | DFLL_OUTPUT_CFG_PWM_ENABLE)"));
+}
+
+TEST(SwitchSc7Source, IcosaDoesNotArmTheJoyConRailAndEveryWakeSaysHowLongItSlept)
+{
+    const std::string src = SourceText("../SwitchSuspend.cpp");
+    const auto body = [&](bool icosa, const char *name) {
+        return CodeText(Block(Configured(src, "SWITCH_BOARD_ICOSA", icosa), name));
+    };
+    EXPECT_TRUE(body(true, "void SwitchSuspend::sleepDevices()").has(".joycon_rail = false,"));
+    EXPECT_TRUE(
+        body(false, "void SwitchSuspend::sleepDevices()").has(".joycon_rail = switch_joycon_rail_wake_ready(),"));
+    const CodeText wake(Block(src, "void SwitchSuspend::wakeDevices()"));
+    EXPECT_TRUE(wake.has("switch_power_event(\"SwitchSuspend: wake %u: asleep %llu ms by the RTC"));
+    EXPECT_TRUE(wake.has("if (sc7Refused) { switch_power_event("));
 }
 
 TEST(SwitchSc7Source, SuspendSequencesPmcCntrl2C7PauseBpmpAndPmic)

@@ -37,9 +37,12 @@ class SwitchSuspend : public IOService {
     uint32_t usecConfig = 0, usecAfter = 0;  // TIMERUS_USEC_CFG at quiesce and as SC7 exit left it
     uint32_t pad[switchsuspend::kPadWords] = {}, mux[switchsuspend::kMuxWords] = {};
     uint32_t wakeStatus = 0, wake2Status = 0;
-    uint64_t wakeArmed = 0;  // PMC wake events, bit n = event n
+    uint32_t assertedAtSleep[2] = {};  // the wake lines already at their wake level as the sleep began
+    uint64_t wakeArmed = 0;            // PMC wake events, bit n = event n
     uint32_t pendingSocWakeMs = 0;
     volatile bool sc7Aborted = false;
+    bool sc7Refused = false;  // the firmware returned from SYSTEM_SUSPEND at once
+    uint32_t refusedIsr = 0;
     bool btWake = false;       // the Bluetooth controller was set up to wake the console for this sleep
     bool wifiWake = false;     // reserved for WoWLAN
     bool socRtcArmed = false;  // Tegra AO RTC ms-countdown alarm armed for a sub-2 s scheduled wake
@@ -120,6 +123,12 @@ public:
     bool isSc7Aborted() const
     {
         return __atomic_load_n(&sc7Aborted, __ATOMIC_ACQUIRE);
+    }
+
+    void sc7RefusedWith(uint32_t isr)
+    {
+        sc7Refused = true;
+        refusedIsr = isr;
     }
 #if DEVELOPMENT || DEBUG
     void formatStatus(char *line, size_t size) const;

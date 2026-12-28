@@ -367,6 +367,8 @@ void SwitchSuspend::sleepDevices()
 {
     const uint64_t start = mach_absolute_time();
     __atomic_store_n(&sc7Aborted, false, __ATOMIC_RELEASE);
+    sc7Refused = false;
+    assertedAtSleep[0] = assertedAtSleep[1] = 0;
     drainWakeHold();
     switch_idle_set_c7_paused(true);
     switch_sleep_mark(SWITCH_STEP_SLEEP);
@@ -396,7 +398,12 @@ void SwitchSuspend::sleepDevices()
         .wifi = wifiWake,
         .usb_device = switch_usb_remote_wake(),
         .usb_ss = false,
+#if SWITCH_BOARD_ICOSA
+        // PG3 read as asserted in all three of a v1's first SC7 attempts, and each one ended at once.
+        .joycon_rail = false,
+#else
         .joycon_rail = switch_joycon_rail_wake_ready(),
+#endif
     };
     wakeArmed = switch_wake_pmc_armed(&arming);
     pendingSocWakeMs = switch_rtc_soc_wake_ms();
@@ -522,6 +529,8 @@ void SwitchSuspend::quiesce()
         IODelay(120);
         wr(PMC_CNTRL, rd(PMC_CNTRL) & ~CNTRL_LATCH_WAKEUPS);
         IODelay(120);
+        assertedAtSleep[0] = rd(PMC_SW_WAKE_STATUS);
+        assertedAtSleep[1] = rd(PMC_SW_WAKE2_STATUS);
         wr(PMC_WAKE_STATUS, rd(PMC_WAKE_STATUS));
         wr(PMC_WAKE2_STATUS, rd(PMC_WAKE2_STATUS));
         wr(PMC_WAKE_MASK, mask[0]);
@@ -655,6 +664,13 @@ void SwitchSuspend::wakeDevices()
         switch_power_journal("SwitchSuspend: wake smmu: %llu us%s", switch_ns_since(at) / 1000,
                              smmuLost ? " (a swgroup was not restored)" : "");
     }
+    switch_power_event("SwitchSuspend: wake %u: asleep %llu ms by the RTC%s; armed %#llx, asserted at entry %#x %#x",
+                       sleeps + 1, sc7MS, rtcUsable ? "" : " (not readable)",
+                       static_cast<unsigned long long>(wakeArmed), assertedAtSleep[0], assertedAtSleep[1]);
+    if (sc7Refused) {
+        switch_power_event("SwitchSuspend: wake %u: the firmware did not suspend (ISR_EL1 %#x)", sleeps + 1,
+                           refusedIsr);
+    }
     const uint32_t status[2] = {wakeStatus, wake2Status};
     const char *reason = switch_wake_pmc_reason(status, wakeArmed);
     const bool powerKeyPending = switch_wake_str_eq(reason, "pwrbtn") && switch_pmic_power_key_pending();
@@ -740,6 +756,12 @@ extern "C" bool switch_suspend_sc7_aborted(void)
 {
     SwitchSuspend *s = __atomic_load_n(&gSuspend, __ATOMIC_ACQUIRE);
     return s != nullptr && s->isSc7Aborted();
+}
+
+extern "C" void switch_suspend_sc7_refused(uint32_t isr)
+{
+    if (SwitchSuspend *s = __atomic_load_n(&gSuspend, __ATOMIC_ACQUIRE))
+        s->sc7RefusedWith(isr);
 }
 
 extern "C" int switch_suspend_start(void)

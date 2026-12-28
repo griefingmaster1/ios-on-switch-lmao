@@ -1533,10 +1533,10 @@ static void psciSleep(boolean_t)
         }
     }
     armcpu::fillBootRecord();
-#if DEVELOPMENT || DEBUG
     // ATF's SYSTEM_SUSPEND returns at once, without suspending, while an interrupt is pending here (psci_suspend.c).
     uint64_t pending = 0;  // NOLINT(misc-const-correctness): written by the asm after it
     __asm__ volatile("mrs %0, isr_el1" : "=r"(pending));
+#if DEVELOPMENT || DEBUG
     switch_power_trail("isr_el1 %#llx", pending);
 #endif
     switch_panic_save_watchdog(0);
@@ -1548,6 +1548,7 @@ static void psciSleep(boolean_t)
     const int64_t rc = psciCall(false, 0xc400000e, gSleepEntryPA, gSleepRecordPA, 0);
     if (rc == 0) {
         switch_power_trail("PSCI SYSTEM_SUSPEND returned 0; resuming");
+        switch_suspend_sc7_refused(static_cast<uint32_t>(pending));
         switch_cpu_abort_sleep();
     }
     panic("ArmCpu: PSCI SYSTEM_SUSPEND returned %lld", rc);
