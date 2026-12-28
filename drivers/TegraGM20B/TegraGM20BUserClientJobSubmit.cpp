@@ -742,7 +742,7 @@ refresh:
 					head.flags, events->signals(),
 					unlockedWrites || scanoutWrites ||
 						(writeCount && switch_gpu_chan_has_syncpt(chan)),
-					hostWritten || transaction.host_written) |
+					hostWritten || transaction.host_written, keptCount != 0) |
 				(quietEnd ? uint32_t(SWITCH_GPU_SUBMIT_QUIET) : 0u);
 			if (events->released())
 				switch_gpu_chan_event_releases(chan, uint32_t(completion.value));

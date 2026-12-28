@@ -128,7 +128,10 @@ one a queued job still read. Fixed in `NVDECRing.h`: the H.264 and MPEG-2 1080p 
 T210 the OLED's TMP451 offset, so the SoC read 12.5 C low, and the OLED's fan curve: the fan first turned at a real
 56 C. It now has L4T's T210 offset and curve (`SwitchThermalCurve.h`, first turn at about 41 C), and the fan runs on a v1. Photos
 showed a black box on the panel and in no screenshot: the GPU driver compressed app surfaces Core Animation detaches,
-and windows B and C cannot read them. Such surfaces stay uncompressed now (`SwitchGpuSurfaceComp.h`), not booted yet. The OLED's boot script and ADT come out
+and windows B and C cannot read them. Such surfaces stay uncompressed now (`SwitchGpuSurfaceComp.h`), not booted yet;
+`switch-no-gpu-compression` removes the box on a v1, and the grid then tears as it scrolls. One way to a part-stale
+overlay is fixed, not booted and not proven to be that tear: a job could release its writer promise with its last pixels
+still in the GPU's L2 (`SwitchGpuJobVisibility.h`). The OLED's boot script and ADT come out
 byte-identical.
 
 1. **Build host.** A Mac with the pinned Xcode. Nothing below builds without it.

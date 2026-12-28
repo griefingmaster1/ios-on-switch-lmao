@@ -372,7 +372,7 @@ static inline int switch_gpu_present_watch_claim(struct switch_gpu_present_watch
 		if (!done) {
 			any_pending = 1;
 		} else if (tokens[i].engine == SWITCH_GPU_ENGINE_PROMISE) {
-			/* A promise fence word does not prove DRAM visibility if an Internal job kept it. */
+			/* The CPU releases a promise too (a cancel, a give-up), with no flush behind it. */
 			any_hidden = 1;
 		} else {
 			const int visible = external(&tokens[i]);

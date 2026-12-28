@@ -1008,7 +1008,7 @@ TEST(GM20BVisibilitySource, AJobWritingAScannedBackingIsExternal)
 	EXPECT_TRUE(job.has(
 		"switch_gpu_job_visibility(head.flags, events->signals(), unlockedWrites || "
 		"scanoutWrites || (writeCount && switch_gpu_chan_has_syncpt(chan)), "
-		"hostWritten || transaction.host_written)"));
+		"hostWritten || transaction.host_written, keptCount != 0)"));
 	EXPECT_TRUE(
 		Block(SourceText("../SwitchGpuBacking.cpp"),
 		      "extern \"C\" int switch_gpu_backing_scanned(")
