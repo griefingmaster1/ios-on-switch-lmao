@@ -233,8 +233,8 @@ TEST(XnuUiScalePage, FourHomeColumnsChangeOnlyTheHomeGridAndKeepBothOrientations
         SCOPED_TRACE(columns);
         xnu_ui_scale_page_set_home_columns(columns);
         std::vector<uint8_t> want = src;
-        const uint8_t c = columns == 4 ? 4 : 3, landscape_rows = c;
-        const std::vector<uint8_t> grids = {c, 5, 5, landscape_rows};
+        const uint8_t across = columns == 4 ? 4 : 3, down = columns == 4 ? 6 : 5;
+        const std::vector<uint8_t> grids = {across, down, down, across};
         std::copy(grids.begin(), grids.end(), want.begin() + root);
         std::copy(grids.begin(), grids.begin() + 2, want.begin() + widgets);
         for (unsigned i : {2u, 3u}) {

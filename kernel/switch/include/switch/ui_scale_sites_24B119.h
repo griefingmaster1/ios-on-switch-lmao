@@ -32,7 +32,7 @@
  *   without a Home button smaller than 768x1024 points then falls through SBDisplayMetrics' sizes to 0x68 (iPad
  *   mini's row) at every scale. Every iPad type's row has the same 5x6 / 6x5 grid and 4x6 for pages with widgets,
  *   so no answer from the ADT or MobileGestalt gives another grid. Applied at every scale, as 21H461's grid is.
- *   Boot-arg switch-home-columns=4 writes 4x5 portrait and 5x4 landscape instead (switch_us_home_columns_bytes), with
+ *   Boot-arg switch-home-columns=4 writes 4x6 portrait and 6x4 landscape instead (switch_us_home_columns_bytes), with
  *   insets and widget sizes to fit. iPad mini's are for 744x1133 points: icons lie flush with the insets, so four
  *   landscape rows would be 83 points apart, under widgets sized for 140. iPadOS lays an iPad widget out on its own
  *   canvas and scales that to the size here, so a smaller size shrinks the whole widget.
@@ -1230,15 +1230,15 @@ switch_us_site_needs_four_columns(const struct switch_us_site *site)
 /*
  * The bytes a fixed edit writes: its own, or with four home columns the grid, insets and widget sizes below. Both
  * orientations hold the same number of cells, so turning the screen never leaves an icon without one. At 576x1024
- * points the insets put portrait's columns 116 points apart and landscape's rows 100, clear of the status bar and the
- * page dots; the widgets are for a 100-point pitch with 16 between them (84, 184, 284 and 384).
+ * points the insets put portrait's icons 116 points apart across and 117 down, landscape's 105 and 100, clear of the
+ * status bar and the page dots; the widgets are for a 100-point pitch with 16 between them (84, 184, 284 and 384).
  */
 static inline const uint8_t *
 switch_us_home_columns_bytes(const struct switch_us_site *site, unsigned edit, uint32_t columns)
 {
 	static const uint8_t grid[4][32] = {
-		{ 0x04, 0x05, 0x05, 0x04 },
-		{ 0x04, 0x05 },
+		{ 0x04, 0x06, 0x06, 0x04 },
+		{ 0x04, 0x06 },
 		{ 0x00, 0x00, 0x00, 0x00, 0x00, 0xa0, 0x5e, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x54, 0x40,
 		  0x00, 0x00, 0x00, 0x00, 0x00, 0xd0, 0x6e, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x54, 0x40 },
 		{ 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x45, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x6a, 0x40,

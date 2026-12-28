@@ -72,7 +72,7 @@ Only those three spellings count. Anything else gives 1, the plain path with non
 log says `SwitchUIScale: switch-ui-scale=1.60 is not 1, 1.25 or 1.6: scale 1` (with your value), so a typo is easy
 to spot.
 
-On iPadOS 27, `switch-home-columns=4` gives the Home Screen 4 columns by 5 rows in portrait and 5 by 4 in landscape,
+On iPadOS 27, `switch-home-columns=4` gives the Home Screen 4 columns by 6 rows in portrait and 6 by 4 in landscape,
 instead of 3 by 5 and 5 by 3, with smaller widgets that fit that grid. It is meant for scales `1.25` and `1`; at
 `1.6` the landscape rows overlap.
 
