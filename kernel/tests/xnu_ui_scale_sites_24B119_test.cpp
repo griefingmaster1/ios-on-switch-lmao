@@ -467,11 +467,13 @@ TEST(XnuUiScaleSites24B119, AppLibraryCategoriesFitAcrossPortraitAndStayFourAtSc
     const switch_us_site *site = Named("SpringBoardHome App Library categories that fit across portrait");
     ASSERT_NE(site, nullptr);
     EXPECT_EQ(AddressOf(*site, site->edit[0], site->edit[0].at), 0x1c5e4982cULL);
+
     const struct {
         const char *scale;
         unsigned columns;
         double width;
     } cases[] = {{"1", 4, 720}, {"1.25", 3, 576}, {"1.6", 2, 450}};
+
     for (const auto &c : cases) {
         const switch_ui_scale *scale = switch_ui_scale_named(c.scale);
         ASSERT_NE(scale, nullptr);
