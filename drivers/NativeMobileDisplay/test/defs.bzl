@@ -154,6 +154,7 @@ PLANE_CONVERSION_HDRS = PLANES_HDRS + VIC_SCANOUT_HDRS + [
     "//drivers/TegraVIC:SwitchNativeVICImage.h",
     "//drivers/TegraVIC:SwitchVICScanoutConvert.h",
 ] + _pkg([
+    "SwitchPackedSource.h",
     "SwitchPlaneConversionDisplay.h",
     "SwitchScanoutBuffer.h",
     "SwitchUnshownSource.h",

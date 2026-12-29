@@ -66,6 +66,7 @@
 #include "SwitchVerdictRing.h"
 #include "../TegraVIC/SwitchNativeVICImage.h"
 #include "../TegraVIC/SwitchVICScanoutConvert.h"
+#include "SwitchPackedSource.h"
 #include "SwitchPlaneComposite.h"
 #include "SwitchFrameInfo.h"
 #include "SwitchFrameEndHolder.h"

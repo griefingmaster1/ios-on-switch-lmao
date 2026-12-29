@@ -129,41 +129,6 @@ void convertedStop()
     convertedPlanes = nullptr;
 }
 
-// VIC's input for a packed RGB layer the conversion job turns: its rows where the surface keeps them, or the GPU's blocks
-// read in place (TegraVIC's blockLinearRgbIn).
-static const char *packedConversionInput(const native_planes::Layer &layer, const SwitchNativeScanout *source,
-                                         TegraVICImage *input)
-{
-    TegraVICSurfaceDesc desc = {};
-    desc.fourcc = layer.surface.format;
-    desc.width = layer.surface.width;
-    desc.height = layer.surface.height;
-    desc.planes = 1;
-    desc.length = layer.surface.descriptorBytes;
-    desc.planeBytesPerRow[0] = layer.surface.stride[0];
-    desc.planeHeight[0] = layer.surface.height;
-    const char *why = tegra_vic_image_from(&desc, source->pitchOffset, input);
-    if (why)
-        return why;
-    tgm_layout block = {};
-    const auto &allocation = source->allocation;
-    if (!allocation.page_count || !allocation.pages ||
-        tegra_gm20b_surface_layout(allocation.pages[0] & ~0xfffULL, &block) != 1)
-        return nullptr;
-    // The layout describes the backing's first page: a surface placed further in has its blocks elsewhere, as
-    // switch_vic_tiled_layout refuses too.
-    if (source->pitchOffset)
-        return "a tiled packed conversion source at an offset";
-    if (block.bpp != 4 || block.width < layer.surface.width || block.height < layer.surface.height || block.y_log2 > 5)
-        return "packed conversion source block layout";
-    input->blockLinear = 1;
-    input->blockHeightLog2 = block.y_log2;
-    input->pitch[0] = block.row_bytes;
-    input->rows[0] = block.rows;
-    input->span[0] = block.bytes;
-    return nullptr;
-}
-
 int planeConvertSlot(int sourceSlot, const native_planes::Layer &layer, uint32_t width, uint32_t height,
                      native_planes::Image &image, const OriginalLegacySwapRequest *request = nullptr)
 {
@@ -241,7 +206,7 @@ int planeConvertSlot(int sourceSlot, const native_planes::Layer &layer, uint32_t
         operation.transform = layer.transform & 7;
         const char *why = nullptr;
         if (packed) {
-            why = packedConversionInput(layer, source, &input);
+            why = switch_display::packedSourceImage(layer, *source, &input);
         } else if (view.layout.plane_count) {
             auto picture = view;
             picture.layout.color_matrix = shownMatrix;

@@ -623,6 +623,7 @@ display_test(
     name = "switch_plane_composite_test",
     srcs = OVERLAY_HDRS + VIC_SCANOUT_HDRS,
     hdrs = [
+        "SwitchPackedSource.h",
         "SwitchPlaneComposite.h",
         "SwitchPlaneCompositeDisplay.h",
         "SwitchPlanesResume.h",

@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <vector>
 #include "../../TegraVIC/SwitchNativeVICImage.h"
+#include "../SwitchPackedSource.h"
 #include "../SwitchPlaneComposite.h"
 #include "../SwitchScanoutBuffer.h"
 #include "display_overlay_test_base.h"
@@ -80,6 +81,16 @@ bool thread_call_free(thread_call_t call)
     return thread_call::destroy(call);
 }
 }  // namespace
+
+int layoutAnswer;  // 1: a packed source's first page is a GPU render target in tiledLayout
+tgm_layout tiledLayout;
+
+extern "C" int tegra_gm20b_surface_layout(uint64_t, tgm_layout *layout)
+{
+    if (layoutAnswer == 1)
+        *layout = tiledLayout;
+    return layoutAnswer;
+}
 
 extern "C" bool tegra_vic_ready()
 {
@@ -350,6 +361,7 @@ protected:
         NativeLegacyDisplay::planeCompositeSuspending = false;
         reserveLimit = UINT64_MAX;
         composeError = 0;
+        layoutAnswer = 0;
         vicReady = true;
         traits = kTegraVICTraits;
         display = new Display;
@@ -509,6 +521,44 @@ TEST_F(PlaneComposite, RefusedOverlaysGoOutAsOneCompositeAndNothingIsDropped)
     const auto &armed = display->planeSetOf(display->planeLatch.armed);
     EXPECT_TRUE(armed.uses(6));
     EXPECT_LE(reserved, reserveLimit);
+}
+
+// Photos' grid: a full-screen Metal layer the GPU rendered in blocks. Read as rows it was bands across the panel.
+TEST_F(PlaneComposite, ALayerTheGpuTiledIsComposedFromItsBlocks)
+{
+    native_planes::Layer grid;
+    grid.kind = native_planes::kKindBgra;
+    grid.surface.format = native_planes::fourcc('B', 'G', 'R', 'A');
+    grid.surface.width = 720;
+    grid.surface.height = 1280;
+    grid.surface.stride[0] = 2880;
+    grid.surface.planeHeight[0] = 1280;
+    grid.surface.allocation = grid.surface.descriptorBytes = 2880ull * 1280;
+    grid.src = grid.dst = {0, 0, 720, 1280};
+    display->planeLayers[0].layer = grid;
+    switch_native_scanout_release(&display->snapshots[1]);
+    capture(*display, 1, 73, grid);
+    tiledLayout = {};
+    tiledLayout.width = 720;
+    tiledLayout.height = 1280;
+    tiledLayout.bpp = 4;
+    tiledLayout.row_bytes = 2880;
+    tiledLayout.rows = 1280;
+    tiledLayout.y_log2 = 4;
+    tiledLayout.bytes = 2880ull * 1280;
+    layoutAnswer = 1;
+    wanted[0] = overlay(1, 1, grid);
+    ASSERT_TRUE(native_planes::imageOf(grid, 720, 1280, wanted[0].image, &tiledLayout));
+    wanted[1] = {};
+    reserveLimit = 0;
+    ASSERT_TRUE(display->planeComposeWaits(wanted, selected, 720, 1280));
+    runWorker();
+    ASSERT_EQ(lastSources.size(), 1u);
+    EXPECT_EQ(lastSources[0].image.blockLinear, 1u);
+    EXPECT_EQ(lastSources[0].image.blockHeightLog2, 4u);
+    EXPECT_EQ(lastSources[0].image.pitch[0], 2880u);
+    EXPECT_EQ(lastSources[0].image.rows[0], 1280u);
+    EXPECT_EQ(lastSources[0].slot.blend, uint32_t(TEGRA_VIC_BLEND_PREMULTIPLIED));
 }
 
 TEST_F(PlaneComposite, TheSameFramesAreComposedOnceAndANewFrameAgain)

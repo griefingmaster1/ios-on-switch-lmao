@@ -153,12 +153,13 @@ const char *planeCompositeSource(const SwitchNativeScanout &scanout, const nativ
             return "composite source outside the native picture's crop";
         out.slot.srcX += uint64_t(view.crop.x) << 16;
         out.slot.srcY += uint64_t(view.crop.y) << 16;
+    } else if (layer.kind == native_planes::kKindBgra || layer.kind == native_planes::kKindRgba) {
+        if (const char *why = switch_display::packedSourceImage(layer, scanout, &out.image))
+            return why;
     } else {
         TegraVICSurfaceDesc desc = {};
         const auto &s = layer.surface;
-        desc.fourcc = layer.kind == native_planes::kKindBgra   ? TEGRA_VIC_FOURCC('B', 'G', 'R', 'A')
-                      : layer.kind == native_planes::kKindRgba ? TEGRA_VIC_FOURCC('R', 'G', 'B', 'A')
-                                                               : s.format;
+        desc.fourcc = s.format;
         desc.width = s.width;
         desc.height = s.height;
         desc.planes = native_planes::isYuv(layer.kind) ? s.planes : 0;

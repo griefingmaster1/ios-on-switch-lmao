@@ -14,6 +14,7 @@
 #include "../../TegraVIC/SwitchNativeScanout.h"
 #include "../../TegraVIC/SwitchNativeVICImage.h"
 #include "../../TegraVIC/SwitchVICScanoutConvert.h"
+#include "../SwitchPackedSource.h"
 #include "../SwitchScanoutBuffer.h"
 #include "display_dc_test_model.h"
 #define IONewZero(type, count)         static_cast<type *>(std::calloc(count, sizeof(type)))
