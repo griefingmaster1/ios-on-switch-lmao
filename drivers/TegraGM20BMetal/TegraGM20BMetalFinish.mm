@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #import "TegraGM20BMetalInternal.h"
+#import "TegraGM20BMetalComputeState.h"
 #import "TegraGM20BMetalPipeline.h"
 #include <time.h>
 #include "completion_source.h"
@@ -22,6 +23,32 @@ static void reportLongSpans(uint32_t stamp, uint64_t gpuNs)
     }
 }
 #endif
+
+// The render and compute states a failed command buffer used, for its line: a kill names no draw
+static std::string statesUsed(SwitchMetalCommandBuffer *cb)
+{
+    constexpr size_t kMost = 700;  // a log line holds about 1 KiB
+    std::string names;
+    for (id owner : cb->_owners) {
+        char hash[24];
+        std::string name;
+        if ([owner isKindOfClass:[SwitchMetalPipeline class]]) {
+            SwitchMetalPipeline *state = owner;
+            snprintf(hash, sizeof hash, " %016llx", (unsigned long long)state->_packKey);
+            name = (state->_vertexFunction ? state->_vertexFunction->_libraryName : "?") + "+" +
+                   (state->_fragmentFunction ? state->_fragmentFunction->_libraryName : "-") + hash;
+        } else if ([owner isKindOfClass:[SwitchMetalComputeState class]]) {
+            SwitchMetalComputeState *state = owner;
+            name = state->_function ? state->_function->_libraryName : "?";
+        }
+        if (name.empty() || names.find(name) != std::string::npos)
+            continue;
+        if (names.size() + name.size() > kMost)
+            return names + ", more";
+        names += (names.empty() ? "" : ", ") + name;
+    }
+    return names.empty() ? "none kept" : names;
+}
 
 static bool markWritten(const gm20b::RetirementWrites &writes, bool success, const gm20b::CpuCompletion *cpu = nullptr)
 {
@@ -827,9 +854,13 @@ void completionLoop()
                 const uint64_t va = r.raw->lostFaultVa();
                 os_log_error(gm20bLog(),
                              "SwitchMetal: command buffer %u failed: the kernel killed its channel (error %u, fault VA "
-                             "0x%llx%s%s)",
+                             "0x%llx%s%{public}s)",
                              retired.seqno, r.raw->lostError(), (unsigned long long)va, va ? ": " : "",
                              va ? r.raw->vaOwner(va).c_str() : "");
+                // a prefix job's command buffer may still be recording
+                if (!retired.prefix)
+                    os_log_error(gm20bLog(), "SwitchMetal: command buffer %u used %{public}s", retired.seqno,
+                                 statesUsed(cb).c_str());
             }
 #if SWITCH_FRAME_TIMELINE
             cb->_frame.mark(switch_frame::Fence);

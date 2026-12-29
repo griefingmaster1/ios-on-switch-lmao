@@ -30,6 +30,17 @@ TEST(GpuBindings, FullExtentMustStayInOneBinding)
 	EXPECT_EQ(switch_gpu_binding_find(bindings, 2, 0x2fff, 1), &bindings[1]);
 }
 
+TEST(GpuBindings, OffsetBelowZeroNamesTheBufferFourGiBDown)
+{
+	const Binding bindings[] = {{0x10c0000, 0x8000}, {0x10d0000, 0x10000}};
+	EXPECT_EQ(switch_gpu_binding_wrapped(bindings, 2, 0x1010cf000), &bindings[1]);
+	EXPECT_EQ(switch_gpu_binding_wrapped(bindings, 2, 0x1010d4000), &bindings[1]);
+	EXPECT_EQ(switch_gpu_binding_wrapped(bindings, 2, 0x1010ce000), nullptr);
+	EXPECT_EQ(switch_gpu_binding_wrapped(bindings, 2, 0x1010e0000), nullptr);
+	EXPECT_EQ(switch_gpu_binding_wrapped(bindings, 2, 0x10cf000), nullptr);
+	EXPECT_EQ(switch_gpu_binding_wrapped<Binding>(nullptr, 0, 0x1010cf000), nullptr);
+}
+
 TEST(GpuBindings, UpperBoundPreservesInsertionOrder)
 {
 	const Binding bindings[] = {{0x1000, 0x1000}, {0x3000, 0x1000}, {0x9000, 0x1000}};

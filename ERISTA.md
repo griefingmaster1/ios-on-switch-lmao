@@ -86,9 +86,16 @@ Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compos
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped
 read-only, and the GPU writes into it. The ring is writable now, and a conversion that fails turns the path off and
 copies the frame. Neither fix has booted. `switch-gpu-vm-tlb` makes a GPU TLB invalidate drop one app's translations;
-without it every app's go. It booted, but WebKit's GPU process then took 19 page faults in 12 seconds that no earlier
-log has, cause unproven, so leave it off. `switch-no-cde` leaves the compositor's frames uncompressed, so window A can
+without it every app's go. It booted and is still off by default; the page faults first seen with it happen without it
+too (next paragraph). `switch-no-cde` leaves the compositor's frames uncompressed, so window A can
 scan them with no copy; Photos scrolls cleanly with it on a v1.
+
+WebKit's GPU process takes page faults on YouTube, and each one loses the frames in flight: 10 faults in four minutes on
+a v1 with `switch-gpu-vm-tlb` off, none while Wikipedia scrolled. The three addresses seen (`0x1010cf000`,
+`0x10867f000`, `0x101faf000`) are each 4 GiB plus the page under a 64 KiB boundary. Shaders are built with no bounds
+checks, and Mesa adds their 32-bit buffer offsets to a 64-bit address without the sign
+(`nir_lower_explicit_io.c`, `addr_to_global`), so a read just before a buffer would land there. No log proves that is
+the cause yet. A kill now logs the binding 4 GiB below the fault and the states the command buffer used.
 
 Turning a Home Screen page with widgets still uncovers a black box. iOS draws it: screen recordings show it, and
 `switch-no-cde` does not remove it. The clients' fence observers gave up after 0.6 s, which outlasts the stock 0.5 s

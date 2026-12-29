@@ -291,6 +291,13 @@ void AGXDeviceUserClient::logFaultBindings()
 			IOLog("tegra-gm20b: channel %u fault at %#llx: binding %#llx+%#llx (%s, "
 			      "pages %s)\n",
 			      slot + 1, fault, binding->va, binding->range, handle, pages);
+		else if (const Binding *wrapped =
+				 switch_gpu_binding_wrapped(binds_, nbinds_, fault))
+			IOLog("tegra-gm20b: channel %u fault at %#llx: binding none; 4 GiB below "
+			      "it: binding %#llx+%#llx (handle %llu)\n",
+			      slot + 1, fault, wrapped->va, wrapped->range,
+			      wrapped->bo ? static_cast<unsigned long long>(wrapped->bo->handle)
+					  : 0ULL);
 		else
 			IOLog("tegra-gm20b: channel %u fault at %#llx: binding none\n", slot + 1,
 			      fault);

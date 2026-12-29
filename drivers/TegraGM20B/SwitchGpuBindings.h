@@ -53,6 +53,23 @@ static inline const Binding *switch_gpu_binding_find(const Binding *bindings, ui
 		       : nullptr;
 }
 
+// The binding a 32-bit buffer offset that went below zero was meant for. A shader adds that offset to a 64-bit address
+// without its sign, so the access lands 4 GiB up. A fault names only its page, so a step just below a buffer shows the
+// page before it.
+template <typename Binding>
+static inline const Binding *switch_gpu_binding_wrapped(const Binding *bindings, uint32_t count,
+							uint64_t fault)
+{
+	constexpr uint64_t kWrap = 1ULL << 32, kFaultPage = 0x1000;
+	if (fault < kWrap)
+		return nullptr;
+	const uint64_t meant = fault - kWrap;
+	const uint32_t after = switch_gpu_binding_upper(bindings, count, meant);
+	if (after < count && bindings[after].va - meant <= kFaultPage)
+		return &bindings[after];
+	return switch_gpu_binding_find(bindings, count, meant, 1);
+}
+
 template <typename Binding>
 static inline bool switch_gpu_binding_offset(const Binding &binding, uint64_t address,
 					     uint64_t bytes, uint64_t &offset)
