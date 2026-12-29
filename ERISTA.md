@@ -88,9 +88,12 @@ read-only, and the GPU writes into it. The ring is writable now, and a conversio
 copies the frame. Neither fix has booted. `switch-gpu-vm-tlb` makes a GPU TLB invalidate drop one app's translations;
 without it every app's go. It booted, but WebKit's GPU process then took 19 page faults in 12 seconds that no earlier
 log has, cause unproven, so leave it off. `switch-no-cde` leaves the compositor's frames uncompressed, so window A can
-scan them with no copy. It may also remove the black box in a rotation: that log has a detached 720x1280 layer refused
-with -95, and a panel-sized surface backboardd renders is the one kind still compressed that windows B and C can be
-handed.
+scan them with no copy; Photos scrolls cleanly with it on a v1.
+
+Turning a Home Screen page with widgets still uncovers a black box. iOS draws it: screen recordings show it, and
+`switch-no-cde` does not remove it. The clients' fence observers gave up after 0.6 s, which outlasts the stock 0.5 s
+server deadline but not the 2 s it has here, and a v1's log has them giving up in most turns. They now wait 2.1 s
+(`ui_scale_sites_24B119.h`, slot 13). It has not booted, and nothing proves yet that the box comes from this.
 
 The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`SwitchSdPads.h`). Until 27 December the
 driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. It has

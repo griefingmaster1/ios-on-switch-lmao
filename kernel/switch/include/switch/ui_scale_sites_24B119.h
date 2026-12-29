@@ -149,6 +149,10 @@
  *   1.4 s, so the first windows turned alone, uncovering black, 0.55 s in. Both paths that start the clock, a new
  *   fence's and a known fence's first use, give 2 s. A fence whose windows are ready resolves as early as before.
  *   At every scale.
+ * - QuartzCore (.01), CA::Render::Fence::Transaction::Observer::activate's deadline (slot 13). A client that waits for
+ *   its fenced commit to be released stops waiting after 0.6 s, 0.1 s past the server's deadline, so that the server
+ *   always answers first. With the server at 2 s this one is 2.1 s. The double is the same deadline, for its messages.
+ *   At every scale.
  * 21H461's other sites are not here. 27's -[_UIBatteryView _fillLayerFrame:cornerRadius:] fills the body's own
  * frame (no inset), so SpringBoard's and Control Center's batteries have no gap to even out. +[PKIconImageCache
  * settingsIconCacheWithScale:] returns nil at every scale and 24B119 ships no iconCache artwork. Control Center's
@@ -656,7 +660,7 @@ static const struct switch_us_site switch_us_sites_24B119[] = {
 			  { 0x92, 0xa6, 0xfc, 0x97, 0x01, 0x10, 0x6c, 0x1e, 0x00, 0x28, 0x61, 0x1e, 0x80, 0x06, 0x00, 0xfd },
 			  { 0x01, 0x10, 0x60, 0x1e } },
 		},
-		"QuartzCore", "new fence deadline", true, 1u << 12,
+		"QuartzCore", "new fence deadline", true, (1u << 12) | (1u << 13),
 	},
 	{   /* .01: the same function, the first use of a fence it knows: d8 is read only by the fadd at 0x1843c05a4 */
 		{ 0xe7, 0xc1, 0xb4, 0x11, 0xdb, 0x39, 0x30, 0x4d, 0x91, 0x4a, 0x72, 0xe3, 0x1f, 0xa3, 0x1b, 0x86 },
@@ -667,7 +671,24 @@ static const struct switch_us_site switch_us_sites_24B119[] = {
 			  { 0xfc, 0x63, 0x33, 0xd0, 0xfa, 0x63, 0x33, 0xd0, 0x08, 0x10, 0x6c, 0x1e, 0xd2, 0x00, 0x00, 0x14 },
 			  { 0x08, 0x10, 0x60, 0x1e } },
 		},
-		"QuartzCore", "known fence deadline", true, 1u << 11,
+		"QuartzCore", "known fence deadline", true, (1u << 11) | (1u << 13),
+	},
+	{   /* .01: CA::Render::Fence::Transaction::Observer::activate (0x1844a0550) */
+		{ 0xe7, 0xc1, 0xb4, 0x11, 0xdb, 0x39, 0x30, 0x4d, 0x91, 0x4a, 0x72, 0xe3, 0x1f, 0xa3, 0x1b, 0x86 },
+		0x1844a0000ULL, 0x40a0000ULL, 0x0ULL, 13, 2,
+		{
+			/* 0x1844a0750: str w23, [sp, #0x88]; mov x8, #0x3333333333333333; movk x8, #0x3fe3, lsl #48;
+			 * stp x24, x27, [sp, #0x58] -> #0xcccccccccccccccc; #0x4000: 0.6 -> 2.1 */
+			{ 0x40a0750ULL, 16, 4, 8, SWITCH_US_FIXED,
+			  { 0xf7, 0x8b, 0x00, 0xb9, 0xe8, 0xe7, 0x00, 0xb2, 0x68, 0xfc, 0xe7, 0xf2, 0xf8, 0xef, 0x05, 0xa9 },
+			  { 0xe8, 0xe7, 0x02, 0xb2, 0x08, 0x00, 0xe8, 0xf2 } },
+			/* 0x1844a0770: mov x0, #0; mov w1, #0x4600; movk w1, #0x23c3, lsl #16; bl dispatch_time
+			 * -> #0x7500; #0x7d2b: 600000000 -> 2100000000 ns */
+			{ 0x40a0770ULL, 16, 4, 8, SWITCH_US_FIXED,
+			  { 0x00, 0x00, 0x80, 0xd2, 0x01, 0xc0, 0x88, 0x52, 0x61, 0x78, 0xa4, 0x72, 0x25, 0x69, 0xf2, 0x94 },
+			  { 0x01, 0xa0, 0x8e, 0x52, 0x61, 0xa5, 0xaf, 0x72 } },
+		},
+		"QuartzCore", "fence observer deadline", true, (1u << 11) | (1u << 12),
 	},
 	{   /* .30 */
 		{ 0xff, 0x9f, 0xc5, 0x5c, 0xee, 0x05, 0x3e, 0x45, 0xba, 0x2d, 0x82, 0x65, 0xba, 0xb4, 0x57, 0xee },

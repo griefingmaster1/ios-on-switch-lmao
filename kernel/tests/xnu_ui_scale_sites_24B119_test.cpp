@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -1484,6 +1485,7 @@ TEST(XnuUiScaleSites24B119, OnlyHardwareAndCompatibilitySitesApplyAtScaleOne)
                                  name == "QuartzCore imageblock compute for the blur chain" ||
                                  name == "QuartzCore variable blur mips as compute" ||
                                  name == "QuartzCore new fence deadline" || name == "QuartzCore known fence deadline" ||
+                                 name == "QuartzCore fence observer deadline" ||
                                  name == "NewsCore US storefront fallback for unsupported regions" ||
                                  name == "UIKitCore defer focus system until focus movement action" ||
                                  name == "UIKitCore require opt-in Info.plist key for game controller UI focus" ||
@@ -1656,8 +1658,8 @@ TEST(XnuUiScaleSites24B119, RotationFenceOutlastsTheHomeScreensLayout)
     ASSERT_NE(known, nullptr);
     EXPECT_EQ(created->slot, 11u);
     EXPECT_EQ(known->slot, 12u);
-    EXPECT_EQ(created->requires_slots, 1u << known->slot);
-    EXPECT_EQ(known->requires_slots, 1u << created->slot);
+    EXPECT_EQ(created->requires_slots, (1u << known->slot) | (1u << 13));
+    EXPECT_EQ(known->requires_slots, (1u << created->slot) | (1u << 13));
 
     ASSERT_EQ(created->edits, 1u);
     const switch_us_edit &fresh = created->edit[0];
@@ -1695,6 +1697,41 @@ TEST(XnuUiScaleSites24B119, RotationFenceOutlastsTheHomeScreensLayout)
             EXPECT_EQ(a64x_classify(Word(edit.stock + at)), A64X_OK) << site->applied << " + " << at;
         EXPECT_EQ(a64x_classify(Word(edit.patched)), A64X_OK) << site->applied;
     }
+}
+
+// A client's observer that gives up before the server's deadline goes on without the windows it was waiting for.
+TEST(XnuUiScaleSites24B119, FenceObserversOutlastTheServersDeadline)
+{
+    const switch_us_site *known = Named("QuartzCore known fence deadline");
+    const switch_us_site *observer = Named("QuartzCore fence observer deadline");
+    ASSERT_NE(known, nullptr);
+    ASSERT_NE(observer, nullptr);
+    EXPECT_EQ(observer->requires_slots, (1u << 11) | (1u << 12));
+    ASSERT_EQ(observer->edits, 2u);
+
+    auto nanoseconds = [](const uint8_t *pair) {
+        const uint32_t low = Word(pair), high = Word(pair + 4);
+        EXPECT_EQ(low & 0xffe0001fu, 0x52800001u);   // mov w1, #imm16
+        EXPECT_EQ(high & 0xffe0001fu, 0x72a00001u);  // movk w1, #imm16, lsl #16
+        return static_cast<uint64_t>((low >> 5) & 0xffffu) | static_cast<uint64_t>((high >> 5) & 0xffffu) << 16;
+    };
+    auto seconds = [](const uint8_t *pair) {
+        const uint32_t fill = Word(pair), top = Word(pair + 4);
+        EXPECT_TRUE(fill == 0xb200e7e8u || fill == 0xb202e7e8u);  // mov x8, #0x3333333333333333 or #0xcccccccccccccccc
+        EXPECT_EQ(top & 0xffe0001fu, 0xf2e00008u);                // movk x8, #imm16, lsl #48
+        const uint64_t low = fill == 0xb200e7e8u ? 0x333333333333u : 0xccccccccccccu;
+        return std::bit_cast<double>(low | static_cast<uint64_t>((top >> 5) & 0xffffu) << 48);
+    };
+    const switch_us_edit &message = observer->edit[0], &timer = observer->edit[1];
+    EXPECT_EQ(AddressOf(*observer, message, 0), 0x1844a0750u);
+    EXPECT_EQ(AddressOf(*observer, timer, 0), 0x1844a0770u);
+    EXPECT_NEAR(seconds(message.stock + 4), 0.6, 1e-9);
+    EXPECT_EQ(nanoseconds(timer.stock + 4), 600000000u);
+    EXPECT_NEAR(seconds(message.patched), 2.1, 1e-9);
+    EXPECT_EQ(nanoseconds(timer.patched), 2100000000u);
+
+    EXPECT_EQ(Word(known->edit[0].patched), 0x1e601008u);  // fmov d8, #2.0
+    EXPECT_GT(nanoseconds(timer.patched), 2000000000u);
 }
 
 // Core Animation's compute paths over imageblocks. Its Metal context answers ContextProperty 0x29 from bit 3 of its
