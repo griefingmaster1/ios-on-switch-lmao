@@ -34,6 +34,8 @@ every checkout) it copies:
   screenshots/                          the screenshots the user took on the device (Photos' DCIM)
   shader-requests                       every shader the device's own compiler made since the install, for
                                         //tools/gpu:requestharvest, which has the next build make them
+  keyboard-cache.txt                    size, write time, mode and owner of each key image UIKit saved: images rewritten
+                                        while the same keyboard is in use are not being read back
   m2v/ (+ m2v-cache -> backboardd's)    with --harvest (or --//deploy:harvest): every process's m2v shader cache,
                                         whose journals are merged into the precompile corpus
                                         (drivers/TegraGM20BMetal/precompile/corpus.log, a source file in your checkout)
@@ -45,10 +47,12 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 if __package__ in (None, ''):
@@ -320,6 +324,18 @@ def _screenshots(data: Path, out: Path, log: host.Log) -> None:
     log('screenshots:', ', '.join(shot.name for shot in shots))
 
 
+def _keyboard_cache(data: Path, out: Path) -> None:
+    """List UIKit's saved key images (TIImageCacheClient's folder), which UIKeyboardCache reads instead of drawing."""
+    root = data / 'mobile/Library/Caches/com.apple.keyboards'
+    lines = []
+    for path in [root, *sorted(root.rglob('*'))] if root.is_dir() else []:
+        st = path.lstat()
+        stamp = datetime.fromtimestamp(st.st_mtime, UTC).isoformat(timespec='milliseconds')
+        mode, owner = stat.filemode(st.st_mode), f'{st.st_uid}:{st.st_gid}'
+        lines.append(f'{stamp} {mode} {owner} {st.st_size} {path.relative_to(data)}')
+    (out / 'keyboard-cache.txt').write_text('\n'.join(lines or ['missing']) + '\n')
+
+
 def _migration_state(data: Path, out: Path) -> None:
     lines = []
     for name in ('staged_system_apps', 'datamigrator', 'Switch'):
@@ -361,6 +377,7 @@ def pull(data: str | Path, out: str | Path, log: host.Log, what: Pull = EVERYTHI
     _saved(data, out, log, what.kcdata)
     _screenshots(data, out, log)
     _migration_state(data, out)
+    _keyboard_cache(data, out)
     if what.csstore:
         _csstore(data, out, log)
     if what.logarchive and (unified / 'diagnostics/timesync').is_dir():
