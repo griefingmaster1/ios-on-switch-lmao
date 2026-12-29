@@ -251,6 +251,8 @@ int tgm_zcull_info(struct TegraGM20BAbiZcullInfo *out);
 /* 0 when booted with switch-no-gpu-compression (TegraGM20B.cpp): GetInfo leaves TegraGM20BInfoCompression clear, so no
  * client binds a compressible kind or adds ZBC entries. */
 int switch_gpu_compression_on(void);
+/* switch-gpu-vm-tlb: an address space's TLB invalidate names its own page directory; without it, every one's go. */
+int switch_gpu_vm_tlb_on(void);
 /* Kernel range: map `mem` somewhere at or above TGM_KERNEL_VA and return the address. */
 int tgm_vm_kmap(struct tgm_vm *vm, struct tgm_mem *mem, uint64_t bytes, uint64_t *va);
 

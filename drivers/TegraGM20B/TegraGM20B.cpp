@@ -345,6 +345,11 @@ extern "C" int switch_gpu_compression_on(void)
 	return static_cast<int>(on);
 }
 
+extern "C" int switch_gpu_vm_tlb_on(void)
+{
+	return static_cast<int>(switch_boot_flag("switch-gpu-vm-tlb"));
+}
+
 #if DEVELOPMENT || DEBUG
 extern "C" void tgm_journal_impl(const char *fmt, ...)
 {

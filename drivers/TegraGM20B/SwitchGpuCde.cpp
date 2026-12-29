@@ -88,6 +88,8 @@ struct CdeState {
 
 // 0 = uninitialized, 1 = ready, -1 = unavailable
 int gCdeInitState;
+// switch-cde: window A may scan compressed frames. Without it they are refused here and copied out.
+bool gScanAllowed;
 bool gDisabledLogged;
 switch_gpu_cde_image gImage;
 const uint8_t *gFwBytes;
@@ -501,6 +503,7 @@ __attribute__((noinline)) int initCdeSlow()
 			memset(&gImage, 0, sizeof(gImage));
 			result = -1;
 		}
+		gScanAllowed = switch_boot_flag("switch-cde");
 		__atomic_store_n(&gCdeInitState, result, __ATOMIC_RELEASE);
 	}
 	IOLockUnlock(state.lock);
@@ -812,6 +815,8 @@ extern "C" int tegra_gm20b_surface_cde_info(uint64_t pa, uint32_t width, uint32_
 	if (kind != SWITCH_GPU_KIND_C32_2CRA)
 		return 0;
 	out->compressed = 1;
+	if (!gScanAllowed)
+		return 0;
 
 	switch_gpu_backing *backing = switch_gpu_backing_find_pa(pa & ~0xfffULL);
 	if (!backing)

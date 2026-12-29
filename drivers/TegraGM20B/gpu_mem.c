@@ -162,8 +162,12 @@ int tgm_vm_new(struct tgm_vm **pvm)
 				    TGM_VA_LIMIT - TGM_KERNEL_VA, &args, sizeof(args), &vm->vmm);
 		if (!ret) {
 			struct nvkm_vmm *vmm =
-				nvkm_uvmm_search((struct nvkm_client *)tgm_gpu.client.object.priv,
-						 vm->vmm.object.handle);
+				switch_gpu_vm_tlb_on()
+					? nvkm_uvmm_search(
+						  (struct nvkm_client *)
+							  tgm_gpu.client.object.priv,
+						  nvif_handle(&vm->vmm.object))
+					: NULL;
 
 			if (!IS_ERR_OR_NULL(vmm)) {
 				if (vmm->pd && vmm->pd->pt[0]) {
@@ -742,7 +746,7 @@ int tgm_mem_comptags(struct tgm_mem *mem, uint32_t *offset, uint32_t *lines,
 	if (contiguous)
 		*contiguous = contig;
 	memory = nvkm_umem_search((struct nvkm_client *)tgm_gpu.client.object.priv,
-				  mem->mem.object.handle);
+				  nvif_handle(&mem->mem.object));
 	if (IS_ERR_OR_NULL(memory))
 		return -ENOENT;
 	mutex_lock(&tgm_gpu.device->fb->tags.mutex);

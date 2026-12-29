@@ -249,3 +249,22 @@ TEST(GM20BMemSource, TiledPagesNeverBypassFaultHookViaPrefaultOrWire)
 		EXPECT_FALSE(faultInt.has("!caller_pmap && !wired &&"));
 	}
 }
+
+// nvkm finds an object by the token nvif_object_ctor sends, nvif_handle(object). object.handle is the name its creator
+// gave it, 0 for every memory object and address space here, and a search for 0 never finds one.
+TEST(GM20BMemSource, NvkmSearchesNameTheObjectToken)
+{
+	const std::string mem = unit("gpu_mem.c");
+	const CodeText code(mem);
+	EXPECT_FALSE(code.has("object.handle"));
+	EXPECT_TRUE(Block(mem, "int tgm_vm_new(").has("nvif_handle(&vm->vmm.object)"));
+	EXPECT_TRUE(Block(mem, "int tgm_mem_comptags(").has("nvif_handle(&mem->mem.object)"));
+}
+
+TEST(GM20BMemSource, UnbootedScanoutAndTlbPathsAreAskedFor)
+{
+	EXPECT_TRUE(Block(unit("gpu_mem.c"), "int tgm_vm_new(")
+			    .before("switch_gpu_vm_tlb_on()", "nvkm_uvmm_search("));
+	EXPECT_TRUE(Block(unit("SwitchGpuCde.cpp"), "int tegra_gm20b_surface_cde_info(")
+			    .before("if (!gScanAllowed)", "tgm_mem_comptags("));
+}

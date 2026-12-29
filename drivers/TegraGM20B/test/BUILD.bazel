@@ -1753,6 +1753,8 @@ gm20b_test(
 gm20b_test(
     name = "gm20b_mem_source_test",
     data = [
+        "//drivers/TegraGM20B:gpu_mem.c",
+        "//drivers/TegraGM20B:SwitchGpuCde.cpp",
         "//drivers/TegraGM20B:TegraGM20BGpu.h",
         "//drivers/TegraGM20B:gpu_exec.c",
         "//drivers/TegraGM20B:SwitchGpuCachedBuffer.cpp",
