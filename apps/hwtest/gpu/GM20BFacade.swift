@@ -98,9 +98,16 @@ public enum GM20BFacade {
         return changed.isEmpty ? "-" : changed.sorted().joined(separator: ",")
     }
 
-    /// "gm20b", "error:<predicate>" or "error:none" (a failed one) on the facade, "device" anywhere else.
+    /// "gm20b", "error:<predicate>" or "error:none" (a failed one) on the facade, "device" anywhere else. A release
+    /// facade names no path, but it has no other one either: a command buffer it completed ran on the driver.
     public static func path(of buffer: MTLCommandBuffer) -> String {
-        ask(buffer, "switchMetalPath") as? String ?? "device"
+        if let path = ask(buffer, "switchMetalPath") as? String { return path }
+        guard kind(of: buffer.device) == "gm20b" else { return "device" }
+        switch buffer.status {
+        case .completed: return "gm20b"
+        case .error: return "error:none"
+        default: return "device"
+        }
     }
 
     /// The clock of the buffer's GPUStartTime/GPUEndTime on the facade (debug builds): "ns", its GPU stamps, or "host",

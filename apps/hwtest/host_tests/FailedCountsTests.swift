@@ -40,6 +40,15 @@ final class FailedCountsTests: XCTestCase {
         XCTAssertEqual(FailedCounts.counts("none/2,call.buf/1"), ["none": 2, "call.buf": 1])
     }
 
+    func testAReleaseRuntimeIsJudgedByTheTestsOwnCommandBuffers() {
+        let release = FailedCounts(before: [:], after: [:])
+        XCTAssertTrue(release.check(own: paths(["gm20b": 4])).1)
+        XCTAssertTrue(release.skipCheck().1)
+        XCTAssertFalse(release.check(own: paths(["gm20b": 4, "error:none": 1])).1)
+        XCTAssertTrue(release.check(expecting: ["compute": 1], own: paths(["error:none": 1])).1)
+        XCTAssertFalse(release.check(expecting: ["compute": 1], own: paths(["gm20b": 1])).1)
+    }
+
     func testAFailureOfTheTestsOwnCommandBufferIsItsOwn() {
         let counts = FailedCounts(before: ["failed": 0], after: ["failed": 1, "failed.enc.pass": 1])
         let attribution = counts.attributed(own: paths(["gm20b": 3, "error:enc.pass": 1]))

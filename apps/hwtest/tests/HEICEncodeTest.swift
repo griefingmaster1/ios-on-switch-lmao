@@ -4,6 +4,7 @@ import CoreVideo
 import Foundation
 import HWTestCore
 import HWTestKit
+import HWTestShared
 import HWTestVideo
 import ImageIO
 import UniformTypeIdentifiers
@@ -70,9 +71,21 @@ struct HEICEncodeTest: HWTest {
         let result = Pixels.check(decoded, pattern: pattern)
         metrics.set("error", result.lumaError, digits: 1)
         let nvencTiles = tiled.routes?["tiles"]
-        return .judged(
+        let checks: [(String, Bool)] = [
+            ("decodes back to the pattern", result.matches(frame: 0, tolerance: 12)),
+            (
+                "the tile session coded every tile on hardware",
+                tiled.usingHardware && tiled.tiles == tiled.expected && tiled.failed == 0
+            ),
+            ("every tile decodes back to its region", tiled.decoded == tiled.expected && tiled.worstLumaError <= 4),
+            ("the 960-wide picture's rows are off VIC's 256-byte grid", offGridRows % 256 != 0),
+            (
+                "its tiles decode back to their regions",
+                offGrid.decoded == offGrid.expected && offGrid.worstLumaError <= 4
+            ),
+        ]
+        let engine = RouteChecks.judged(
             [
-                ("decodes back to the pattern", result.matches(frame: 0, tolerance: 12)),
                 (
                     "the tile session's encoder is the AVE plug-in on hardware",
                     tiled.routes != nil && tiled.usingHardware
@@ -82,23 +95,20 @@ struct HEICEncodeTest: HWTest {
                     tiled.tiles == tiled.expected && tiled.failed == 0 && nvencTiles == tiled.expected
                         && tiled.routes?["errors"] == 0
                 ),
-                ("every tile decodes back to its region", tiled.decoded == tiled.expected && tiled.worstLumaError <= 4),
                 (
                     "every tile's input read by VIC from its region, none copied or refused",
                     VideoEncodeTest.allByVIC(tiled.routes, tiled.expected)
                 ),
-                ("the 960-wide picture's rows are off VIC's 256-byte grid", offGridRows % 256 != 0),
                 (
                     "its tiles bounced through the copy engine, read by VIC, none copied or refused",
                     VideoEncodeTest.allByVIC(offGrid.routes, offGrid.expected)
                         && offGrid.routes?["input_bounced"] == offGrid.expected
                 ),
-                (
-                    "its tiles decode back to their regions",
-                    offGrid.decoded == offGrid.expected && offGrid.worstLumaError <= 4
-                ),
-            ],
-            metrics, proof: "SwitchEncoderRoutes tiles=\(nvencTiles.map(String.init) ?? "-") of \(tiled.expected)"
+            ], answered: tiled.routes != nil && offGrid.routes != nil, release: KernelSysctl.isReleaseKernel(), &metrics
+        )
+        return .judged(
+            checks + engine, metrics,
+            proof: "SwitchEncoderRoutes tiles=\(nvencTiles.map(String.init) ?? "-") of \(tiled.expected)"
         )
     }
 

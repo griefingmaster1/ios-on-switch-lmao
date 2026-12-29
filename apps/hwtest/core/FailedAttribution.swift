@@ -55,8 +55,11 @@ public struct FailedAttribution: Sendable {
     var summed: Bool { counts.total == counts.predicates.values.reduce(0, +) }
 
     public var holds: Bool {
-        counts.answered && summed && unexpectedOwn.isEmpty && foreign.isEmpty && missing.isEmpty && uncounted.isEmpty
-            && stray.isEmpty
+        if counts.releaseRuntime {
+            return stray.isEmpty && ownFailed.values.reduce(0, +) == expected.values.reduce(0, +)
+        }
+        return counts.answered && summed && unexpectedOwn.isEmpty && foreign.isEmpty && missing.isEmpty
+            && uncounted.isEmpty && stray.isEmpty
     }
 
     /// own_failed= and own_why=, foreign_failed= and foreign_why=: each where there is one.
@@ -90,6 +93,12 @@ public struct FailedAttribution: Sendable {
     /// buffers) and "foreign failure: ..." (ones it did not commit).
     public var check: (String, Bool) {
         let label = expected.isEmpty ? "no command buffer failed" : "exactly \(FailedCounts.text(expected)) failed"
+        if counts.releaseRuntime {
+            let failed = ownFailed.values.reduce(0, +)
+            return holds
+                ? (label + " (uncounted: a release runtime)", true)
+                : ("own failure: \(failed) of its own command buffers failed, off the driver \(stray.text)", false)
+        }
         guard counts.answered else { return (label + ": the facade's counters answer no failed count", false) }
         var parts: [String] = []
         if !unexpectedOwn.isEmpty {

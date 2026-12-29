@@ -16,6 +16,8 @@ public struct FailedCounts: Equatable, Sendable {
 
     /// Whether the later read answered `failed` at all: a facade whose counters lack it judges nothing.
     public let answered: Bool
+    /// A release runtime: it answers no counters at all, so only the test's own command buffers can be judged.
+    public let releaseRuntime: Bool
     public let total: Int
     public let predicates: [String: Int]
     public let skipsAnswered: Bool
@@ -24,6 +26,7 @@ public struct FailedCounts: Equatable, Sendable {
 
     public init(before: [String: Int], after: [String: Int]) {
         answered = after[Self.failedKey] != nil
+        releaseRuntime = after.isEmpty
         total = (after[Self.failedKey] ?? 0) - (before[Self.failedKey] ?? 0)
         predicates = Self.changes(under: Self.failedKey, before, after)
         skipsAnswered = after[Self.skippedKey] != nil
@@ -60,6 +63,7 @@ public struct FailedCounts: Equatable, Sendable {
     public func skipCheck(expecting expected: [String: Int] = [:]) -> (String, Bool) {
         let want = expected.filter { $0.value != 0 }
         let label = want.isEmpty ? "no call was skipped" : "exactly \(Self.text(want)) skipped"
+        if releaseRuntime { return (label + " (uncounted: a release runtime)", true) }
         guard skipsAnswered else { return (label + ": the facade's counters answer no skipped count", false) }
         let holds = skipped == want.values.reduce(0, +) && skippedPredicates == want
         return (holds ? label : "\(label), not \(Self.text(skippedPredicates)) (skipped_calls=\(skipped))", holds)

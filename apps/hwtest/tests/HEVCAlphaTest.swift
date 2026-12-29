@@ -2,6 +2,7 @@ import CoreMedia
 import Foundation
 import HWTestCore
 import HWTestKit
+import HWTestShared
 import HWTestVideo
 import VideoToolbox
 
@@ -75,18 +76,20 @@ struct HEVCAlphaTest: HWTest {
         metrics.set("alpha_vic", alpha("process_alpha_vic"))
         metrics.set("alpha_cpu", alpha("process_alpha_cpu"))
         if context.ios >= 27 {
-            checks += [
-                ("the decoder answers SwitchPictureRoutes (a debug AVD)", played.routesAfter != nil),
-                (
-                    "the colour layer goes into VideoToolbox's target from plane 0, by VIC",
-                    colour("first_plane") == 0 && colour("into_target") == AlphaClip.frames
-                        && colour("vic") == AlphaClip.frames && colour("cpu") == 0
-                ),
-                (
-                    "the alpha layer goes into plane 2 by VIC, none by the CPU",
-                    alpha("process_alpha_vic") == AlphaClip.frames && alpha("process_alpha_cpu") == 0
-                ),
-            ]
+            checks += RouteChecks.judged(
+                [
+                    ("the decoder answers SwitchPictureRoutes (a debug AVD)", played.routesAfter != nil),
+                    (
+                        "the colour layer goes into VideoToolbox's target from plane 0, by VIC",
+                        colour("first_plane") == 0 && colour("into_target") == AlphaClip.frames
+                            && colour("vic") == AlphaClip.frames && colour("cpu") == 0
+                    ),
+                    (
+                        "the alpha layer goes into plane 2 by VIC, none by the CPU",
+                        alpha("process_alpha_vic") == AlphaClip.frames && alpha("process_alpha_cpu") == 0
+                    ),
+                ], answered: played.routesAfter != nil, release: KernelSysctl.isReleaseKernel(), &metrics
+            )
         }
         return .judged(checks, metrics, proof: played.usingHardware ? "UsingHardwareAcceleratedVideoDecoder=1" : "")
     }

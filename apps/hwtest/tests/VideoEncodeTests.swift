@@ -2,6 +2,7 @@ import CoreMedia
 import Foundation
 import HWTestCore
 import HWTestKit
+import HWTestShared
 import HWTestVideo
 import VideoToolbox
 
@@ -70,18 +71,24 @@ struct VideoEncodeTest: HWTest {
         metrics.set("input_cpu_copies", encoded.routes?["input_cpu_copies"] ?? -1)
         metrics.set("input_refused", encoded.routes?["input_refused"] ?? -1)
         metrics.set("input_bounced", encoded.routes?["input_bounced"] ?? -1)
-        return .judged(
+        let checks: [(String, Bool)] = [
+            ("VTCopyVideoEncoderList offers it as hardware", !listed.isEmpty),
+            ("UsingHardwareAcceleratedVideoEncoder", encoded.usingHardware),
+            ("P pictures after the first key frame", encoded.predictedFrames >= Self.frames - 2),
+            ("decodes back to the pattern (\(decoded.firstMismatch ?? "ok"))", decoded.matched == Self.frames),
+            ("real time keeps up with 60 fps", !realTime || Double(Self.frames) / encoded.seconds >= Double(fps)),
+        ]
+        let engine = RouteChecks.judged(
             [
-                ("VTCopyVideoEncoderList offers it as hardware", !listed.isEmpty),
-                ("UsingHardwareAcceleratedVideoEncoder", encoded.usingHardware),
-                ("P pictures after the first key frame", encoded.predictedFrames >= Self.frames - 2),
-                ("decodes back to the pattern (\(decoded.firstMismatch ?? "ok"))", decoded.matched == Self.frames),
-                ("real time keeps up with 60 fps", !realTime || Double(Self.frames) / encoded.seconds >= Double(fps)),
                 (
                     "every input written by VIC, none copied or refused",
                     Self.allByVIC(encoded.routes, Self.frames)
                 ),
-            ], metrics, proof: encoded.usingHardware ? "encoder=\(encoded.encoderID)" : ""
+            ], answered: encoded.routes != nil, release: KernelSysctl.isReleaseKernel(), &metrics
+        )
+        return .judged(
+            checks + engine, metrics,
+            proof: encoded.usingHardware ? "encoder=\(encoded.encoderID)" : ""
         )
     }
 

@@ -2,6 +2,7 @@ import CoreMedia
 import Foundation
 import HWTestCore
 import HWTestKit
+import HWTestShared
 import HWTestVideo
 import VideoToolbox
 
@@ -41,17 +42,23 @@ struct VideoTranscodeTest: HWTest {
         }
         metrics.set("decoded_match", back.matched)
         metrics.set("luma_err", back.worstLumaError, digits: 1)
-        return .judged(
+        let checks: [(String, Bool)] = [
+            ("UsingHardwareAcceleratedVideoEncoder", encoded.usingHardware),
+            ("decodes back to the pattern (\(back.firstMismatch ?? "ok"))", back.matched == frames),
+        ]
+        let engine = RouteChecks.judged(
             [
                 ("the decoder exported every picture natively", decoded.routes?["exported"] == frames),
-                ("UsingHardwareAcceleratedVideoEncoder", encoded.usingHardware),
                 (
                     "NVENC read every native picture in place: no VIC job, no CPU copy",
                     routes?["input_direct"] == frames && routes?["input_vic"] == 0
                         && routes?["input_cpu_copies"] == 0 && routes?["input_refused"] == 0
                 ),
-                ("decodes back to the pattern (\(back.firstMismatch ?? "ok"))", back.matched == frames),
-            ], metrics, proof: "input_direct=\(routes?["input_direct"].map(String.init) ?? "-") of \(frames)"
+            ], answered: decoded.routes != nil && routes != nil, release: KernelSysctl.isReleaseKernel(), &metrics
+        )
+        return .judged(
+            checks + engine, metrics,
+            proof: "input_direct=\(routes?["input_direct"].map(String.init) ?? "-") of \(frames)"
         )
     }
 }

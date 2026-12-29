@@ -165,7 +165,10 @@ struct ImageDecodeTest: HWTest {
         case (.failure(let why)?, _, _, _), (_, .failure(let why)?, _, _), (_, _, .failure(let why), _),
              (_, _, _, .failure(let why)):
             metrics.set("route", "unknown")
-            checks.append(("decoded on NVJPG (route unreadable: \(why.description))", false))
+            checks += RouteChecks.judged(
+                [("decoded on NVJPG (route unreadable: \(why.description))", false)], answered: false,
+                release: KernelSysctl.isReleaseKernel(), &metrics
+            )
         default:
             break
         }
@@ -212,7 +215,10 @@ struct ImageDecodeTest: HWTest {
             checks.append(("\(label) thumbnail decoded on NVJPG", last.decodes > first.decodes))
         } else {
             metrics.set("\(label)_route", "unknown")
-            checks.append(("\(label) thumbnail route readable", false))
+            checks += RouteChecks.judged(
+                [("\(label) thumbnail route readable", false)], answered: false,
+                release: KernelSysctl.isReleaseKernel(), &metrics
+            )
         }
         guard let hardware, let reference, let d = Pixels.difference(hardware, reference) else {
             return checks + [("\(label) decodes both ways at one size", false)]

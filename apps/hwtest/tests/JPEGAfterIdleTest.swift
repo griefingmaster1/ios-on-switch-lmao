@@ -37,7 +37,10 @@ struct JPEGAfterIdleTest: HWTest {
                 checks.append(("\(pass): decoded on NVJPG", last.decodes > first.decodes))
             case (.failure(let why), _), (_, .failure(let why)):
                 metrics.set("\(pass)_route", "unknown")
-                checks.append(("\(pass): decoded on NVJPG (route unreadable: \(why.description))", false))
+                checks += RouteChecks.judged(
+                    [("\(pass): decoded on NVJPG (route unreadable: \(why.description))", false)], answered: false,
+                    release: KernelSysctl.isReleaseKernel(), &metrics
+                )
             }
             guard let decoded, let d = Pixels.difference(decoded, software) else {
                 checks.append(("\(pass): decodes at the software decode's size", false))

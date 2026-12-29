@@ -2,6 +2,7 @@ import CoreMedia
 import Foundation
 import HWTestCore
 import HWTestKit
+import HWTestShared
 import HWTestVideo
 import VideoToolbox
 
@@ -50,16 +51,22 @@ struct VideoEncodeIdleTest: HWTest {
         metrics.set("input_vic", encoded.routes?["input_vic"] ?? -1)
         metrics.set("input_cpu_copies", encoded.routes?["input_cpu_copies"] ?? -1)
         metrics.set("input_refused", encoded.routes?["input_refused"] ?? -1)
-        return .judged(
+        let checks: [(String, Bool)] = [
+            ("UsingHardwareAcceleratedVideoEncoder", encoded.usingHardware),
+            ("one key frame, P pictures across the pause", encoded.keyFrames == 1),
+            ("decodes back to the pattern (\(decoded.firstMismatch ?? "ok"))", decoded.matched == Self.frames),
+        ]
+        let engine = RouteChecks.judged(
             [
-                ("UsingHardwareAcceleratedVideoEncoder", encoded.usingHardware),
-                ("one key frame, P pictures across the pause", encoded.keyFrames == 1),
-                ("decodes back to the pattern (\(decoded.firstMismatch ?? "ok"))", decoded.matched == Self.frames),
                 (
                     "every input written by VIC across the power-off, none copied or refused",
                     VideoEncodeTest.allByVIC(encoded.routes, Self.frames)
                 ),
-            ], metrics, proof: encoded.usingHardware ? "encoder=\(encoded.encoderID)" : ""
+            ], answered: encoded.routes != nil, release: KernelSysctl.isReleaseKernel(), &metrics
+        )
+        return .judged(
+            checks + engine, metrics,
+            proof: encoded.usingHardware ? "encoder=\(encoded.encoderID)" : ""
         )
     }
 

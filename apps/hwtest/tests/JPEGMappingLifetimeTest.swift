@@ -18,7 +18,11 @@ struct JPEGMappingLifetimeTest: HWTest {
                   .bytesPerRow: size * 4, .pixelFormat: UInt32(0x4247_5241),
               ])
         else { return .fail("could not create JPEG or destination surface") }
-        let first = try JPEGRoute.decodes().get()
+        let counts = JPEGRoute.decodes()
+        if case .failure = counts, KernelSysctl.isReleaseKernel() {
+            return .skip("no NVJPG mapping counts: a release kernel")
+        }
+        let first = try counts.get()
         if let failure = JPEGSurfaceDecode.decode(file, into: surface) {
             return .fail(failure.description)
         }

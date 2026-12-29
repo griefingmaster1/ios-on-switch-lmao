@@ -2,6 +2,7 @@ import CoreMedia
 import Foundation
 import HWTestCore
 import HWTestKit
+import HWTestShared
 import HWTestVideo
 import VideoToolbox
 
@@ -31,6 +32,9 @@ struct NVENCInputLayoutTest: HWTest {
         }
         var metrics = Metrics()
         guard let probe else {
+            if KernelSysctl.isReleaseKernel() {
+                return .skip("no SwitchEncoderLayoutProbe: a release build", metrics)
+            }
             return .fail("no SwitchEncoderLayoutProbe: the encoder is not a debug build of the AVE plug-in", metrics)
         }
         var reads: [String: Bool] = [:]
