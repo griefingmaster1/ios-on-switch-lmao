@@ -30,3 +30,18 @@ int switch_gpu_vm_sparse(struct tgm_vm *vm, u64 va, u64 range, int now,
 	*mapping = made;
 	return ret;
 }
+
+int switch_gpu_vm_reserve_sparse(struct tgm_vm *vm, u64 va, u64 bytes)
+{
+	u32 ordered_scope;
+	int ret;
+	tgm_gate_enter();
+	mutex_lock(&vm->map_lock);
+	ordered_scope = nvxnu_gpu_ordered_begin();
+	ret = nvif_vmm_raw_sparse(&vm->vmm, va, bytes, true);
+	nvxnu_gpu_ordered_end(ordered_scope);
+	tgm_tlb_mapped(&vm->tlb);
+	mutex_unlock(&vm->map_lock);
+	gate_leave();
+	return ret;
+}

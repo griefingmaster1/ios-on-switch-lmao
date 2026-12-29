@@ -608,6 +608,12 @@ struct TegraGM20BAbiZbcReply {
 	uint32_t reserved;
 };
 
+/* Reads 0 and drops writes in every connection's address space unless something is bound there. Compiled programs add a
+ * 32-bit buffer offset to a 64-bit address without its sign, so an access just below a buffer in the first 4 GiB lands
+ * here, and Core Animation's shaders, written for AGX, make such reads. The driver allocates around it. */
+#define TGM_WRAP_WINDOW_VA (1ULL << 32)
+#define TGM_WRAP_WINDOW_BYTES (1ULL << 32)
+
 /* Method 41. Maps the kernel's shared read-only tier-0 pipeline pack heap into the caller's GPU
  * address space at TGM_PACK_WINDOW_VA and into the caller's CPU address space (read-only). On the
  * first call of the boot, a kernel thread builds the image once from TGM_PACK_PATH using the GPU

@@ -220,6 +220,9 @@ int switch_gpu_vm_prepare(struct tgm_vm *vm, uint64_t va, uint64_t range, struct
  * split, installed and unmapped as any mapping, with no memory (mem NULL) or kind. */
 int switch_gpu_vm_sparse(struct tgm_vm *vm, uint64_t va, uint64_t range, int now,
 			 struct switch_gpu_mapping **mapping);
+/* [va, va + bytes), whole 64 MiB, sparse for the space's life: page directory entries alone, no page tables. A
+ * bind inside it takes page tables that start sparse, and their release leaves the range sparse again. */
+int switch_gpu_vm_reserve_sparse(struct tgm_vm *vm, uint64_t va, uint64_t bytes);
 /* Maps a mapping's pending entries (GPU-ordered, as switch_gpu_vm_map_volatile). One that cannot be mapped leaves the
  * mapping, unmapped; -ENOMEM then. switch_gpu_vm_unmap skips pending entries. */
 int switch_gpu_vm_install(struct tgm_vm *vm, struct switch_gpu_mapping *mapping,

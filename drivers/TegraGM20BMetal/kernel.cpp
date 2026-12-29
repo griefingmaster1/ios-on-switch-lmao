@@ -11,6 +11,7 @@
 #include <IOKit/IOKitLib.h>
 #include <os/log.h>
 #include <mach/mach.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -103,8 +104,11 @@ bool Kernel::open(std::string &err)
     uint64_t end = info_.va_end & ~(kVaGranule - 1);
     if (supportsPackImage() && end > TGM_PACK_WINDOW_VA)
         end = TGM_PACK_WINDOW_VA;
-    if (end > start)
-        vaFree_[start] = end - start;
+    constexpr uint64_t kWrapEnd = TGM_WRAP_WINDOW_VA + TGM_WRAP_WINDOW_BYTES;
+    if (const uint64_t below = std::min<uint64_t>(end, TGM_WRAP_WINDOW_VA); below > start)
+        vaFree_[start] = below - start;
+    if (const uint64_t above = std::max<uint64_t>(start, kWrapEnd); end > above)
+        vaFree_[above] = end - above;
     return true;
 }
 

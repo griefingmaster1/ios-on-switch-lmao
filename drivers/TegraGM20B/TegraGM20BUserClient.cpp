@@ -152,6 +152,9 @@ OSDefineMetaClassAndStructors(AGXDeviceUserClient, IOUserClient)
 	if (tgm_vm_new(&vm_))
 		return false;
 	tgm_vm_claim_connection(vm_, this);
+	if (const int ret =
+		    switch_gpu_vm_reserve_sparse(vm_, TGM_WRAP_WINDOW_VA, TGM_WRAP_WINDOW_BYTES))
+		IOLog("tegra-gm20b: no zero window for reads below a buffer: %d\n", ret);
 	// fence page: pool memory (write-combined), GPU-mapped in the kernel range, read-only to the client
 	if (tgm_fence_page_get(&fence_va_, &fence_pa_) ||
 	    tgm_mem_new(vm_, &fence_pa_, 1, &fence_mem_) ||

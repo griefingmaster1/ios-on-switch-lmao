@@ -465,6 +465,23 @@ TEST(GM20BDevicePackWindow, GeneralVaAllocatorExcludesPackWindow)
     EXPECT_NE(legacy.reserveVa(0x400000), 0u);
 }
 
+TEST(GM20BDevicePackWindow, GeneralVaAllocatorLeavesTheWrapWindowFree)
+{
+    kernel_model::model = {};
+    kernel_model::model.vaStart = TGM_WRAP_WINDOW_VA - 0x200000ull;
+    kernel_model::model.vaEnd = uint64_t(1) << 39;
+
+    gm20b::Kernel k;
+    std::string err;
+    ASSERT_TRUE(k.open(err)) << err;
+    const uint64_t below = k.reserveVa(0x200000), above = k.reserveVa(0x100000);
+    EXPECT_EQ(below, TGM_WRAP_WINDOW_VA - 0x200000ull);
+    EXPECT_EQ(above, TGM_WRAP_WINDOW_VA + TGM_WRAP_WINDOW_BYTES);
+    k.releaseVa(above, 0x100000);
+    k.releaseVa(below, 0x200000);
+    EXPECT_EQ(k.reserveVa(0x400000), TGM_WRAP_WINDOW_VA + TGM_WRAP_WINDOW_BYTES);
+}
+
 TEST(GM20BDevicePackWindow, ConcurrentTier0AndTier1CreationUnderTSan)
 {
     const BuiltPack pack = writeTwoTierPack("pack-window-tsan");

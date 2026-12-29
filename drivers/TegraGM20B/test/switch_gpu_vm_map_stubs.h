@@ -328,6 +328,16 @@ int nvif_vmm_raw_unmap(nvif_vmm *vm, u64 va, u64 bytes, u8 shift, bool sparse)
 	return 0;
 }
 
+int nvif_vmm_raw_sparse(nvif_vmm *vm, u64 va, u64 bytes, bool ref)
+{
+	record(vm, 's', va, bytes, 0);
+	{
+		std::lock_guard held(callsMutex);
+		calls.back().sparse = ref;
+	}
+	return getCount++ == failGet ? -12 : 0;
+}
+
 void nvif_vmm_raw_put(nvif_vmm *vm, u64 va, u64 bytes, u8 shift)
 {
 	record(vm, 'p', va, bytes, shift);

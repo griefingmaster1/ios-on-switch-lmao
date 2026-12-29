@@ -94,8 +94,11 @@ WebKit's GPU process takes page faults on YouTube, and each one loses the frames
 a v1 with `switch-gpu-vm-tlb` off, none while Wikipedia scrolled. The three addresses seen (`0x1010cf000`,
 `0x10867f000`, `0x101faf000`) are each 4 GiB plus the page under a 64 KiB boundary. Shaders are built with no bounds
 checks, and Mesa adds their 32-bit buffer offsets to a 64-bit address without the sign
-(`nir_lower_explicit_io.c`, `addr_to_global`), so a read just before a buffer would land there. No log proves that is
-the cause yet. A kill now logs the binding 4 GiB below the fault and the states the command buffer used.
+(`nir_lower_explicit_io.c`, `addr_to_global`), so a read just before a buffer lands there. A log of 29 December confirms it: a fault at `0x10122f000` with a buffer at
+`0x1230000`, in a Core Animation pass. Core Animation ships with that read, so AGX must
+tolerate it; every connection's address space now
+reads 0 across 4 to 8 GiB (`TGM_WRAP_WINDOW_VA`) and the driver allocates around it. This has not booted, and it does
+not cover a buffer allocated above 8 GiB. If kills go on, their lines name the buffer and the states used.
 
 Turning a Home Screen page with widgets still uncovers a black box. iOS draws it: screen recordings show it, and
 `switch-no-cde` does not remove it. The clients' fence observers gave up after 0.6 s, which outlasts the stock 0.5 s

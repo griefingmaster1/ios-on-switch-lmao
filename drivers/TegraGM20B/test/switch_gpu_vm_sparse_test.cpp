@@ -112,6 +112,19 @@ TEST_F(VmSparse, APendingSparseRangeWritesNothingUntilInstalled)
 	switch_gpu_vm_unmap(&a, &mapping);
 }
 
+TEST_F(VmSparse, AReservedRangeTakesOneGpuOrderedCallAndNoPageTables)
+{
+	constexpr u64 kWindow = 1ull << 32;
+	ASSERT_EQ(switch_gpu_vm_reserve_sparse(&a, kWindow, kWindow), 0);
+	ASSERT_EQ(calls.size(), 1u);
+	EXPECT_EQ(calls[0].operation, 's');
+	EXPECT_EQ(calls[0].va, kWindow);
+	EXPECT_EQ(calls[0].bytes, kWindow);
+	EXPECT_TRUE(calls[0].sparse);
+	EXPECT_TRUE(calls[0].deferred);
+	EXPECT_EQ(a.tlb.gen, 2u);
+}
+
 // An Unmap, or the cut of a Map over it, removes sparse PTEs GPU-ordered with no L2 flush
 // (sparse PTEs back no physical memory) and gives each run's page tables back.
 TEST_F(VmSparse, ItsRemovalIsAnyMappingsRemoval)
