@@ -95,6 +95,12 @@ Turning a Home Screen page with widgets still uncovers a black box. iOS draws it
 server deadline but not the 2 s it has here, and a v1's log has them giving up in most turns. They now wait 2.1 s
 (`ui_scale_sites_24B119.h`, slot 13). It has not booted, and nothing proves yet that the box comes from this.
 
+Safari opened minutes after boot was killed twice for missing iOS's 18 s launch limit. It had run for about 2 s; its
+main thread was mostly asleep in the kernel, and the CPUs had idle time. Meanwhile `STExtractionService`, which unpacks
+downloaded assets, wrote 1 GB to the card at the same I/O tier. The kernel now gives that service I/O tier 2, so an app's
+requests go first (`switch/storage_yield.h`). That contention is the likely cause; no build with the change has been
+booted yet.
+
 The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`SwitchSdPads.h`). Until 27 December the
 driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. It has
 since booted on a v1 at 199.68 MHz. A panic naming SwitchSD at boot, or I/O errors, means `switch-no-sd-uhs`.

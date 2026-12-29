@@ -423,6 +423,7 @@ extern void switch_task_mark_ui_critical(task_t task);
 extern void switch_ui_exec_note(const char *path);
 extern void switch_task_isolate_thread_group(task_t task, const char *name);
 #include <switch/connectivity_tg.h>
+#include <switch/storage_yield.h>
 #include <switch/ui_critical_tg.h>
 #if DEVELOPMENT || DEBUG
 extern void switch_stall_exec(thread_t thread);
@@ -2441,6 +2442,7 @@ encapsulated_binary:
 		 */
 		imgp->ip_switch_band = switch_boot_band_classify(imgp->ip_strings + strlen(EXECUTABLE_KEY));
 		imgp->ip_switch_ui_critical = switch_ui_critical_exec_path(imgp->ip_strings + strlen(EXECUTABLE_KEY));
+		imgp->ip_switch_storage_yields = switch_storage_yields_exec_path(imgp->ip_strings + strlen(EXECUTABLE_KEY));
 		switch_ui_exec_note(imgp->ip_strings + strlen(EXECUTABLE_KEY));
 		imgp->ip_switch_connectivity_tg = switch_connectivity_tg_exec_name(imgp->ip_strings + strlen(EXECUTABLE_KEY));
 
@@ -4734,6 +4736,10 @@ bad:
 		if (imgp->ip_switch_ui_critical) {
 			switch_task_mark_ui_critical(get_threadtask(imgp->ip_new_thread));
 		}
+		if (imgp->ip_switch_storage_yields) {
+			proc_set_task_policy(get_threadtask(imgp->ip_new_thread), TASK_POLICY_EXTERNAL, TASK_POLICY_IO,
+			    THROTTLE_LEVEL_TIER2);
+		}
 		if (imgp->ip_switch_connectivity_tg != NULL) {
 			switch_task_isolate_thread_group(get_threadtask(imgp->ip_new_thread), imgp->ip_switch_connectivity_tg);
 		}
@@ -5430,6 +5436,10 @@ __mac_execve(proc_t p, struct __mac_execve_args *uap, int32_t *retval __unused)
 		switch_boot_band_spawned(new_task, imgp->ip_switch_band);
 		if (imgp->ip_switch_ui_critical) {
 			switch_task_mark_ui_critical(new_task);
+		}
+		if (imgp->ip_switch_storage_yields) {
+			proc_set_task_policy(new_task, TASK_POLICY_EXTERNAL, TASK_POLICY_IO,
+			    THROTTLE_LEVEL_TIER2);
 		}
 		if (imgp->ip_switch_connectivity_tg != NULL) {
 			switch_task_isolate_thread_group(new_task, imgp->ip_switch_connectivity_tg);

@@ -1873,6 +1873,18 @@ xnu_test(
 )
 
 xnu_test(
+    name = "switch_storage_yield_test",
+    switch_hdrs = [
+        "switch/storage_yield.h",
+        "switch/str.h",
+    ],
+    xnu_data = [
+        "bsd:kern/kern_exec.c",
+        "osfmk:kern/task_policy.c",
+    ],
+)
+
+xnu_test(
     name = "switch_ui_critical_tg_test",
     data = ["//drivers/SwitchPower:SwitchPerfGovernor.cpp"],
     switch_hdrs = [
