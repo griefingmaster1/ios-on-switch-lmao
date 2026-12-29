@@ -88,7 +88,8 @@ struct CdeState {
 
 // 0 = uninitialized, 1 = ready, -1 = unavailable
 int gCdeInitState;
-// switch-cde: window A may scan compressed frames. Without it they are refused here and copied out.
+// switch-cde: window A may scan compressed frames. Without it, and once a conversion has failed, they are refused here
+// and copied out.
 bool gScanAllowed;
 bool gDisabledLogged;
 switch_gpu_cde_image gImage;
@@ -202,8 +203,13 @@ void cdeCompleteWork(thread_call_param_t, thread_call_param_t)
 	if (!hasPromise)
 		tgm_present_filter_detach_for(display);
 
-	int status = switch_gpu_present_tokens_finish_visible(
-		&held, failed ? SWITCH_GPU_BACKING_WRITER_FAILED : 0, switch_gpu_timeline_promote);
+	int status = switch_gpu_present_tokens_finish_visible(&held, 0, switch_gpu_timeline_promote);
+	/* The frame is its producers'; a conversion that failed loses only the compbits, and the copy still shows it. */
+	if (failed && status == 0) {
+		if (__atomic_exchange_n(&gScanAllowed, false, __ATOMIC_ACQ_REL))
+			IOLog("tegra-gm20b: CDE conversion failed: compressed frames are copied from here on\n");
+		status = TEGRA_SCANOUT_CDE_RETRY;
+	}
 
 	if (backing) {
 		if (status == 0) {
@@ -320,8 +326,9 @@ int ensureChannel()
 			state.cbcPages[i] = gCbc.pa + uint64_t(i) * kPage;
 
 		if (tgm_mem_new(state.vm, state.ringPages, kRingPages, &state.ringMem) ||
+		    /* Writable: the front end writes back into the program's own buffer (BUF[2]) as it runs. */
 		    switch_gpu_vm_map_volatile(state.vm, kRingVa, kRingBytes, state.ringMem, 0, 0,
-					       1, 1, &state.ringMap) ||
+					       0, 1, &state.ringMap) ||
 		    tgm_mem_new(state.vm, state.cbcPages, cbcPagesCount, &state.cbcMem) ||
 		    switch_gpu_vm_map_volatile(state.vm, kCbcVa, gCbc.bytes, state.cbcMem, 0, 0, 1,
 					       0, &state.cbcMap) ||
@@ -815,7 +822,7 @@ extern "C" int tegra_gm20b_surface_cde_info(uint64_t pa, uint32_t width, uint32_
 	if (kind != SWITCH_GPU_KIND_C32_2CRA)
 		return 0;
 	out->compressed = 1;
-	if (!gScanAllowed)
+	if (!__atomic_load_n(&gScanAllowed, __ATOMIC_ACQUIRE))
 		return 0;
 
 	switch_gpu_backing *backing = switch_gpu_backing_find_pa(pa & ~0xfffULL);

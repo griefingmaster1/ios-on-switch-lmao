@@ -266,5 +266,15 @@ TEST(GM20BMemSource, UnbootedScanoutAndTlbPathsAreAskedFor)
 	EXPECT_TRUE(Block(unit("gpu_mem.c"), "int tgm_vm_new(")
 			    .before("switch_gpu_vm_tlb_on()", "nvkm_uvmm_search("));
 	EXPECT_TRUE(Block(unit("SwitchGpuCde.cpp"), "int tegra_gm20b_surface_cde_info(")
-			    .before("if (!gScanAllowed)", "tgm_mem_comptags("));
+			    .before("if (!__atomic_load_n(&gScanAllowed", "tgm_mem_comptags("));
+}
+
+TEST(GM20BMemSource, AFailedConversionCopiesTheFrame)
+{
+	const std::string cde = unit("SwitchGpuCde.cpp");
+	EXPECT_TRUE(Block(cde, "int ensureChannel(").has("state.ringMem, 0, 0, 0, 1, &state.ringMap"));
+	const CodeText done = Block(cde, "void cdeCompleteWork(thread_call_param_t, thread_call_param_t) {");
+	EXPECT_FALSE(done.has("SWITCH_GPU_BACKING_WRITER_FAILED"));
+	EXPECT_TRUE(done.before("__atomic_exchange_n(&gScanAllowed, false",
+				"status = TEGRA_SCANOUT_CDE_RETRY"));
 }

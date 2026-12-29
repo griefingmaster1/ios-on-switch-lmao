@@ -82,11 +82,15 @@ display surfaces, and the DFLL's exit, which now parks the CPU on `pll_p_out4` (
 If a boot that used to work fails, try `switch-no-a57-tune`, `switch-no-gpu-compression`, `switch-no-tiled-cache` and
 `switch-no-cde` before digging further. If part of an app stays black, `switch-no-planes` makes the GPU draw every layer.
 
-Two GPU paths were written but never ran on any board: a lookup by the wrong handle always failed. The lookup works now,
-and each path waits behind a boot arg until someone has booted it. `switch-cde` lets window A scan the compositor's
-compressed frames; without it every such frame is copied first. `switch-gpu-vm-tlb` makes a GPU TLB invalidate drop one
-app's translations; without it every app's go. Try them one at a time. `switch-no-cde` leaves the compositor's frames
-uncompressed, so window A can scan them with no copy.
+Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
+every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped
+read-only, and the GPU writes into it. The ring is writable now, and a conversion that fails turns the path off and
+copies the frame. Neither fix has booted. `switch-gpu-vm-tlb` makes a GPU TLB invalidate drop one app's translations;
+without it every app's go. It booted, but WebKit's GPU process then took 19 page faults in 12 seconds that no earlier
+log has, cause unproven, so leave it off. `switch-no-cde` leaves the compositor's frames uncompressed, so window A can
+scan them with no copy. It may also remove the black box in a rotation: that log has a detached 720x1280 layer refused
+with -95, and a panel-sized surface backboardd renders is the one kind still compressed that windows B and C can be
+handed.
 
 The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`SwitchSdPads.h`). Until 27 December the
 driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. It has

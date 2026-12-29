@@ -109,7 +109,8 @@ void tgm_present_filter_callout(void (*fn)(void *ctx, int status), void *ctx);
 #define TEGRA_SCANOUT_SOURCE_LOST (-5)
 // REFUSED: the write was never accepted (its submission refused, its writer promise given up); its client was told.
 #define TEGRA_SCANOUT_SOURCE_REFUSED (-8)
-// CDE_RETRY: a promised frame turned out to have >1 ZBC clear color once submitted; re-queue so GPU CE decompresses it.
+// CDE_RETRY: a promised frame turned out to have >1 ZBC clear color once submitted, or its conversion failed; re-queue so
+// GPU CE decompresses it.
 #define TEGRA_SCANOUT_CDE_RETRY (-11)
 
 struct switch_gpu_cde_info {
