@@ -136,6 +136,9 @@ void switch_wake_event(unsigned source)
 {
     gWakeEvents.push_back(source);
 }
+
+void switch_power_journal(const char *, ...)
+{}
 }  // extern "C"
 
 IOService *switch_interrupt_nub(uint32_t intid, bool)
@@ -382,6 +385,61 @@ TEST(SwitchButtons, SuspendQuiescesPmicAndResumeDrainsLatchedWake)
     EXPECT_EQ(gReports.back().buttons, kSwitchButtonPower);
     ASSERT_EQ(gWakeEvents.size(), 1u);
     EXPECT_EQ(gWakeEvents.back(), SWITCH_WAKE_POWER_KEY);
+}
+
+TEST(SwitchButtons, WakePressSurvivesAClearedIrqTop)
+{
+    resetMocks();
+    ASSERT_EQ(switch_buttons_start(), 0);
+    switch_buttons_suspend();
+    gPmicRegs[0x05] = 0;
+    gPmicRegs[0x0b] = (1u << 2) | (1u << 3);
+    gPmicRegs[0x15] = 0;
+    switch_buttons_resume();
+    switch_buttons_power_wake();
+    ASSERT_EQ(gReports.size(), 1u);
+    EXPECT_EQ(gReports.back().buttons, kSwitchButtonPower);
+    EXPECT_EQ(gWakeEvents.size(), 1u);
+}
+
+TEST(SwitchButtons, PowerWakeWithoutALatchedPressIsPressedOnce)
+{
+    resetMocks();
+    ASSERT_EQ(switch_buttons_start(), 0);
+    switch_buttons_suspend();
+    gPmicRegs[0x05] = gPmicRegs[0x0b] = gPmicRegs[0x15] = 0;
+    switch_buttons_resume();
+    EXPECT_TRUE(gReports.empty());
+    switch_buttons_power_wake();
+    ASSERT_EQ(gReports.size(), 1u);
+    EXPECT_EQ(gReports.back().buttons, kSwitchButtonPower);
+    ASSERT_EQ(gWakeEvents.size(), 1u);
+    EXPECT_EQ(gWakeEvents.back(), SWITCH_WAKE_POWER_KEY);
+    IOTimerEventSource *btTimer = IOTimerEventSource::all.back();
+    ASSERT_TRUE(btTimer->armed);
+    gNowNS = btTimer->deadline;
+    btTimer->fire();
+    ASSERT_EQ(gReports.size(), 2u);
+    EXPECT_EQ(gReports.back().buttons, 0u);
+}
+
+TEST(SwitchButtons, PowerWakeWaitsForAPmicRetry)
+{
+    resetMocks();
+    ASSERT_EQ(switch_buttons_start(), 0);
+    IOTimerEventSource *retryTimer = IOTimerEventSource::all[1];
+    switch_buttons_suspend();
+    gPmicRegs[0x05] = 1u << 1;
+    gPmicRegs[0x0b] = (1u << 2) | (1u << 3);
+    gPmicRegs[0x15] = 0;
+    gI2cReadErrors = {TEGRA_I2C_EARB};
+    switch_buttons_resume();
+    switch_buttons_power_wake();
+    EXPECT_TRUE(gReports.empty());
+    ASSERT_TRUE(retryTimer->armed);
+    retryTimer->fire();
+    EXPECT_EQ(gReports.size(), 1u);
+    EXPECT_EQ(gWakeEvents.size(), 1u);
 }
 
 TEST(SwitchButtons, StopClearsGlobalAndCancelsTimers)

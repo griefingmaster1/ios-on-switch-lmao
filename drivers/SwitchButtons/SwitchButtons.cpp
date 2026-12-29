@@ -145,6 +145,8 @@ class SwitchButtons : public IOService {
     bool powerKeyDisabled = false;
     bool pmicIrqDisabled = false;
     bool pmicSuspended = false;
+    bool powerSeen = false;  // a press since the last system sleep
+    bool powerWake = false;  // powerKeyWoke() waits for the PMIC's status
     bool tornDown = false;
     bool sourcesRemoved = false;
     bool stopped = false;
@@ -172,6 +174,8 @@ public:
     void free() override;
     void suspend();
     void resume();
+    void powerKeyWoke();
+    void resolvePowerWake();
 
     void click(uint8_t which)
     {
@@ -437,7 +441,8 @@ void SwitchButtons::servicePmic(bool fromIrq)
     uint8_t edges = 0;
     uint8_t state = 0;
     int err = pmicRead(IrqTop, &top);
-    if (!err && !powerKeyDisabled && (top & kTopOnOff)) {
+    // Not only when IRQTOP says so: SwitchSuspend read IRQTOP first on a wake, and a read may clear it.
+    if (!err && !powerKeyDisabled) {
         err = pmicRead(OnOffIrq, &edges);
         if (!err)
             pmicPendingEdges |= edges;
@@ -500,6 +505,36 @@ void SwitchButtons::servicePmic(bool fromIrq)
     // A press (down, or a whole press latched before this ran) with the panel off: a wake source.
     if ((!wasPressed && pressed) || pulse)
         switch_wake_event(SWITCH_WAKE_POWER_KEY);
+    if (pressed || pulse)
+        powerSeen = true;
+    resolvePowerWake();
+}
+
+// The power key ended SC7 and the PMIC no longer shows it: iOS still gets the press, once.
+void SwitchButtons::resolvePowerWake()
+{
+    if (!powerWake || pmicRetryCount || tornDown || pmicSuspended)
+        return;
+    powerWake = false;
+    if (powerSeen)
+        return;
+    switch_power_event("SwitchButtons: the power key woke the console but left no press in the PMIC: pressed for it");
+    startPowerPulse();
+    switch_wake_event(SWITCH_WAKE_POWER_KEY);
+}
+
+void SwitchButtons::powerKeyWoke()
+{
+    if (!loop || __atomic_load_n(&stopped, __ATOMIC_ACQUIRE))
+        return;
+    loop->runAction(
+        [](OSObject *target, void *, void *, void *, void *) -> IOReturn {
+            auto *self = static_cast<SwitchButtons *>(target);
+            self->powerWake = true;
+            self->resolvePowerWake();
+            return kIOReturnSuccess;
+        },
+        this);
 }
 
 // Work loop, INTID 118 masked until return: reading ONOFFIRQ releases nIRQ.
@@ -525,6 +560,7 @@ void SwitchButtons::suspend()
             if (self->tornDown)
                 return kIOReturnSuccess;
             self->pmicSuspended = true;
+            self->powerWake = self->powerSeen = false;
             self->pmicRetryCount = 0;
             for (auto *source : self->volume) {
                 if (source)
@@ -732,6 +768,12 @@ extern "C" void switch_buttons_resume(void)
 {
     if (SwitchButtons *driver = __atomic_load_n(&gButtons, __ATOMIC_ACQUIRE))
         driver->resume();
+}
+
+extern "C" void switch_buttons_power_wake(void)
+{
+    if (SwitchButtons *driver = __atomic_load_n(&gButtons, __ATOMIC_ACQUIRE))
+        driver->powerKeyWoke();
 }
 
 extern "C" void switch_buttons_bt_click(uint8_t buttons)

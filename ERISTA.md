@@ -220,10 +220,14 @@ byte-identical.
    27 December. If it fails, power.log says how, and `switch-no-wlan` skips Wi-Fi. `switch-wlan-dump` prints the PCIe-side
    registers just before that read and panics, for a diff against switchroot Linux. The PCIe bring-up
    also calibrates the UPHY PLL that USB's SuperSpeed lane runs on. NVDEC works.
-10. **Sleep (SC7).** Not working yet, and off unless the `switch-sc7` boot-arg is there. The first try (28 December, EMC
-   at 2131 MHz) went in and came straight back three times, 14 s apart, blaming the right Joy-Con's rail line (PMC wake 6),
-   and the console crashed some time after. That line is no longer armed on a v1. Each wake now logs how long the RTC says
-   it slept, which wake lines were asserted on the way in, and whether BL31 refused (a pending interrupt). hekate loads the
+10. **Sleep (SC7).** Off unless the `switch-sc7` boot-arg is there. The first try (28 December, EMC at 2131 MHz) went in
+   and came straight back three times, blaming the right Joy-Con's rail line (PMC wake 6), which is no longer armed on a
+   v1. That evening, with the EMC at its boot rate, it slept for 80 s, 514 s and 109 s and the kernel and drivers came
+   back each time, but the screen stayed dark: two POWER presses ended SC7 and neither reached iOS, which went back to
+   sleep 6 s later. The likely cause is that the wake code read the PMIC's IRQTOP before SwitchButtons, which looked for
+   a press only if IRQTOP still showed one. It now always reads ONOFFIRQ, and a POWER wake with no press left in the PMIC
+   is pressed for iOS. This has not run on hardware. Each wake logs how long the RTC says it slept, which wake lines were
+   asserted on the way in, and whether BL31 refused (a pending interrupt). hekate loads the
    T210's firmware for it (`sc7entry.bin`, `sc7exit.bin`) and hands the entry firmware to BL31, whose SYSTEM_SUSPEND
    uses it when no BPMP firmware runs (`plat_psci_handlers.c`). On the way in the CPU moves the EMC to 204 MHz, the rate
    the warm boot restores (L4T does the same), and sleep is called off if the CAR does not show that rate. The awake

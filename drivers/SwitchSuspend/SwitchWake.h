@@ -93,6 +93,10 @@ void switch_wake_stackshot(const char *why);
 // before the buttons have started.
 void switch_buttons_bt_click(uint8_t buttons);
 
+// The power key ended SC7 (after switch_buttons_resume): presses it for iOS if the PMIC kept no press to report.
+// Thread context.
+void switch_buttons_power_wake(void);
+
 // SwitchBacklight (SwitchBacklight.cpp): a wake source fired with the panel off; arms the wake guarantee. Any thread
 // context, never blocks.
 void switch_backlight_expect_wake(unsigned source);

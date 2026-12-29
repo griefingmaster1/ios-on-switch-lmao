@@ -716,6 +716,8 @@ void SwitchSuspend::wakeDevices()
         root->setProperty(kIOPMRootDomainWakeTypeKey, wakeType);
         root->claimSystemWakeEvent(this, kIOPMWakeEventSource, reason, nullptr);
     }
+    if (switch_wake_str_eq(reason, "pwrbtn"))
+        switch_buttons_power_wake();
     if (switch_wake_clicks_home(reason))
         switch_buttons_bt_click(SWITCH_BT_HOME);
     if (strcmp(reason, "bt") == 0) {

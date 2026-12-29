@@ -210,6 +210,8 @@ TEST(SwitchSc7Source, SuspendSequencesPmcCntrl2C7PauseBpmpAndPmic)
                          "reason = \"rtc\";"));
     EXPECT_TRUE(wake.has("if (switch_wake_str_eq(reason, \"usb-c\")) reason = switch_pd_wake_reason();"));
     EXPECT_EQ(wake.count("switch_pd_wake_reason()"), 1u);
+    EXPECT_TRUE(wake.has("if (switch_wake_str_eq(reason, \"pwrbtn\")) switch_buttons_power_wake();"));
+    EXPECT_TRUE(wake.before("switch_wake_devices(darkWake)", "switch_buttons_power_wake();"));
     for (const char *read :
          {"switch_pd_wake_reason()", "switch_battery_wake_critical()", "switch_wake_is_dark(reason,"}) {
         EXPECT_TRUE(wake.before(read, "switch_wake_devices(darkWake)")) << read;
