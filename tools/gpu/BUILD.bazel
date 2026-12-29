@@ -170,6 +170,34 @@ py_test(
     deps = ["//drivers/TegraGM20BMetal:pack"],
 )
 
+# Adds the shaders a device's compiler made to the precompile corpus, from its request log (requestharvest.py)
+py_binary(
+    name = "requestharvest",
+    srcs = [
+        "kernelharvest.py",
+        "logharvest.py",
+        "requestharvest.py",
+    ],
+    data = ["//drivers/TegraGM20BMetal:precompile/libraries.py"],
+    deps = ["//drivers/TegraGM20BMetal:pack"],
+)
+
+py_test(
+    name = "requestharvest_test",
+    srcs = [
+        "kernelharvest.py",
+        "logharvest.py",
+        "requestharvest.py",
+        "requestharvest_test.py",
+    ],
+    data = [
+        "//drivers/TegraGM20BMetal:compile_request.cpp",
+        "//drivers/TegraGM20BMetal:compiler/compiler_log.cpp",
+        "//drivers/TegraGM20BMetal:precompile/libraries.py",
+    ],
+    deps = ["//drivers/TegraGM20BMetal:pack"],
+)
+
 py_binary(
     name = "stack_key",
     srcs = ["stack_key.py"],

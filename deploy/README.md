@@ -18,6 +18,13 @@ than its bytes, and the old one-file-per-entry seed had 112k of them.
 
 Logs and harvesting are off by default: live logs over USB (`idevicesyslog archive`) cover the usual case, and the
 device keeps its own shader cache. `--pull-logs` and `--harvest` (or `--no-...`) on the command line override the flags.
+
+`pull_logs` also copies `shader-requests`: the shaders the device's CPU compiled because the build lacked them. This
+adds them to the corpus, so the next build makes them on the Mac:
+
+```bash
+bazel run //tools/gpu:requestharvest -- <out>/shader-requests --build 24B119
+```
 Pulled logs land in `~/Library/Application Support/switch-ios/device-logs/mirror`, which copies only new or grown files,
 and each pull's `boot.logarchive` is made of hard links into it.
 

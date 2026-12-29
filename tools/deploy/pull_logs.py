@@ -32,6 +32,8 @@ every checkout) it copies:
   lock-poster/                          the lock-screen poster's newest landscape render and its portrait one, as PNGs
                                         (tools/hwtest/posters.py; its verdict is in the log and hwtest-summary.txt)
   screenshots/                          the screenshots the user took on the device (Photos' DCIM)
+  shader-requests                       every shader the device's own compiler made since the install, for
+                                        //tools/gpu:requestharvest, which has the next build make them
   m2v/ (+ m2v-cache -> backboardd's)    with --harvest (or --//deploy:harvest): every process's m2v shader cache,
                                         whose journals are merged into the precompile corpus
                                         (drivers/TegraGM20BMetal/precompile/corpus.log, a source file in your checkout)
@@ -289,6 +291,10 @@ def _saved(data: Path, out: Path, log: host.Log, kcdata: str | Path | None) -> N
     census = own / 'boot-io-census.bin'
     if census.is_file():
         shutil.copyfile(census, out / census.name)
+    shaders = own / 'shaders/requests'
+    if shaders.is_file():
+        shutil.copyfile(shaders, out / 'shader-requests')
+        log(f'shader-requests: {shaders.stat().st_size >> 10} KiB of shaders the device compiled itself')
     for pattern, what, decode in (
         ('panic-*', 'saved panics:', decode_panics),
         ('power*.log', 'power journal:', None),
