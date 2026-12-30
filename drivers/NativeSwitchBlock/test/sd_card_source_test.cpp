@@ -122,6 +122,9 @@ TEST(SdCardSource, Ddr200HasFallbackToSdr104)
     EXPECT_THAT(reinit,
                 HasSubstr("setTiming(UHS_DDR50, false, SOURCE_PLLC4_OUT0, kDdr200CarDivider, kDdr200SdhciDivider)"));
     EXPECT_THAT(reinit, HasSubstr("tuneDdr200(&ddr200Window)"));
+    // A T210 never reports DDR50 there (0x10002f73), so gating on it turned DDR200 off without a word.
+    EXPECT_THAT(reinit, Not(HasSubstr("r32(CAPABILITIES_HI)")));
+    EXPECT_THAT(reinit, HasSubstr("if (ddr200Allowed && !ddr200 && !resume) {"));
     EXPECT_THAT(reinit, HasSubstr("powerOffCard();"));
     EXPECT_THAT(reinit, HasSubstr("powerOnController();"));
     EXPECT_THAT(body("void NativeSwitchBlock::retune("), HasSubstr("switchFunction(true, 1, 0)"));

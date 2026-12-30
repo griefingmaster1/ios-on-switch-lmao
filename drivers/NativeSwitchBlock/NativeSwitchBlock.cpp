@@ -6335,7 +6335,10 @@ bool NativeSwitchBlock::reinitialize(uint32_t baseKHz, uint8_t ldo2, bool uhs, b
     const uint32_t power = cmdBuf[7] | static_cast<uint32_t>(cmdBuf[6]) << 8;
     const char *limit = "";
     uint32_t ddr200Window = 0;
-    if (lowVoltage && ddr200Allowed && (cmdSystem & (1u << kDdr200CmdSys)) && (r32(CAPABILITIES_HI) & 4)) {
+    // The T210 reports no DDR50 in CAPABILITIES_HI, and hekate runs DDR200 in its DDR50 host mode all the same: the card's
+    // CMD6 answer and the tuning window decide.
+    const bool cardDdr200 = (cmdSystem & (1u << kDdr200CmdSys)) != 0u;
+    if (lowVoltage && ddr200Allowed && cardDdr200) {
         if (switchFunction(true, 3, power & 2 ? 1 : 0)) {
             limit = ", power limit unchanged";
         } else {
@@ -6381,6 +6384,12 @@ bool NativeSwitchBlock::reinitialize(uint32_t baseKHz, uint8_t ldo2, bool uhs, b
                 }
             }
         }
+    }
+    if (ddr200Allowed && !ddr200 && !resume) {
+        IOLog("SwitchSD: no DDR200 (card %s it, command systems 0x%04x, bus at %s V; last CMD6 gave function %u at "
+              "%u mA)\n",
+              cardDdr200 ? "lists" : "does not list", cmdSystem, lowVoltage ? "1.8" : "3.3", (cmdBuf[16] >> 4) & 0xfu,
+              static_cast<uint32_t>(cmdBuf[0]) << 8 | cmdBuf[1]);
     }
     if (!tuned && lowVoltage && (access & 1u << UHS_SDR104)) {
         // hekate: 1.44 W power limit when offered (its result is not checked there either: the card
