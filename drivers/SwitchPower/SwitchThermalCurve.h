@@ -16,8 +16,19 @@ struct Profile {
     int32_t budgetSkin;     // the estimate at which SwitchPowerBudget starts slowing the CPU and GPU
 };
 
+// The fan's lowest drive while the battery is warm. iOS 27's model of the case is 0.88 of the battery's temperature
+// (CONTRACT.md 10) and it slows down from 43 C of it, long before the SoC's curve asks for more air.
+constexpr unsigned kBatterySteps = 2;
+
+struct BatteryFan {
+    int32_t trip[kBatterySteps];  // m C, 0 = unused
+    uint16_t pwm[kBatterySteps];
+    int32_t hysteresis;
+};
+
 struct Board {
-    Profile profiles[2];       // docked, handheld
+    Profile profiles[2];  // docked, handheld
+    BatteryFan battery;
     uint8_t remoteOffset[2];   // TMP451 0x11/0x12, on the SoC diode's reading
     uint8_t remoteThermLimit;  // C, at the TMP451's THERM pin
 };
@@ -40,6 +51,7 @@ constexpr Board kAula = {
       {0, 2000, 3900, 2900, 0, 0, 1000, 0, 0, 0},
       {0, 0, 51, 51, 76, 128, 255, 255, 255, 255},
       46000}},
+    {{0, 0}, {0, 0}, 0},
     {0xf3, 0x80},
     99,
 };
@@ -58,9 +70,10 @@ constexpr Board kIcosa = {
       {5464, 174190},
       {5817, 129580},
       {0, 36000, 40000, 43000, 48000, 53000, 58000, 60000, 90000, 100000},
-      {0, 2000, 3900, 2900, 0, 4900, 0, 0, 0, 0},
+      {0, 2000, 3900, 2900, 2000, 4900, 0, 0, 0, 0},
       {0, 0, 51, 51, 102, 153, 204, 255, 255, 255},
       58000}},
+    {{38000, 41000}, {102, 153}, 1500},
     {0, 0},
     96,
 };
@@ -91,6 +104,20 @@ inline unsigned stepFanLevel(const Profile &profile, unsigned level, int estimat
     while (level > 0 && estimate < profile.trip[level] - profile.hysteresis[level])
         --level;
     return level;
+}
+
+inline unsigned stepBatteryFan(const BatteryFan &fan, unsigned step, int milliC)
+{
+    while (step < kBatterySteps && fan.trip[step] && milliC >= fan.trip[step])
+        ++step;
+    while (step > 0 && milliC < fan.trip[step - 1] - fan.hysteresis)
+        --step;
+    return step;
+}
+
+inline unsigned batteryDrive(const BatteryFan &fan, unsigned step)
+{
+    return step ? fan.pwm[step - 1] : 0;
 }
 
 inline void window(int milliC, int up, int down, uint8_t *high, uint8_t *low)

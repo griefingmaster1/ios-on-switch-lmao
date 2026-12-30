@@ -156,7 +156,7 @@ in RCM, since a plain reboot of an unpatched console starts Horizon instead of h
 Done: 1 to 3, the brightness of 4, 6, 8 and most of 9. On 30 November 2026 the test console booted iPadOS 17.7.11 to
 the Home Screen with the first-boot arguments; by 3 December the GPU (768 MHz), the CPU on the DFLL (1785 MHz), audio,
 Bluetooth, rotation and USB to a Mac work, booted with `-v switch-no-sleep switch-no-nvdec switch-no-wlan`. Wi-Fi
-came up on two cold boots out of two on 27 December. Open: the memory clock (7), sleep (10), Shut Down, which hangs at the end, an occasional
+came up on two cold boots out of two on 27 December. Shut Down ends in hekate. Open: an occasional
 freeze of the DFLL's closed loop (then `switch-no-dfll`), USB host mode and the audio squeal of phase 9. The
 first boot and a reboot went through on 27 December with the fix for the unretired boot screen frames
 (`completionLook`): backboardd held 143 MB where it had reached 7 GB. On 28 December a release kernel
@@ -170,7 +170,10 @@ Screen icons still slide about 8 px and jump back, cause unknown: HW Test read t
 little for it to be the offset `SwitchMotionBias.h` learns. A turned video in a small window (1080p into 300x534) lost
 every frame for its whole 10 s on 28 December: a swap's memory admission and the change into landscape replaced each
 other's grant every frame. Fixed in `SwitchDisplayBandwidthDisplay.h`, not booted yet. Shift and 123 on the
-keyboard stall the app's main thread for 0.5 to 0.6 s: about 200 keys at 2.7 ms each. NVDEC decoded every HW Test codec up to 4K in a debug build on 27 December, then
+keyboard stalled the app's main thread for 0.4 to 0.6 s. In a recording most of that was a split keyboard transition
+the 10.2-inch iPad's layout class starts at every change; fixed in `ui_scale_sites_24B119.h` (TextInputUI
+`supportsSplitStyle`), not booted yet. While charging, the battery passed 42 C with the fan at 51/256, and iOS throttled
+itself for the rest of the session. A warm battery now raises the fan (`SwitchThermalCurve.h`), not booted yet. NVDEC decoded every HW Test codec up to 4K in a debug build on 27 December, then
 failed eight 1080p and MPEG-2 cases later that day in a release build (NVDEC errors 0x08, 0x1b and 0x28 after 11 to 44
 good frames). The H.264 case passes with the CPU held at its boot clock (`switch-no-dfll`). NVDEC's queue takes 16 jobs
 and AVD needs 17 input buffers to cycle, but its ring stopped at 16: a CPU ahead of NVDEC wrote the next picture over

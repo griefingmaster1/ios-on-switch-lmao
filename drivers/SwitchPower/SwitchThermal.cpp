@@ -466,6 +466,7 @@ class SwitchThermal : public IOService {
     volatile uint8_t *fuse = nullptr, *apbMisc = nullptr;
     const Profile *profile = &kBoard.profiles[1];
     unsigned level = 0, drive = ~0u;
+    unsigned batteryStep = 0;
     switch_burst_window alertBurst = {};
     uint64_t tachLastOkNs = 0;
     bool alertArmed = false, tachArmed = false, fanStalled = false;
@@ -986,6 +987,13 @@ bool SwitchThermal::evaluate()
 #endif
     level = stepFanLevel(*profile, level, estimate);
     unsigned target = profile->pwm[level];
+    int battery = 0;
+    unsigned long long batteryAt = 0;
+    if (switch_battery_temperature(&battery, &batteryAt))
+        batteryStep = switch_thermal::stepBatteryFan(kBoard.battery, batteryStep, battery);
+    const unsigned batteryFloor = switch_thermal::batteryDrive(kBoard.battery, batteryStep);
+    if (target < batteryFloor)
+        target = batteryFloor;
     if (soc >= kCriticalMilliC) {
         target = kFullDrive;
         if (!reportedCritical)
@@ -2699,6 +2707,12 @@ extern "C" void switch_thermal_gpu_ready(void)
 extern "C" bool switch_power_is_docked(void)
 {
     return switch_power_docked(switch_displayport_connected(), switch_pd_dock_power(), switch_battery_power_in());
+}
+
+extern "C" void switch_thermal_battery_changed(void)
+{
+    if (SwitchThermal *thermal = __atomic_load_n(&gThermal, __ATOMIC_ACQUIRE))
+        thermal->dockChanged();
 }
 
 extern "C" void switch_thermal_dock_changed(void)

@@ -87,6 +87,7 @@ void switch_perf_set_low_latency_audio(bool on);
 void switch_perf_thermal_budget_khz(uint32_t max_khz);
 bool switch_power_is_docked(void);
 void switch_thermal_dock_changed(void);
+void switch_thermal_battery_changed(void);
 int switch_cltm_bridge_start(void);
 #if (defined(DEVELOPMENT) && DEVELOPMENT) || (defined(DEBUG) && DEBUG)
 struct switch_thermal_policy_snapshot {

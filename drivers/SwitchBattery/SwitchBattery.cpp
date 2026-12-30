@@ -469,6 +469,7 @@ void storeGauge(uint16_t qh, int avgMa, int nowMa, unsigned mv)
 void storeTemperature(bool good, int milliC)
 {
     const uint64_t before = __atomic_load_n(&gTempAt, __ATOMIC_RELAXED);
+    const bool changed = good && (!before || milliC != __atomic_load_n(&gTempMilliC, __ATOMIC_RELAXED));
     __atomic_store_n(&gTempGen, gTempGen + 1, __ATOMIC_RELAXED);
     __atomic_thread_fence(__ATOMIC_RELEASE);
     __atomic_store_n(&gTempMilliC, milliC, __ATOMIC_RELAXED);
@@ -476,6 +477,8 @@ void storeTemperature(bool good, int milliC)
     __atomic_store_n(&gTempGen, gTempGen + 1, __ATOMIC_RELEASE);
     if ((before == 0u) != !good)
         switch_sensors_note();
+    if (changed)
+        switch_thermal_battery_changed();
 }
 
 void formatCentiC(char *out, size_t size, int centi)

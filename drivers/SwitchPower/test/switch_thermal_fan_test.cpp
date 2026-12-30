@@ -70,6 +70,38 @@ TEST(SwitchThermalFan, TheFanIsNearFullBeforeTheBudgetSlowsAHandheldV1)
     EXPECT_LT(skin(p.soc, 72000), p.budgetSkin);
 }
 
+TEST(SwitchThermalFan, AWarmBatteryKeepsAV1sFanUp)
+{
+    using namespace switch_thermal;
+    const BatteryFan &fan = kIcosa.battery;
+    unsigned step = stepBatteryFan(fan, 0, 37999);
+    EXPECT_EQ(batteryDrive(fan, step), 0u);
+    step = stepBatteryFan(fan, step, 38000);
+    EXPECT_EQ(batteryDrive(fan, step), 102u);
+    step = stepBatteryFan(fan, step, 41000);
+    EXPECT_EQ(batteryDrive(fan, step), 153u);
+    step = stepBatteryFan(fan, step, 40000);
+    EXPECT_EQ(batteryDrive(fan, step), 153u);
+    step = stepBatteryFan(fan, step, 39000);
+    EXPECT_EQ(batteryDrive(fan, step), 102u);
+    EXPECT_EQ(stepBatteryFan(fan, step, 36000), 0u);
+
+    // The last step comes before iOS 27's model of the case (0.88 battery + 0.13 PCB - 0.22 C) slows it down at 43 C.
+    EXPECT_LT(fan.trip[1] * 88 / 100 + 52000 * 13 / 100 - 220, 43000);
+    EXPECT_EQ(stepBatteryFan(kAula.battery, 0, 60000), 0u);
+}
+
+TEST(SwitchThermalFan, AV1sHandheldFanDoesNotFlapAtItsSecondSpeed)
+{
+    using namespace switch_thermal;
+    const Profile &p = kIcosa.profiles[1];
+    unsigned level = stepFanLevel(p, 0, 48039);
+    EXPECT_EQ(p.pwm[level], 102u);
+    level = stepFanLevel(p, level, 47868);
+    EXPECT_EQ(p.pwm[level], 102u);
+    EXPECT_EQ(p.pwm[stepFanLevel(p, level, 45900)], 51u);
+}
+
 TEST(SwitchThermalFan, LimitCacheSkipsUnchangedWritesAndInvalidates)
 {
     switch_thermal::LimitCache cache;
@@ -94,6 +126,9 @@ TEST(SwitchThermalSource, SkipsUnchangedLimitsAndGatesFanLogs)
     const std::string eval = Body(thermal, "bool SwitchThermal::evaluate()");
     EXPECT_THAT(eval, HasSubstr("if (announced && target != drive && !reportedCritical)"));
     EXPECT_THAT(eval, HasSubstr("#if DEVELOPMENT || DEBUG"));
+    EXPECT_THAT(eval, HasSubstr("if (target < batteryFloor)\n        target = batteryFloor;"));
+    EXPECT_THAT(Body(SourceText("../../SwitchBattery/SwitchBattery.cpp"), "void storeTemperature("),
+                HasSubstr("switch_thermal_battery_changed();"));
 
     EXPECT_THAT(thermal, HasSubstr("{RemoteOffsetHigh, kBoard.remoteOffset[0]}"));
     EXPECT_THAT(thermal, HasSubstr("{RemoteOffsetLow, kBoard.remoteOffset[1]}"));

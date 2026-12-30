@@ -191,6 +191,7 @@ host_library(
         "switch_thermal_fan_test",
         [SP + "SwitchThermalCurve.h"],
         [
+            "//drivers/SwitchBattery:SwitchBattery.cpp",
             SP + "SwitchSensors.cpp",
             SP + "SwitchThermal.cpp",
         ],

@@ -48,6 +48,9 @@ extern "C" void switch_sensors_note(void)
 extern "C" void switch_thermal_dock_changed(void)
 {}
 
+extern "C" void switch_thermal_battery_changed(void)
+{}
+
 static std::vector<unsigned> gWakeEvents;
 
 // AppleKeyStore's per-console digest (AKSDeviceKey.cpp): a fixed one, so the serial is checked against a known value.
