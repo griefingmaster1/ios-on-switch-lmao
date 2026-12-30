@@ -5843,6 +5843,14 @@ a64x_vm_map_alloc_jit_slab(vm_map_t map, vm_map_offset_t pc, vm_map_size_t size,
 	if (obj == VM_OBJECT_NULL) {
 		return KERN_RESOURCE_SHORTAGE;
 	}
+	/*
+	 * Both maps must stay on this one object: wiring a mapping of a COPY_SYMMETRIC object that has a second
+	 * reference moves that mapping to a shadow, and the user would run the zero-filled original.
+	 */
+	vm_object_lock(obj);
+	obj->copy_strategy = MEMORY_OBJECT_COPY_NONE;
+	VM_OBJECT_SET_TRUE_SHARE(obj, TRUE);
+	vm_object_unlock(obj);
 	/* Two refs: one transferred to kernel_map, one to user map. */
 	vm_object_reference(obj);
 

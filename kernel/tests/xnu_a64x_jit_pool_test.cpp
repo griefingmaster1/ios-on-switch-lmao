@@ -124,6 +124,11 @@ TEST(XnuA64xJitPoolSource, KernelInvariantsHold)
     ASSERT_FALSE(alloc_fn.empty());
     EXPECT_THAT(alloc_fn, HasSubstr("VM_MAP_KERNEL_FLAGS_DATA_SHARED_ANYWHERE("));
     EXPECT_EQ(alloc_fn.find("VM_MAP_KERNEL_FLAGS_ANYWHERE("), std::string::npos);
+    // Wiring shadows a COPY_SYMMETRIC object with two references, so the stubs would land where the user never looks.
+    const size_t shared_pos = alloc_fn.find("obj->copy_strategy = MEMORY_OBJECT_COPY_NONE;");
+    ASSERT_NE(shared_pos, std::string::npos);
+    EXPECT_LT(shared_pos, alloc_fn.find("vm_object_reference(obj);"));
+    EXPECT_LT(shared_pos, alloc_fn.find("vm_map_enter(kernel_map"));
     EXPECT_THAT(alloc_fn, HasSubstr("VM_PROT_READ | VM_PROT_EXECUTE, VM_PROT_READ | VM_PROT_EXECUTE"));
     EXPECT_THAT(alloc_fn, HasSubstr("vmkf_keep_map_ilocked = true"));
     EXPECT_THAT(alloc_fn, HasSubstr("entry->vme_resilient_codesign = TRUE"));
