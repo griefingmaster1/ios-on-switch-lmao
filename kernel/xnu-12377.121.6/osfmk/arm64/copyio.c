@@ -28,6 +28,7 @@
 
 #include <arm/cpu_data_internal.h>
 #include <arm/misc_protos.h>
+#include <kern/startup.h>
 #include <kern/thread.h>
 #include <kern/zalloc_internal.h>
 #include <sys/errno.h>
@@ -439,16 +440,6 @@ extern unsigned int a64x_classify(uint32_t w);
 extern bool a64x_rewrite1(uint32_t w, uint32_t *out);
 
 static bool
-a64x_entry_is_rx_jit(vm_map_t map, user_addr_t addr)
-{
-	vm_map_entry_t entry = vm_map_store_lookup_entry(map, addr, false);
-	return entry != VM_MAP_ENTRY_NULL && entry != vm_map_to_entry(map) &&
-	       entry->vme_start <= addr && addr < entry->vme_end && entry->used_for_jit &&
-	       !entry->vme_resilient_codesign && (entry->protection & VM_PROT_EXECUTE) &&
-	       !(entry->protection & VM_PROT_WRITE);
-}
-
-static bool
 a64x_entry_is_stub_slab(vm_map_t map, user_addr_t addr)
 {
 	vm_map_entry_t entry = vm_map_store_lookup_entry(map, addr, false);
@@ -458,6 +449,9 @@ a64x_entry_is_stub_slab(vm_map_t map, user_addr_t addr)
 	       !(entry->max_protection & VM_PROT_WRITE);
 }
 
+/* Leaves unsupported instructions of JIT code trapping, to tell a bad patch from another WebKit failure. */
+static TUNABLE(bool, switch_no_jit_patch, "switch-no-jit-patch", false);
+
 /*
  * Separated-W^X MAP_JIT pages (e.g. JSC on Cortex-A57 without APRR) are protected R-X/--X so EL0-checked
  * _a64x_user_cas faults. Allow kernel ISA lowering only for exact a64x_rewrite1() replacements or a B
@@ -466,7 +460,7 @@ a64x_entry_is_stub_slab(vm_map_t map, user_addr_t addr)
 static int
 a64x_cas_jit_rx(vm_map_t map, user_addr_t user_addr, uint32_t expected, uint32_t desired, uint64_t *old)
 {
-	if (map == VM_MAP_NULL || map->pmap == PMAP_NULL || !map->pmap->user_cache_maintenance_trap ||
+	if (switch_no_jit_patch || map == VM_MAP_NULL || map->pmap == PMAP_NULL || !map->pmap->user_cache_maintenance_trap ||
 	    vm_map_is_sealed(map) || (user_addr & 3u) != 0) {
 		return EFAULT;
 	}
@@ -498,38 +492,21 @@ a64x_cas_jit_rx(vm_map_t map, user_addr_t user_addr, uint32_t expected, uint32_t
 		is_stub_branch = true;
 	}
 
-	vm_map_ilk_lock_shared(map);
-	bool valid = a64x_entry_is_rx_jit(map, user_addr) && (!is_stub_branch || a64x_entry_is_stub_slab(map, stub_va));
-	vm_map_ilk_unlock_shared(map);
-	if (!valid) {
-		return EFAULT;
-	}
-
-	vm_map_offset_t pg = vm_map_trunc_page(user_addr, VM_MAP_PAGE_MASK(map));
-	vm_map_offset_t pg_end = pg + VM_MAP_PAGE_SIZE(map);
-	if (vm_map_wire_kernel(map, pg, pg_end, VM_PROT_EXECUTE, VM_KERN_MEMORY_OSFMK, FALSE) != KERN_SUCCESS) {
-		return EFAULT;
-	}
-
-	int result = EFAULT;
-	vm_map_ilk_lock_shared(map);
-	if (a64x_entry_is_rx_jit(map, user_addr) && (!is_stub_branch || a64x_entry_is_stub_slab(map, stub_va))) {
-		pmap_paddr_t pa = pmap_find_pa(map->pmap, user_addr);
-		if (pa != 0 && pmap_valid_page((ppnum_t)atop(pa))) {
-			vm_offset_t kva = phystokv(pa);
-			uint32_t cur = expected;
-			__atomic_compare_exchange_n((uint32_t *)kva, &cur, desired, false,
-			    __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
-			*old = cur;
-			if (cur == expected) {
-				flush_dcache(kva, sizeof(uint32_t), FALSE);
-			}
-			result = 0;
+	if (is_stub_branch) {
+		vm_map_ilk_lock_shared(map);
+		bool valid = a64x_entry_is_stub_slab(map, stub_va);
+		vm_map_ilk_unlock_shared(map);
+		if (!valid) {
+			return EFAULT;
 		}
 	}
-	vm_map_ilk_unlock_shared(map);
-	(void)vm_map_unwire(map, pg, pg_end, FALSE);
-	return result;
+
+	uint32_t cur = 0;
+	if (a64x_vm_map_cas_rx_jit(map, user_addr, expected, desired, &cur) != KERN_SUCCESS) {
+		return EFAULT;
+	}
+	*old = cur;
+	return 0;
 }
 
 /* LD<op>/SWP emulation: op 0 add, 1 clr, 2 eor, 3 set, 4 smax, 5 smin, 6 umax, 7 umin, 8 swp; acquire+release */

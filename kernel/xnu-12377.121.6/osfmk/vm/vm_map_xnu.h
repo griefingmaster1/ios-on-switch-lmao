@@ -1457,6 +1457,8 @@ extern bool a64x_vm_map_install_jit_pool(vm_map_t map, struct a64x_jit_pool *poo
     struct a64x_jit_pool **existing_out);
 extern struct a64x_jit_pool *a64x_vm_map_take_jit_pool(vm_map_t map);
 extern void a64x_jit_pool_destroy(vm_map_t map);
+extern kern_return_t a64x_vm_map_cas_rx_jit(vm_map_t map, vm_map_offset_t va, uint32_t expected, uint32_t desired,
+    uint32_t *old_out);
 extern kern_return_t a64x_vm_map_enter_aot_text(vm_map_t map, vm_map_offset_t va, vm_map_size_t size,
     memory_object_control_t control);
 #endif

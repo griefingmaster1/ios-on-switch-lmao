@@ -133,4 +133,26 @@ TEST(XnuA64xJitPoolSource, KernelInvariantsHold)
     EXPECT_THAT(switch_ios::test::Body(copyio, "a64x_pc_is_jit("), HasSubstr("entry->max_protection & VM_PROT_WRITE"));
 }
 
+TEST(XnuA64xJitPoolSource, PatchingNeverWiresExecutableMemory)
+{
+    // vm_map_wire_preflight refuses executable entries on iOS, so a patch that wires its page fails every time and the
+    // instruction traps on every execution.
+    const std::string vm_map = switch_ios::test::SourceText("../xnu-12377.121.6/osfmk/vm/vm_map.c");
+    const std::string copyio = switch_ios::test::SourceText("../xnu-12377.121.6/osfmk/arm64/copyio.c");
+    const std::string caller = switch_ios::test::Body(copyio, "a64x_cas_jit_rx(");
+    const std::string patch = switch_ios::test::Body(vm_map, "a64x_vm_map_cas_rx_jit(");
+    ASSERT_FALSE(caller.empty());
+    ASSERT_FALSE(patch.empty());
+    EXPECT_THAT(caller, HasSubstr("a64x_vm_map_cas_rx_jit("));
+    EXPECT_EQ(caller.find("vm_map_wire"), std::string::npos);
+    EXPECT_EQ(patch.find("vm_map_wire"), std::string::npos);
+
+    EXPECT_THAT(patch, HasSubstr("!entry->used_for_jit"));
+    EXPECT_THAT(patch, HasSubstr("entry->vme_resilient_codesign"));
+    EXPECT_THAT(patch, HasSubstr("entry->needs_copy"));
+    EXPECT_THAT(patch, HasSubstr("object->vo_copy == VM_OBJECT_NULL"));
+    EXPECT_THAT(patch, HasSubstr("SET_PAGE_DIRTY(m, FALSE)"));
+    EXPECT_LT(patch.find("vm_object_lock(object)"), patch.find("vm_page_lookup("));
+}
+
 }  // namespace

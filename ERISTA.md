@@ -81,6 +81,7 @@ New since the hardware runs, and untested on a T210: GPU rail gating at idle, th
 display surfaces, and the DFLL's exit, which now parks the CPU on `pll_p_out4` (the occasional freeze may be that bug).
 If a boot that used to work fails, try `switch-no-a57-tune`, `switch-no-gpu-compression`, `switch-no-tiled-cache` and
 `switch-no-cde` before digging further. If part of an app stays black, `switch-no-planes` makes the GPU draw every layer.
+If Safari crashes on iOS 27, `switch-no-jit-patch` stops the kernel from patching its JavaScript code.
 
 Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped

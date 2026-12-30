@@ -5930,6 +5930,52 @@ a64x_vm_map_take_jit_pool(vm_map_t map)
 	return os_atomic_xchg(&map->a64x_jit_pool, NULL, acq_rel);
 }
 
+/*
+ * Compare-and-swap of one word of a MAP_JIT page mapped R-X. The page is held by its object's lock: iOS refuses to
+ * wire an executable entry (vm_map_wire_preflight). A page that is not resident in the entry's own object, or that a
+ * copy still needs, is left alone, and the caller emulates the instruction instead.
+ */
+kern_return_t
+a64x_vm_map_cas_rx_jit(vm_map_t map, vm_map_offset_t va, uint32_t expected, uint32_t desired, uint32_t *old_out)
+{
+	VM_MAP_FIND_LOCK_CTX_DECLARE(ctx);
+	kern_return_t kr = vm_map_find_entry_sh_locked(ctx, &map, va, VMRL_FIND_SH_DEFAULT);
+	if (kr != KERN_SUCCESS) {
+		return kr;
+	}
+
+	vm_map_entry_t entry = ctx->vmlc_vme;
+	if (entry->is_sub_map || !entry->used_for_jit || entry->vme_resilient_codesign || entry->needs_copy ||
+	    !(entry->protection & VM_PROT_EXECUTE) || (entry->protection & VM_PROT_WRITE) ||
+	    VME_OBJECT(entry) == VM_OBJECT_NULL) {
+		vm_map_found_entry_sh_unlock(ctx, &map);
+		return KERN_PROTECTION_FAILURE;
+	}
+
+	vm_object_t object = VME_OBJECT(entry);
+	vm_object_offset_t offset = va - entry->vme_start + VME_OFFSET(entry);
+	vm_object_lock(object);
+	vm_map_found_entry_sh_unlock(ctx, &map);
+
+	kr = KERN_FAILURE;
+	vm_page_t m = object->vo_copy == VM_OBJECT_NULL ?
+	    vm_page_lookup(object, vm_object_trunc_page(offset)) : VM_PAGE_NULL;
+	if (m != VM_PAGE_NULL && !m->vmp_busy && !m->vmp_cleaning &&
+	    !(m->vmp_unusual && (VMP_ERROR_GET(m) || m->vmp_restart || vm_page_is_private(m) || m->vmp_absent)) &&
+	    !vm_page_is_fictitious(m)) {
+		vm_offset_t kva = phystokv((pmap_paddr_t)ptoa(VM_PAGE_GET_PHYS_PAGE(m))) + (vm_offset_t)(offset & PAGE_MASK);
+		uint32_t cur = expected;
+		if (__atomic_compare_exchange_n((uint32_t *)kva, &cur, desired, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+			SET_PAGE_DIRTY(m, FALSE);
+			flush_dcache(kva, sizeof(uint32_t), FALSE);
+		}
+		*old_out = cur;
+		kr = KERN_SUCCESS;
+	}
+	vm_object_unlock(object);
+	return kr;
+}
+
 kern_return_t
 a64x_vm_map_enter_aot_text(vm_map_t map, vm_map_offset_t va, vm_map_size_t size,
     memory_object_control_t control)
