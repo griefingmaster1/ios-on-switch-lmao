@@ -411,6 +411,7 @@ class SwitchJoyConRail : public IOService {
         uint64_t rxTime;
         uint32_t interrupts, lineErrors, fastErrors, breaks;
         bool stuck, fast;
+        uint32_t stuckIir, stuckIer;
 
         // Framing state owned by primary IRQ filter (mutated under hwLock).
         uint32_t frameLength, frameTotal;
@@ -823,6 +824,8 @@ bool SwitchJoyConRail::filter(Side &s)
         if (iir & 1u)
             break;
         if (rounds == 64) {
+            s.stuckIir = iir;
+            s.stuckIer = s.ier;
             s.ier = 0;
             wr(s, IER, 0);
             __atomic_store_n(&s.stuck, true, __ATOMIC_RELEASE);
@@ -838,11 +841,10 @@ bool SwitchJoyConRail::filter(Side &s)
             break;
         default:
             if (__atomic_load_n(&s.dmaOn, __ATOMIC_ACQUIRE)) {
-                if (!dmaRx) {
-                    // Tegra UART erratum: pulse RDI before clearing RX sources to acknowledge EORD.
-                    wr(s, IER, s.ier | IER_RDI);
-                    wr(s, IER, s.ier & ~(IER_RX | IER_EORD));
-                }
+                // Tegra UART erratum: pulse RDI before clearing RX sources to acknowledge EORD. Every round, as L4T's
+                // tegra_uart_isr: a cause latched between the two writes stays pending until the next pulse.
+                wr(s, IER, s.ier | IER_RDI);
+                wr(s, IER, s.ier & ~(IER_RX | IER_EORD));
                 dmaRx = true;
                 if (((iir >> 1) & 7u) == 3u)
                     (void)readLsrLocked(s);
@@ -1155,13 +1157,15 @@ void SwitchJoyConRail::uartAction(OSObject *owner, IOInterruptEventSource *sende
         return;
     if (__atomic_load_n(&s->stuck, __ATOMIC_ACQUIRE)) {
         const IOInterruptState irqState = IOSimpleLockLockDisableInterrupt(s->hwLock);
-        const uint32_t iir = rd(*s, IIR_FCR);
         const uint32_t lsr = readLsrLocked(*s);
+        const uint32_t txPos = s->txPosition;
+        const uint32_t txLen = s->txLength;
         IOSimpleLockUnlockEnableInterrupt(s->hwLock, irqState);
         char gic[160];
         switch_interrupt_describe(s->cfg->intid, gic, sizeof(gic));
-        panic("SwitchJoyCon: UART-%c interrupt stuck (INTID %u): IIR %#x LSR %#x, %s", s->cfg->uart, s->cfg->intid, iir,
-              lsr, gic);
+        panic("SwitchJoyCon: UART-%c interrupt stuck (INTID %u): IIR %#x IER %#x, then LSR %#x, tx %u/%u, DMA %d, %s",
+              s->cfg->uart, s->cfg->intid, s->stuckIir, s->stuckIer, lsr, txPos, txLen,
+              __atomic_load_n(&s->dmaOn, __ATOMIC_ACQUIRE), gic);
     }
     if (__atomic_load_n(&s->dmaOverrun, __ATOMIC_ACQUIRE)) {
         char dma[320];

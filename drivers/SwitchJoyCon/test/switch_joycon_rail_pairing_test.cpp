@@ -40,6 +40,15 @@ TEST(SwitchJoyConRailPairing, ThePairingOpensTheSession)
                 HasSubstr("if (cmd == kCmdInitRet && packet[6] == kInitHidDisconnect)\n            detach(s);"));
 }
 
+TEST(SwitchJoyConRailInterrupt, EveryReceiveCauseByDmaIsAcknowledged)
+{
+    const std::string filter = Body(SourceText("../SwitchJoyConRail.cpp"), "bool SwitchJoyConRail::filter(");
+    EXPECT_THAT(filter, HasSubstr("wr(s, IER, s.ier | IER_RDI);\n                wr(s, IER, s.ier & ~(IER_RX | "
+                                  "IER_EORD));\n                dmaRx = true;"));
+    EXPECT_THAT(filter, Not(HasSubstr("if (!dmaRx)")));
+    EXPECT_THAT(filter, HasSubstr("s.stuckIir = iir;"));
+}
+
 TEST(SwitchJoyConRailPairing, EverySessionSendsHorizonsAttachSequence)
 {
     const std::string rail = SourceText("../SwitchJoyConRail.cpp");
