@@ -11,7 +11,7 @@
 	<key>UserName</key>
 	<string>root</string>
 	<key>ProcessType</key>
-	<string>Adaptive</string>
+	<string>Interactive</string>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>KeepAlive</key>

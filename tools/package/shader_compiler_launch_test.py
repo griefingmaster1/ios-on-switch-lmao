@@ -62,6 +62,19 @@ class Ios27(unittest.TestCase):
         self.assertIs(self.plist['RunAtLoad'], True)
         self.assertEqual(self.plist['KeepAlive'], {'SuccessfulExit': False})
 
+    def test_the_compiler_is_not_held_in_the_background(self):
+        self.assertEqual(self.plist['ProcessType'], 'Interactive')
+
+    def test_an_adaptive_daemon_has_a_mach_service_to_be_boosted_through(self):
+        # xnu keeps an Adaptive daemon DARWIN_BG (lowest priority, throttled I/O, over its threads' own QoS) until a
+        # message to its launchd port boosts it. A daemon that takes its work from a user client is never boosted.
+        for entry in json.loads(MANIFEST.read_text())['files']:
+            if '/LaunchDaemons/' not in entry['path'] or not Path(entry.get('source') or '').is_file():
+                continue
+            daemon = plistlib.loads(Path(entry['source']).read_bytes())
+            if daemon.get('ProcessType') == 'Adaptive':
+                self.assertTrue(daemon.get('MachServices'), entry['source'])
+
     def test_the_overlay_names_the_compiler_in_the_daemon_override_alone(self):
         self.assertEqual(list(self.jetsam), ['Version4'])
         self.assertEqual(list(self.jetsam['Version4']), ['Daemon'])
@@ -117,6 +130,11 @@ class Ios17(unittest.TestCase):
         )
         self.assertIn('static const short kInactiveLimitFatal = 0x08;', source)
         self.assertLess(call.start(), source.index('posix_spawn(&pid, kShaderCompiler'))
+
+    def test_the_bluetool_stand_in_spawns_it_interactive(self):
+        source = BLUETOOL.read_text()
+        self.assertIn('posix_spawnattr_setprocesstype_np(&attributes, kDaemonInteractive)', source)
+        self.assertIn('static const int kDaemonInteractive = 0x400;', source)
 
 
 if __name__ == '__main__':
