@@ -411,7 +411,7 @@ class SwitchJoyConRail : public IOService {
         uint64_t rxTime;
         uint32_t interrupts, lineErrors, fastErrors, breaks;
         bool stuck, fast;
-        uint32_t stuckIir, stuckIer;
+        uint32_t stuckIir, stuckIer, stuckLsr;
 
         // Framing state owned by primary IRQ filter (mutated under hwLock).
         uint32_t frameLength, frameTotal;
@@ -640,6 +640,8 @@ class SwitchJoyConRail : public IOService {
     static bool filter(Side &s);
     static void fillTx(Side &s);
     static bool drainRx(Side &s);
+    static void clearEmptyTimeout(Side &s);
+    void recoverStuck(Side &s);
     static void countLineStatus(Side &s, uint32_t lsr);
     static void frameByte(Side &s, uint8_t byte);
     static bool takeDma(Side &s);
@@ -826,6 +828,7 @@ bool SwitchJoyConRail::filter(Side &s)
         if (rounds == 64) {
             s.stuckIir = iir;
             s.stuckIer = s.ier;
+            s.stuckLsr = readLsrLocked(s);
             s.ier = 0;
             wr(s, IER, 0);
             __atomic_store_n(&s.stuck, true, __ATOMIC_RELEASE);
@@ -850,7 +853,14 @@ bool SwitchJoyConRail::filter(Side &s)
                     (void)readLsrLocked(s);
                 break;
             }
-            idle |= ((iir >> 1) & 7u) == 6u;
+            if (((iir >> 1) & 7u) == 6u) {
+                idle = true;
+                if (!drainRx(s))
+                    clearEmptyTimeout(s);
+                else
+                    got = true;
+                break;
+            }
             got |= drainRx(s);
             break;
         }
@@ -928,6 +938,18 @@ void SwitchJoyConRail::countLineStatus(Side &s, uint32_t lsr)
     if (lsr & LSR_BI)
         __atomic_store_n(&s.breaks, s.breaks + 1u, __ATOMIC_RELAXED);
     s.frameLength = 0;
+}
+
+// A receive timeout can stay raised over an empty FIFO, where no byte is left whose read would clear it. The read is Linux
+// dw8250_handle_irq's; the IER pulse is the acknowledgement Tegra's own latched receive causes need.
+void SwitchJoyConRail::clearEmptyTimeout(Side &s)
+{
+    if (readLsrLocked(s) & (LSR_DR | LSR_BI))
+        return;
+    (void)rd(s, RBR_THR);
+    wr(s, IER, s.ier | IER_RDI);
+    wr(s, IER, s.ier & ~(IER_RX | IER_EORD));
+    wr(s, IER, s.ier);
 }
 
 bool SwitchJoyConRail::drainRx(Side &s)
@@ -1149,6 +1171,21 @@ void SwitchJoyConRail::finishDmaFailure(Side &s, const char *why)
           s.cfg->uart, why, dma);
 }
 
+// The filter left the UART masked. Detection configures it from reset and handshakes a seated Joy-Con again.
+void SwitchJoyConRail::recoverStuck(Side &s)
+{
+    char gic[160];
+    switch_interrupt_describe(s.cfg->intid, gic, sizeof(gic));
+    IOLog("SwitchJoyCon: UART-%c interrupt stuck (INTID %u): IIR %#x IER %#x LSR %#x, tx %u/%u, DMA %d, %s; "
+          "restarting the rail\n",
+          s.cfg->uart, s.cfg->intid, s.stuckIir, s.stuckIer, s.stuckLsr, s.txPosition, s.txLength,
+          __atomic_load_n(&s.dmaOn, __ATOMIC_ACQUIRE), gic);
+    __atomic_store_n(&s.stuck, false, __ATOMIC_RELEASE);
+    const Phase phase = loadPhase(s);
+    if (phase != kSuspended && phase != kWaiting && phase != kSettling)
+        detach(s);
+}
+
 void SwitchJoyConRail::uartAction(OSObject *owner, IOInterruptEventSource *sender, int)
 {
     auto *self = static_cast<SwitchJoyConRail *>(owner);
@@ -1156,16 +1193,8 @@ void SwitchJoyConRail::uartAction(OSObject *owner, IOInterruptEventSource *sende
     if (!s)
         return;
     if (__atomic_load_n(&s->stuck, __ATOMIC_ACQUIRE)) {
-        const IOInterruptState irqState = IOSimpleLockLockDisableInterrupt(s->hwLock);
-        const uint32_t lsr = readLsrLocked(*s);
-        const uint32_t txPos = s->txPosition;
-        const uint32_t txLen = s->txLength;
-        IOSimpleLockUnlockEnableInterrupt(s->hwLock, irqState);
-        char gic[160];
-        switch_interrupt_describe(s->cfg->intid, gic, sizeof(gic));
-        panic("SwitchJoyCon: UART-%c interrupt stuck (INTID %u): IIR %#x IER %#x, then LSR %#x, tx %u/%u, DMA %d, %s",
-              s->cfg->uart, s->cfg->intid, s->stuckIir, s->stuckIer, lsr, txPos, txLen,
-              __atomic_load_n(&s->dmaOn, __ATOMIC_ACQUIRE), gic);
+        self->recoverStuck(*s);
+        return;
     }
     if (__atomic_load_n(&s->dmaOverrun, __ATOMIC_ACQUIRE)) {
         char dma[320];

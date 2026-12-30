@@ -49,6 +49,21 @@ TEST(SwitchJoyConRailInterrupt, EveryReceiveCauseByDmaIsAcknowledged)
     EXPECT_THAT(filter, HasSubstr("s.stuckIir = iir;"));
 }
 
+TEST(SwitchJoyConRailInterrupt, ATimeoutOverAnEmptyFifoIsClearedAndNeverPanics)
+{
+    const std::string rail = SourceText("../SwitchJoyConRail.cpp");
+    EXPECT_THAT(Body(rail, "bool SwitchJoyConRail::filter("),
+                HasSubstr("if (!drainRx(s))\n                    clearEmptyTimeout(s);"));
+    const std::string clear = Body(rail, "void SwitchJoyConRail::clearEmptyTimeout(");
+    EXPECT_THAT(clear,
+                HasSubstr("if (readLsrLocked(s) & (LSR_DR | LSR_BI))\n        return;\n    (void)rd(s, RBR_THR);"));
+    EXPECT_THAT(clear, HasSubstr("wr(s, IER, s.ier);"));
+    EXPECT_THAT(Body(rail, "void SwitchJoyConRail::uartAction("), HasSubstr("self->recoverStuck(*s);"));
+    const std::string recover = Body(rail, "void SwitchJoyConRail::recoverStuck(");
+    EXPECT_THAT(recover, Not(HasSubstr("panic(")));
+    EXPECT_THAT(recover, HasSubstr("detach(s);"));
+}
+
 TEST(SwitchJoyConRailPairing, EverySessionSendsHorizonsAttachSequence)
 {
     const std::string rail = SourceText("../SwitchJoyConRail.cpp");
@@ -195,7 +210,8 @@ TEST(SwitchJoyConRailLifecycle, DisplayOffSleepsLeftRailAndPollsRightFastEnoughF
     ASSERT_FALSE(displayPower.empty());
     EXPECT_THAT(displayPower, HasSubstr("sendSubcommand(*side, kSubHciState"));
     EXPECT_THAT(displayPower, HasSubstr("uartTemt(s)"));
-    EXPECT_LT(displayPower.find("sendSubcommand(*side, kSubHciState"), displayPower.rfind("SwitchJoyConRail::pause(*side);"));
+    EXPECT_LT(displayPower.find("sendSubcommand(*side, kSubHciState"),
+              displayPower.rfind("SwitchJoyConRail::pause(*side);"));
 
     const std::string suspend = Body(rail, "void SwitchJoyConRail::suspend()");
     EXPECT_THAT(suspend, HasSubstr("tegra_gpio_sample(s.cfg->txPin + 3"));
