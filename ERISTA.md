@@ -81,7 +81,8 @@ New since the hardware runs, and untested on a T210: GPU rail gating at idle, th
 display surfaces, and the DFLL's exit, which now parks the CPU on `pll_p_out4` (the occasional freeze may be that bug).
 If a boot that used to work fails, try `switch-no-a57-tune`, `switch-no-gpu-compression`, `switch-no-tiled-cache` and
 `switch-no-cde` before digging further. If part of an app stays black, `switch-no-planes` makes the GPU draw every layer.
-If Safari crashes on iOS 27, `switch-no-jit-patch` stops the kernel from patching its JavaScript code.
+If Safari crashes on iOS 27, `switch-no-jit-patch` stops the kernel from patching its JavaScript code. Until 30 December
+the replacement code went into a kernel-only copy of its page, so YouTube ran zeros and crashed.
 
 Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped
@@ -133,7 +134,8 @@ The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`S
 driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. It has
 since booted on a v1 at 199.68 MHz. A panic naming SwitchSD at boot, or I/O errors, means `switch-no-sd-uhs`.
 
-`switch-sd-ddr200` lets a card that lists DDR200 use it at the same 199.68 MHz clock. No v1 has run it. hekate's DDR200
+`switch-sd-ddr200` lets a card that lists DDR200 use it at the same 199.68 MHz clock. No v1 has run it: until 30 December
+the driver also asked the controller for DDR50, which no T210 reports, and stayed at SDR104. hekate's DDR200
 tuning is written for the X1 but is compiled out of its releases, so the T210's pad values are unproven in this mode. A
 card with no sampling window at boot goes back to SDR104, and so does one whose transfers keep failing.
 

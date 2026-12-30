@@ -88,10 +88,10 @@ differently. [ERISTA.md](ERISTA.md) has the technical details and every boot arg
 
 ### Works with problems
 
-- The keyboard can freeze briefly on Shift and 123.
+- The keyboard can still pause briefly on Shift and 123.
 - Scrolling, dragging apps and heavy animations stutter.
 - Web pages are slow to load and scroll.
-- Starting iOS takes about 90 seconds, and longer the first time.
+- Starting iOS takes 70 to 90 seconds, and longer the first time.
 - Home Screen icons can drift while the console lies flat.
 - The Lock Screen clock sometimes disappears.
 
@@ -109,11 +109,10 @@ The v1 has no built-in microphone. Bluetooth audio, headset microphones and dock
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
 - DDR200 card speeds
-- Shorter keyboard freezes
-- Faster JavaScript in Safari. If Safari crashes, add `switch-no-jit-patch`.
+- Faster JavaScript in Safari. It crashed YouTube until 30 December. If Safari still crashes, add
+  `switch-no-jit-patch`.
 - A fix for YouTube videos that never start
 - Shorter startup from the second boot on
-- A fan that speeds up when the battery gets warm
 - A fix for a crash in the Joy-Con driver
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
