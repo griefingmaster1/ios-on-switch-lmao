@@ -112,10 +112,12 @@ TEST(SdQueueSource, PickAndRaise)
     EXPECT_THAT(worker, HasSubstr("self->pipe.canRetractForTier0(self->tier0QueuedGen)"));
     EXPECT_THAT(worker, HasSubstr("self->requeueRetractedLocked(returned)"));
     const std::string cacheTurn = body("bool NativeSwitchBlock::tryCacheFlushTurnLocked(");
-    EXPECT_THAT(cacheTurn, HasSubstr("chainsSinceCacheFlush < kCacheFlushDeferChains"));
+    EXPECT_THAT(cacheTurn, HasSubstr("switchSdCacheFlushYields(urgent, queuedReads[0], lowerReads"));
     EXPECT_THAT(cacheTurn, HasSubstr("startFlushAsyncLocked()"));
     const std::string cacheStep = body("bool NativeSwitchBlock::flushCacheStep(");
     EXPECT_THAT(cacheStep, Not(HasSubstr("flushCache()")));
+    EXPECT_LT(Index(cacheStep, "switchSdCacheFlushBatchEnds("), Index(cacheStep, "finishCacheFlushRun(batch, i"));
+    EXPECT_THAT(cacheStep, HasSubstr("cacheHost->releaseFlushRuns(rest)"));
     const std::string cacheRun = body("bool NativeSwitchBlock::finishCacheFlushRun(");
     EXPECT_THAT(cacheRun, Not(HasSubstr("flushCache()")));
     const std::string promote = body("void NativeSwitchBlock::promote(");

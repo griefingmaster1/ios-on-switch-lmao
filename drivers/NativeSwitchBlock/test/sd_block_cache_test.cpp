@@ -965,4 +965,48 @@ TEST(SwitchBlockCacheTest, IngestCleanBlockWithDirectCopyAndFailureRollback)
     EXPECT_EQ(rig.cache.check(), nullptr);
 }
 
+// A writeback batch that ends early hands its unissued runs back (SwitchSdCacheHost::releaseFlushRuns).
+TEST(SwitchBlockCache, UnissuedRunsReturnToTheEpochAndFlushLater)
+{
+    TestRig rig(1, 1);
+    std::vector<uint8_t> want[4];
+    for (uint32_t i = 0; i < 4; ++i) {
+        want[i] = makeBlock(70 + i);
+        ASSERT_EQ(rig.cache.writeSectors(blockLba(10 * i), 8, want[i].data()), kWriteOk);
+    }
+    const uint64_t epoch = rig.cache.sealBarrierEpoch();
+    const std::vector<uint8_t> newer = makeBlock(99);
+
+    SwitchCacheFlushRun runs[4];
+    uint32_t slotIds[8];
+    SwitchCacheFlushBatch batch = {runs, 4, 0, slotIds, 8, 0, 0, false};
+    ASSERT_EQ(rig.cache.extractFlushRuns(&batch, 2048, 0), 4u);
+    ASSERT_EQ(rig.cache.writeSectors(blockLba(20), 8, newer.data()), kWriteOk);
+
+    SwitchCacheFlushBatch first = batch;
+    first.runCount = 1;
+    first.slotCount = runs[1].slotOffset;
+    EXPECT_FALSE(rig.cache.completeFlush(first, true));
+    SwitchCacheFlushBatch rest = batch;
+    rest.runs += 1;
+    rest.runCount -= 1;
+    rest.slots += runs[1].slotOffset;
+    rest.slotCount -= runs[1].slotOffset;
+    EXPECT_FALSE(rig.cache.completeFlush(rest, false));
+    EXPECT_EQ(rig.cache.flushingSlots(), 0u);
+    EXPECT_LT(rig.cache.flushedEpochId(), epoch);
+    EXPECT_EQ(rig.cache.check(), nullptr);
+
+    ASSERT_EQ(rig.cache.extractFlushRuns(&batch, 2048, 0), 3u);
+    for (uint32_t i = 0; i < 3; ++i) {
+        EXPECT_EQ(runs[i].lba512, blockLba(10 * (i + 1)));
+        EXPECT_EQ(memcmp(rig.cache.slotVa(batch.slots[i]), want[i + 1].data(), kSwitchCacheBlockBytes), 0);
+    }
+    EXPECT_TRUE(rig.cache.completeFlush(batch, true));
+    EXPECT_EQ(rig.cache.flushedEpochId(), epoch);
+    std::vector<uint8_t> out(kSwitchCacheBlockBytes);
+    ASSERT_TRUE(rig.cache.readSectors(blockLba(20), 8, out.data()));
+    EXPECT_EQ(out, newer);
+    EXPECT_EQ(rig.cache.check(), nullptr);
+}
 }  // namespace

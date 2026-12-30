@@ -284,4 +284,46 @@ TEST(SdPipeline, RetractsLowerPriorityPreparedReadOnlyOnNewTier0Read)
     EXPECT_FALSE(pipe.preparedPreemptible());
     EXPECT_FALSE(pipe.canRetractForTier0(11));
 }
+
+TEST(SdPipeline, CacheWritebackYieldsToEveryRead)
+{
+    constexpr uint64_t hold = kSwitchSdCacheFlushHoldNs;
+    // Tier 0: only an urgent writeback goes ahead, once every two chains.
+    EXPECT_TRUE(switchSdCacheFlushYields(false, 1, 0, 9, 2, 0));
+    EXPECT_TRUE(switchSdCacheFlushYields(true, 1, 0, 1, 2, 0));
+    EXPECT_FALSE(switchSdCacheFlushYields(true, 1, 0, 2, 2, 0));
+    // Lower tiers: a turn each time writeback has held the card long enough, urgent or not.
+    EXPECT_FALSE(switchSdCacheFlushYields(true, 0, 1, 0, 2, hold - 1));
+    EXPECT_TRUE(switchSdCacheFlushYields(true, 0, 1, 0, 2, hold));
+    EXPECT_TRUE(switchSdCacheFlushYields(false, 0, 1, 0, 2, hold));
+    EXPECT_FALSE(switchSdCacheFlushYields(true, 0, 0, 0, 2, 100 * hold));
+
+    EXPECT_FALSE(switchSdCacheFlushBatchEnds(false, hold - 1));
+    EXPECT_TRUE(switchSdCacheFlushBatchEnds(false, hold));
+    EXPECT_TRUE(switchSdCacheFlushBatchEnds(true, 0));
+}
+
+// 27 MiB of dirty cache written back in 1 MiB commands at 12 MB/s, with a tier-2 thread that always has one read queued.
+TEST(SdPipeline, ALowerTierReadIsNotHeldForAWholeCacheDrain)
+{
+    constexpr uint64_t writeNs = 87000000ULL;
+    constexpr uint64_t readNs = 600000ULL;
+    uint64_t now = 0, held = 0, queuedAt = 0, worstWait = 0;
+    unsigned reads = 0;
+    for (unsigned left = 27; left != 0;) {
+        if (switchSdCacheFlushYields(true, 0, 1, 0, 2, held)) {
+            now += readNs;
+            worstWait = now - queuedAt > worstWait ? now - queuedAt : worstWait;
+            queuedAt = now;
+            held = 0;
+            ++reads;
+        } else {
+            now += writeNs;
+            held += writeNs;
+            --left;
+        }
+    }
+    EXPECT_EQ(reads, 26u);
+    EXPECT_LT(worstWait, 100000000ULL);
+}
 }  // namespace

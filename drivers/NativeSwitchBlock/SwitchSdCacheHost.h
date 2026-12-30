@@ -21,6 +21,7 @@ constexpr uint32_t kSwitchSdCacheMaxFlushRuns = 32u;
 constexpr uint32_t kSwitchSdCacheUrgentBurstRuns = 4u;
 constexpr uint32_t kSwitchSdCacheMaxFlushSlots = 1024u;
 constexpr uint32_t kSwitchSdCacheBgFlushSlots = 256u;
+constexpr uint32_t kSwitchSdCacheRunMaxSectors = 2048u;  // one command: nothing preempts it
 constexpr uint32_t kSwitchSdCacheMaxDirectWrites = 32u;
 constexpr uint32_t kSwitchSdCacheDirtyCapPct = 85u;
 
@@ -503,8 +504,8 @@ public:
         outBatch->runCapacity = multiRun ? kSwitchSdCacheUrgentBurstRuns : 1u;
         outBatch->slots = flushSlots;
         outBatch->slotCapacity = multiRun ? kSwitchSdCacheMaxFlushSlots : kSwitchSdCacheBgFlushSlots;
-        const uint32_t capSect = outBatch->slotCapacity * kSwitchCacheBlockSectors;
-        const uint32_t maxSect = maxWriteSectors < capSect ? maxWriteSectors : capSect;
+        const uint32_t maxSect =
+            maxWriteSectors < kSwitchSdCacheRunMaxSectors ? maxWriteSectors : kSwitchSdCacheRunMaxSectors;
         const uint32_t runs = cache.extractFlushRuns(outBatch, maxSect, auSectors);
         syncAtomicsLocked();
         IOLockUnlock(lock);
@@ -535,6 +536,19 @@ public:
         }
         IOLockUnlock(lock);
         return fin;
+    }
+
+    // Extracted runs that were never issued go back to the dirty list. True if that emptied the epoch: every slot had
+    // been overwritten meanwhile.
+    bool releaseFlushRuns(const SwitchCacheFlushBatch &subBatch)
+    {
+        IOLockLock(lock);
+        const bool epochAdvanced = cache.completeFlush(subBatch, false);
+        if (epochAdvanced)
+            drainPendingDiscardsLocked();
+        syncAtomicsLocked();
+        IOLockUnlock(lock);
+        return epochAdvanced;
     }
 
     void noteCardFlushedAndWake(bool ok, uint64_t nowNs)

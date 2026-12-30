@@ -116,6 +116,10 @@ stall signposts count the main thread's instructions: 1.86 billion for the keybo
 keystrokes, at 250 to 550 million a second. The cores hold 1784 MHz with no throttling, so the main thread waits for
 much of that time. On what is not known. It is not shader compiles (Safari asked for no state the corpus lacks) nor a
 missing A57 setting. Memory was short: iOS was ending idle daemons, and 1.4 GB was wired.
+One suspect is the card. In all six HW Test reports from this console (U1 card) that ran `storage.mixed_ui`, one read
+waited 1.7 to 4.2 s while the driver drained its full 32 MiB host cache, because the drain only made way for tier-0
+reads. A waiting read of any tier now goes after 50 ms of it, and a batch stops when a tier-0 read arrives. This has not
+run on hardware, and no log ties the keyboard's stalls to it.
 
 The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`SwitchSdPads.h`). Until 27 December the
 driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. It has
