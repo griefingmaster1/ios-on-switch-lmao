@@ -1495,6 +1495,7 @@ TEST(XnuUiScaleSites24B119, OnlyHardwareAndCompatibilitySitesApplyAtScaleOne)
                                  name == "MediaControls centered Now Playing artwork for 6-row card" ||
                                  name == "ControlCenterUI skip per-frame paging velocity stretch and spread" ||
                                  name == "TextInputUI iPad keyboard layout class below 730 points" ||
+                                 name == "TextInputUI no split keyboard without a Home button" ||
                                  name == "SpotlightUI initial scene frame from display configuration" ||
                                  name == "SpringBoard windowed apps strip-hidden configuration cache" ||
                                  name == "SpringBoard switcher scroll event and anchor tracking" ||
@@ -2108,6 +2109,23 @@ TEST(XnuUiScaleSites24B119, LandscapeKeyboardKeepsTheSmallPadsShareOfTheScreen)
 
     constexpr double kSmallPadWidth = 810, kScreenWidth = 576;
     EXPECT_NEAR(Double(heights.patched) / kScreenWidth, 343.0 / kSmallPadWidth, 0.001);
+}
+
+TEST(XnuUiScaleSites24B119, TheKeyboardClassWePickNeverSplits)
+{
+    const switch_us_site *site = Named("TextInputUI no split keyboard without a Home button");
+    ASSERT_NE(site, nullptr);
+    EXPECT_TRUE(site->every_scale);
+    ASSERT_EQ(site->edits, 1u);
+
+    const switch_us_edit &answer = site->edit[0];
+    EXPECT_EQ(answer.kind, SWITCH_US_FIXED);
+    EXPECT_EQ(AddressOf(*site, answer, 0), 0x194558294u);
+    ASSERT_EQ(answer.at, 0u);
+    ASSERT_EQ(answer.size, 4u);
+    EXPECT_EQ(Word(answer.stock), 0x52800020u);    // mov w0, #1
+    EXPECT_EQ(Word(answer.patched), 0x52800000u);  // mov w0, #0
+    EXPECT_EQ(BranchTarget(AddressOf(*site, answer, 4), Word(answer.stock + 4)), 0x1945581b0u);
 }
 
 TEST(XnuUiScaleSites24B119, SpotlightInitialSceneFrameUsesDisplayConfigurationBounds)

@@ -941,6 +941,20 @@ static const struct switch_us_site switch_us_sites_24B119[] = {
 		},
 		"TextInputUI", "iPad keyboard layout class below 730 points", true, 0u,
 	},
+	{   /* .05: -[TUIKeyplane supportsSplitStyle] (0x194558188), layout class 2: the 10.2-inch iPad's keyboard always
+	     * splits, so -[TUIKeyplaneView setKeyplane:override:] runs a whole split transition, building every key twice,
+	     * at each shift or 123. UIKitCore (0x184e3dc20) refuses to split without a Home button, which the ADT says this
+	     * device lacks, so the class answers NO as the larger iPads' do. */
+		{ 0xeb, 0xe9, 0x84, 0x4d, 0xb6, 0x23, 0x35, 0xd3, 0x8c, 0x06, 0x66, 0x75, 0x35, 0x8c, 0x38, 0x16 },
+		0x194558000ULL, 0x4158000ULL, 0x0ULL, 1, 1,
+		{
+			/* 0x194558294: mov w0, #1 -> mov w0, #0; b 0x1945581b0 (the epilogue) */
+			{ 0x4158294ULL, 8, 0, 4, SWITCH_US_FIXED,
+			  { 0x20, 0x00, 0x80, 0x52, 0xc6, 0xff, 0xff, 0x17 },
+			  { 0x00, 0x00, 0x80, 0x52 } },
+		},
+		"TextInputUI", "no split keyboard without a Home button", true, 0u,
+	},
 	{   /* dyld_shared_cache_arm64e.69 of 24B119 (text 0x2b0400000, file 0): -[SPUISpotlightRemoteViewController
 	     * sceneSettingsFrameFromRect:] (0x2b397598c): CGRectZero prewarm reads [self displayConfiguration].bounds
 	     * (native portrait FBSSceneSettings.frame) instead of initialFittingSize (which is {0,0} while unattached). */
