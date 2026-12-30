@@ -14,6 +14,8 @@
 	<true/>
 	<key>com.apple.private.memorystatus</key>
 	<true/>
+	<key>com.apple.private.memoryinfo</key>
+	<true/>
 	<key>com.brunostjohn.switch.gpu-probes</key>
 	<true/>
 	<key>com.apple.private.security.container-required</key>

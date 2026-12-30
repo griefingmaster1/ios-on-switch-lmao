@@ -504,6 +504,7 @@ filegroup(
         ("ipi_probe", "cpu/switch_ipi_probe", "SwitchIPIProbe"),
         ("workloop_probe", "cpu/switch_workloop_probe", "SwitchWorkloopProbe"),
         ("shared_cache_probe", "system/switch_shared_cache_probe", "SwitchSharedCacheProbe"),
+        ("wired_probe", "system/switch_wired_probe", "SwitchWiredProbe"),
         ("a64x_probe", "a64x/switch_a64x_probe", "SwitchA64XProbe"),
     ]
 ]
@@ -1045,6 +1046,7 @@ hwtest_swift_library(
                 ":kit_shared",
                 ":sched_probe",
                 ":shared_cache_probe",
+                ":wired_probe",
                 ":workloop_probe",
                 "//apps/hwtest/dispatch:sync_handoff",
             ],

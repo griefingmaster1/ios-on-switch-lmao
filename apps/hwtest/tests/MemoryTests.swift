@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import HWTestCore
 import HWTestKit
+import SwitchWiredProbe
 import os
 
 /// The VM's page counts, jetsam's free-memory level and how much more this app may take before jetsam kills it.
@@ -37,6 +38,7 @@ struct MemoryTest: HWTest {
         metrics.set("memorystatus_level", level)
         metrics.set("app_headroom_mb", headroom)
         metrics.set("page_kb", Int(vm_kernel_page_size >> 10))
+        setWiredSites(&metrics)
         return .judged(
             [
                 ("jetsam's free-memory level above 10%", level > 10),
@@ -44,5 +46,27 @@ struct MemoryTest: HWTest {
                 ("wired and active memory counts are positive", wired > 0 && active > 0),
             ], metrics
         )
+    }
+
+    /// What the wired memory is for, largest first; a kernel that refuses the read leaves its error alone.
+    private func setWiredSites(_ metrics: inout Metrics) {
+        var probe = switch_wired_probe()
+        switch_wired_probe(&probe)
+        guard probe.error == KERN_SUCCESS else {
+            metrics.set("wired_sites_error", Int(probe.error))
+            return
+        }
+        let count = Int(probe.count)
+        let sites = withUnsafeBytes(of: probe.sites) { bytes -> [String] in
+            bytes.bindMemory(to: switch_wired_site.self).prefix(count).map { site -> String in
+                let name = withUnsafeBytes(of: site.name) { raw in
+                    String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
+                }
+                return "\(name):\(site.bytes >> 10)"
+            }
+        }
+        metrics.set("wired_sites_mb", Int(probe.total_bytes >> 20))
+        metrics.set("wired_sites_kb", sites.joined(separator: ","))
+        metrics.keepInReportOnly("wired_sites_kb")
     }
 }
