@@ -80,6 +80,31 @@ TEST_F(AVDEmitterTest, SteadyStatePoolsOutputsTakesNoBroadcastsAndSkipsLocksOnFa
     EXPECT_EQ(finalStats.broadcasts, 0u);
 }
 
+TEST_F(AVDEmitterTest, CompletionBeforeItsSubmitReturnsIsKeptWhereverTheSyncpointStarts)
+{
+    const TegraNVDECSubmit submit = makeSubmit(1);
+    for (const uint32_t first : {1u, 0x7ffffffeu, 0x80000000u, 3741230960u, 0xfffffff0u}) {
+        SCOPED_TRACE(first);
+        AVDEmitter *session = avd_emitter_create(nullptr);
+        ASSERT_NE(session, nullptr);
+        avd_emitter_set_session(session, fakeSession);
+        const uint32_t emitted = avd_emitter_harness_stats().emittedCount;
+        for (uint32_t i = 0; i < 4; ++i) {
+            const uint32_t fence = first + i;
+            avd_emitter_completed(session, fence, 0, 0, 10);
+            avd_emitter_submitted(session, fence, &submit, false);
+            Output *out =
+                avd_emitter_output(session, reinterpret_cast<VTVideoDecoderFrame>(uintptr_t(i + 1)), fence, 0);
+            ASSERT_NE(out, nullptr);
+            avd_emitter_push(session, out);
+            avd_emitter_drain(session);
+            EXPECT_EQ(avd_emitter_harness_stats().emittedCount - emitted, i + 1);
+        }
+        EXPECT_EQ(avd_emitter_harness_stats().waitCalls, 0u);
+        avd_emitter_destroy(session);
+    }
+}
+
 TEST_F(AVDEmitterTest, PoolOverflowFallsBackToHeapAndSettleOutputReturnsToPool)
 {
     const TegraNVDECSubmit submit = makeSubmit(1);

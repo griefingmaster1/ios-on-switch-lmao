@@ -118,8 +118,15 @@ much of that time. On what is not known. It is not shader compiles (Safari asked
 missing A57 setting. Memory was short: iOS was ending idle daemons, and 1.4 GB was wired.
 One suspect is the card. In all six HW Test reports from this console (U1 card) that ran `storage.mixed_ui`, one read
 waited 1.7 to 4.2 s while the driver drained its full 32 MiB host cache, because the drain only made way for tier-0
-reads. A waiting read of any tier now goes after 50 ms of it, and a batch stops when a tier-0 read arrives. This has not
-run on hardware, and no log ties the keyboard's stalls to it.
+reads. A waiting read of any tier now goes after 50 ms of it, and a batch stops when a tier-0 read arrives. On a v1 the
+longest read fell to 268 ms, and Safari's keyboard now takes 1.1 to 3.5 s to come up. It still stalls.
+
+A YouTube video in Safari could freeze the page on a v1: on 30 December WebKit's GPU process hung invalidating its VP9
+session and iOS killed it, and the next session held its first frame for 41 s. NVDEC had decoded the frame. When a
+session's first job completes before its Submit returns, `AVDEmitter.c` has to keep the completion, but it compared the
+fence with 0, and a syncpoint past 2^31 (this console's was at 3741230959) reads as older. The frame never went out, nor
+did any after it. A host test reproduces it, and the log fits it without showing that instant. The fix has not run on a
+console yet.
 
 The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`SwitchSdPads.h`). Until 27 December the
 driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. It has

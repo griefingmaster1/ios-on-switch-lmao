@@ -128,6 +128,14 @@ static Job *findJob(AVDEmitter *e, uint32_t fence)
     return NULL;
 }
 
+// Whether a completion with no job record belongs to a Submit still returning, not to a job whose record has gone.
+// NVDEC's syncpoint starts wherever the boot firmware left it, often past 2^31, so `latest` means nothing before the
+// session's first job.
+static bool stillSubmitting(const AVDEmitter *e, uint32_t fence)
+{
+    return !e->jobCount || (int32_t)(fence - atomic_load_explicit(&e->latest, memory_order_relaxed)) > 0;
+}
+
 static bool jobDone(AVDEmitter *e, uint32_t fence, OSStatus *status)
 {
     const Job *job = findJob(e, fence);
@@ -320,7 +328,7 @@ void avd_emitter_completed(void *emitter, uint32_t fence, int result, uint32_t e
     Job *job = findJob(e, fence);
     if (job && !job->done) {
         markDone(e, job, status);
-    } else if (!job && (int32_t)(fence - atomic_load_explicit(&e->latest, memory_order_relaxed)) > 0) {
+    } else if (!job && stillSubmitting(e, fence)) {
         if (e->earlyCount == kEarly)
             memmove(&e->early[0], &e->early[1], sizeof(e->early) - sizeof(e->early[0]));
         e->early[e->earlyCount < kEarly ? e->earlyCount++ : kEarly - 1] = (Early){fence, status};

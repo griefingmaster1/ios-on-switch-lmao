@@ -57,7 +57,7 @@ Everything is on by default. The few args below exist only to turn something off
 | `switch-no-sd-uhs` | The SD card's 200 MHz UHS-I mode (it stays in U-Boot's 48 MHz mode) |
 | `switch-no-dfll` | The CPU's on-demand clock (a fixed 1670 MHz instead) |
 
-On the Switch v1, `switch-sc7` turns deep sleep on. It has not run on a console yet; `switch-no-sleep` overrides it.
+On the Switch v1, `switch-sc7` turns deep sleep on; `switch-no-sleep` overrides it.
 
 One more sets a value. `switch-ui-scale=` is how many pixels make a point on the 720x1280 panel. It takes effect on
 the next boot, with no rebuild.
