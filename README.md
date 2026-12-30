@@ -26,6 +26,7 @@
   <summary>Table of Contents</summary>
   <ol>
     <li><a href="#about-the-project">About the project</a></li>
+    <li><a href="#switch-v1-status">Switch v1 status</a></li>
     <li><a href="#getting-started">Getting started</a></li>
     <li><a href="#contributing">Contributing</a></li>
     <li><a href="#sponsors">Sponsors</a></li>
@@ -42,7 +43,7 @@
 >
 > - There is no warranty. If you break your console, that's your fault.
 > - Upstream runs on the Nintendo Switch OLED and nothing else. This fork also builds for the original Switch (v1,
->   `--config=icosa`): [ERISTA.md](ERISTA.md) has what works and what doesn't.
+>   `--config=icosa`): see [Switch v1 status](#switch-v1-status).
 > - There is no support with running this, for installing it, or for anything else. Issues are disabled.
 > - Don't send me Twitter DMs or emails asking for help.
 > - PRs are accepted, but straight slop won't be merged. im not reading allat.
@@ -56,15 +57,72 @@ iPadOS running directly on the Switch. The kernel is Apple's XNU, built from the
 for the Switch's hardware. Everything else is generated from the iPadOS IPSW downloaded during the installation process.
 You boot it the same way people boot Android/Linux from Hekate.
 
-The docs list [what works and what doesn't](https://ios-on-switch-lmao.brunostjohn.com/what-works) and explain
-[how it works](https://ios-on-switch-lmao.brunostjohn.com/how-it-works).
+The docs list [what works and what doesn't](https://ios-on-switch-lmao.brunostjohn.com/what-works) on the OLED and
+explain [how it works](https://ios-on-switch-lmao.brunostjohn.com/how-it-works).
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+## Switch v1 status
+
+Results from one original Switch (HAC-001) running iOS 27, as of 30 December 2026. Other consoles may behave
+differently. [ERISTA.md](ERISTA.md) has the technical details and every boot argument named here.
+
+> [!TIP]
+> A microSD card that supports DDR200 is recommended. iOS spends much of its startup waiting for the card. hekate's
+> SD card info page shows the card's maximum bus speed. DDR200 is off by default on the v1 and still being tested: add
+> `switch-sd-ddr200` to the boot arguments to try it, and don't keep anything important on the card. SDR104 cards work
+> too, only slower.
+
+### Works
+
+- The Home Screen, widgets, App Library, touch and rotation
+- Graphics on the Switch's GPU
+- Wi-Fi, including from a cold boot
+- Sound
+- Safari, with YouTube playback
+- Hardware video decoding up to 1080p
+- Screenshots, screen recording and sending files with AirDrop
+- Sleep and wake, with `switch-sc7`
+- Memory at up to 2131 MHz, with `switch-emc-khz`. The stable limit depends on the console's memory chips.
+- Shut Down, which returns to hekate
+
+### Works with problems
+
+- The keyboard can freeze briefly on Shift and 123.
+- Scrolling, dragging apps and heavy animations stutter.
+- Web pages are slow to load and scroll.
+- Starting iOS takes about 90 seconds, and longer the first time.
+- Home Screen icons can drift while the console lies flat.
+- The Lock Screen clock sometimes disappears.
+
+### Doesn't work
+
+- The App Store and signing in to an Apple Account
+- USB accessories
+- The GPU at 921 MHz: the console switched itself off during tests, so leave `switch-gpu-khz` unset.
+- `switch-cde`, which has crashed at startup. Leave it off.
+
+The v1 has no built-in microphone. Bluetooth audio, headset microphones and docked video haven't been confirmed on it.
+
+### Being tested
+
+These changes are in the code, but nobody has confirmed them on a v1 yet:
+
+- DDR200 card speeds
+- Shorter keyboard freezes
+- Faster JavaScript in Safari. If Safari crashes, add `switch-no-jit-patch`.
+- A fix for YouTube videos that never start
+- Shorter startup from the second boot on
+- A fan that speeds up when the battery gets warm
+- A fix for a crash in the Joy-Con driver
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Getting started
 
-You need a Switch OLED that already boots hekate, a microSD card, and a Mac with
-[Bazelisk](https://github.com/bazelbuild/bazelisk) installed. The
+You need a Switch that already boots hekate, a microSD card, and a Mac with
+[Bazelisk](https://github.com/bazelbuild/bazelisk) installed. For an original Switch, add `--config=icosa` to the build
+commands. The
 [installation guide](https://ios-on-switch-lmao.brunostjohn.com/installation) will explain how to sort out everything
 else.
 
