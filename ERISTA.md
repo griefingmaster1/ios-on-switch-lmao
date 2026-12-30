@@ -91,14 +91,14 @@ too (next paragraph). `switch-no-cde` leaves the compositor's frames uncompresse
 scan them with no copy; Photos scrolls cleanly with it on a v1.
 
 WebKit's GPU process takes page faults on YouTube, and each one loses the frames in flight: 10 faults in four minutes on
-a v1 with `switch-gpu-vm-tlb` off, none while Wikipedia scrolled. The three addresses seen (`0x1010cf000`,
-`0x10867f000`, `0x101faf000`) are each 4 GiB plus the page under a 64 KiB boundary. Shaders are built with no bounds
-checks, and Mesa adds their 32-bit buffer offsets to a 64-bit address without the sign (`nir_lower_explicit_io.c`,
-`addr_to_global`), so a read just before a buffer lands there. A log of 29 December confirms it: a fault at
-`0x10122f000` with a buffer at `0x1230000`, in a Core Animation pass. Core Animation ships with that read, so AGX must
-tolerate it; every connection's address space now reads 0 across 4 to 8 GiB (`TGM_WRAP_WINDOW_VA`) and the driver
-allocates around it. This has not booted, and it does not cover a buffer allocated above 8 GiB. If kills go on, their
-lines name the buffer and the states used.
+a v1 with `switch-gpu-vm-tlb` off, and 22 in two minutes of typing and Wikipedia another day. The three addresses seen
+(`0x1010cf000`, `0x10867f000`, `0x101faf000`) are each 4 GiB plus the page under a 64 KiB boundary. Shaders are built
+with no bounds checks, and Mesa adds their 32-bit buffer offsets to a 64-bit address without the sign
+(`nir_lower_explicit_io.c`, `addr_to_global`), so a read just before a buffer lands there. A log of 29 December confirms
+it: a fault at `0x10122f000` with a buffer at `0x1230000`, in a Core Animation pass. Core Animation ships with that
+read, so AGX must tolerate it; every connection's address space now reads 0 across 4 to 8 GiB (`TGM_WRAP_WINDOW_VA`) and
+the driver allocates around it. This has not booted, and it does not cover a buffer allocated above 8 GiB. If kills go
+on, their lines name the buffer and the states used.
 
 Turning a Home Screen page with widgets used to uncover a black box. iOS drew it: screen recordings show it, and
 `switch-no-cde` did not remove it. The clients' fence observers gave up after 0.6 s, which outlasts the stock 0.5 s
@@ -110,11 +110,12 @@ main thread was mostly asleep in the kernel, and the CPUs had idle time. Meanwhi
 downloaded assets, wrote 1 GB to the card at the same I/O tier. The kernel now gives that service I/O tier 2, so an app's
 requests go first (`switch/storage_yield.h`). Safari opens on a v1 with the change.
 
-The keyboard still stalls Safari in the first minutes after a boot. About three minutes after one, Safari's main thread
-hung 24 times in 68 s, for 32 s in all. UIKit saved 12 key images from the first tap on, none in the first 5 s, so
-redrawing the key cache is not the main cost. APFS took 1.0 to 1.7 s for each of six transactions in that time, five of
-them during a hang, while setup daemons were busy. Whether the hangs wait on the card or the CPU is not known, nor
-whether they end once the daemons settle.
+Typing in Safari still stalls on a v1, at any time after boot. On 29 December, 25 minutes after a HW Test run began, the
+keyboard took 7.5 s to come up (UIKit's own threshold is 0.3 s), and the first keystrokes took about 1 s each. UIKit's
+stall signposts count the main thread's instructions: 1.86 billion for the keyboard, about 0.5 billion for each of those
+keystrokes, at 250 to 550 million a second. The cores hold 1784 MHz with no throttling, so the main thread waits for
+much of that time. On what is not known. It is not shader compiles (Safari asked for no state the corpus lacks) nor a
+missing A57 setting. Memory was short: iOS was ending idle daemons, and 1.4 GB was wired.
 
 The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`SwitchSdPads.h`). Until 27 December the
 driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. It has
