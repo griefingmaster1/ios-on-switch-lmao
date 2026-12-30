@@ -6198,8 +6198,9 @@ bool NativeSwitchBlock::raiseBusSpeed()
     busKHz = divider ? baseKHz / (2 * divider) : baseKHz;
     busMode = "inherited";
     // With switch-no-sd-uhs nothing below runs (no CMD0, no PLLC4, no PMIC access).
-    ddr200Allowed = kPads.overSdr104 && !switch_boot_flag("switch-no-sd-ddr200");
-    sd208Allowed = kPads.overSdr104 && !switch_boot_flag("switch-no-sd-208");
+    ddr200Allowed =
+        switchSdDdr200Allowed(kPads, switch_boot_flag("switch-sd-ddr200"), switch_boot_flag("switch-no-sd-ddr200"));
+    sd208Allowed = kPads.over200MHz && !switch_boot_flag("switch-no-sd-208");
     const char *skip = nullptr;
     uint8_t ldo2 = 0;
     if (switch_boot_flag("switch-no-sd-uhs")) {

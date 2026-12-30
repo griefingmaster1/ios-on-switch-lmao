@@ -125,7 +125,10 @@ TEST(SdCardSource, Ddr200HasFallbackToSdr104)
     EXPECT_THAT(reinit, HasSubstr("powerOffCard();"));
     EXPECT_THAT(reinit, HasSubstr("powerOnController();"));
     EXPECT_THAT(body("void NativeSwitchBlock::retune("), HasSubstr("switchFunction(true, 1, 0)"));
-    EXPECT_THAT(body("bool NativeSwitchBlock::raiseBusSpeed()"), HasSubstr("switch-no-sd-ddr200"));
+    const std::string raise = body("bool NativeSwitchBlock::raiseBusSpeed()");
+    EXPECT_THAT(raise, HasSubstr("switchSdDdr200Allowed(kPads,"));
+    EXPECT_THAT(raise, HasSubstr("\"switch-sd-ddr200\""));
+    EXPECT_THAT(raise, HasSubstr("\"switch-no-sd-ddr200\""));
 }
 
 // One SoC's pad, tap and trim values on the other corrupt data, so the driver takes them only from SwitchSdPads.h and
