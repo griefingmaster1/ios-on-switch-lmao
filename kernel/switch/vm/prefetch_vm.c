@@ -40,15 +40,19 @@ bool switch_vm_prefetch_used_locked(void)
 
 /* The file's vnode outlives this call: every caller holds the page's object locked while a mapping, a read's iocount
  * or the shared region holds the vnode, and a vnode object's pager names that vnode until the object terminates. */
-void switch_vm_prefetch_first_use(void *object_arg, uint64_t offset)
+void switch_vm_prefetch_first_use(void *object_arg, uint64_t offset, bool replayed)
 {
+    if (!replayed && !switch_cluster_recording()) {
+        return;
+    }
     vm_object_t object = (vm_object_t)object_arg;
     if (object == VM_OBJECT_NULL || object->internal || object->pager == MEMORY_OBJECT_NULL) {
         return;
     }
     struct vnode *vp = vnode_pager_lookup_vnode(object->pager);
     if (vp != NULL) {
-        switch_cluster_record_file(vp, (int64_t)(offset + object->paging_offset), PAGE_SIZE, SWITCH_RECORD_FIRST_USE);
+        switch_cluster_record_file(vp, (int64_t)(offset + object->paging_offset), PAGE_SIZE,
+                                   replayed ? SWITCH_RECORD_FIRST_USE : SWITCH_RECORD_DEMAND_USE);
     }
 }
 

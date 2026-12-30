@@ -1137,7 +1137,7 @@ extern lck_grp_t vm_page_lck_grp_local;
 extern "C" {
 #endif
 extern bool switch_vm_prefetch_used_locked(void) __attribute__((weak));
-extern void switch_vm_prefetch_first_use(void *object, uint64_t offset) __attribute__((weak));
+extern void switch_vm_prefetch_first_use(void *object, uint64_t offset, bool replayed) __attribute__((weak));
 #ifdef __cplusplus
 }
 #endif
@@ -1146,6 +1146,7 @@ extern void switch_vm_prefetch_first_use(void *object, uint64_t offset) __attrib
 	MACRO_BEGIN                                             \
 	ppnum_t	__phys_page;                                    \
 	bool __switch_first_use = false;                        \
+	bool __switch_replayed = false;                         \
 	__phys_page = VM_PAGE_GET_PHYS_PAGE(mem);               \
 	pmap_lock_phys_page(__phys_page);                       \
 	if (mem->vmp_clustered) {                               \
@@ -1154,8 +1155,9 @@ extern void switch_vm_prefetch_first_use(void *object, uint64_t offset) __attrib
 	        assert(o);                                      \
 	        o->pages_used++;                                \
 	        mem->vmp_clustered = FALSE;                     \
+	        __switch_first_use = true;                      \
 	        if (__improbable(mem->vmp_switch_prefetched)) { \
-	                __switch_first_use = true;              \
+	                __switch_replayed = true;               \
 	                if (switch_vm_prefetch_used_locked != NULL && \
 	                    switch_vm_prefetch_used_locked()) { \
 	                        (wake_flag) = TRUE;             \
@@ -1164,10 +1166,10 @@ extern void switch_vm_prefetch_first_use(void *object, uint64_t offset) __attrib
 	        VM_PAGE_SPECULATIVE_USED_ADD();                 \
 	}                                                       \
 	pmap_unlock_phys_page(__phys_page);                     \
-	if (__improbable(__switch_first_use) &&                 \
+	if (__switch_first_use &&                               \
 	    switch_vm_prefetch_first_use != NULL) {             \
 	        switch_vm_prefetch_first_use(VM_PAGE_OBJECT(mem), \
-	            (mem)->vmp_offset);                         \
+	            (mem)->vmp_offset, __switch_replayed);      \
 	}                                                       \
 	MACRO_END
 

@@ -244,11 +244,14 @@ TEST(SwitchPrefetchRecordSource, AReplayedPagesFirstUseIsRecordedOutsideThePhysi
         const std::string header = SourceText(std::string("../") + t.tree + "/osfmk/" + t.header);
         const std::string macro =
             between(header, "#define VM_PAGE_CONSUME_CLUSTERED_WAKE", "#define VM_PAGE_CONSUME_CLUSTERED(");
-        const size_t marked = macro.find("__switch_first_use = true;");
+        const size_t used = macro.find("__switch_first_use = true;");
+        const size_t marked = macro.find("__switch_replayed = true;");
         const size_t unlock = macro.find("pmap_unlock_phys_page(__phys_page);");
         const size_t record = macro.find("switch_vm_prefetch_first_use(VM_PAGE_OBJECT(mem),");
+        ASSERT_NE(used, std::string::npos);
         ASSERT_NE(marked, std::string::npos);
         ASSERT_NE(record, std::string::npos);
+        EXPECT_LT(used, macro.find("if (__improbable(mem->vmp_switch_prefetched))"));
         EXPECT_LT(macro.find("if (__improbable(mem->vmp_switch_prefetched))"), marked);
         EXPECT_LT(unlock, record);
 
@@ -263,6 +266,39 @@ TEST(SwitchPrefetchRecordSource, AReplayedPagesFirstUseIsRecordedOutsideThePhysi
     EXPECT_THAT(use, HasSubstr("vnode_pager_lookup_vnode(object->pager)"));
     EXPECT_THAT(use, HasSubstr("offset + object->paging_offset"));
     EXPECT_THAT(use, HasSubstr("SWITCH_RECORD_FIRST_USE"));
+}
+
+TEST(SwitchPrefetchRecord, ReadAheadNothingUsesStaysOutOfTheList)
+{
+    // A fault's 128 KiB page-in of which the boot uses the first and fifth page: the log holds those two alone.
+    const File a = {(void *)0xa100, 1, SWITCH_PREFETCH_VOL_SYSTEM, kFileA};
+    const auto list = saveList({entry(a, 0, kVmPage, 2), entry(a, 4 * kVmPage, kVmPage, 9)}, {}, {a});
+    EXPECT_EQ(pagesOf(list, kFileA), 8u);
+    ASSERT_EQ(list.size(), 2u);
+    EXPECT_EQ(list[0].when, 2u);
+    EXPECT_EQ(list[1].when, 9u);
+}
+
+TEST(SwitchPrefetchRecordSource, PageInsAreRecordedByUseAndNotBySize)
+{
+    for (const char *tree : {"xnu-10063.141.1", "xnu-12377.121.6"}) {
+        SCOPED_TRACE(tree);
+        const std::string cluster = SourceText(std::string("../") + tree + "/bsd/vfs/vfs_cluster.c");
+        EXPECT_THAT(cluster, HasSubstr("if (!switch_is_replay && !(flags & CL_PAGEIN) && "
+                                       "switch_quiesce_is_armed(&switch_record_gate)) {"));
+        const std::string fault = SourceText(std::string("../") + tree + "/osfmk/vm/vm_fault.c");
+        const std::string pagein = between(
+            fault, "if (my_fault == DBG_PAGEIN_FAULT) {\n\t\t\tVM_PAGE_COUNT_AS_PAGEIN(m);", "vm_fault_is_sequential(");
+        EXPECT_THAT(pagein, HasSubstr("type_of_fault == NULL && m->vmp_clustered"));
+        EXPECT_THAT(pagein, HasSubstr("switch_vm_prefetch_first_use(object, m->vmp_offset, false);"));
+        // The app prefetcher records its page-ins from cluster_io already.
+        EXPECT_THAT(between(cluster, "\nswitch_cluster_record_file(", "\n}\n"),
+                    HasSubstr("kind < SWITCH_RECORD_DEMAND_USE"));
+    }
+    const std::string use =
+        between(SourceText("../switch/vm/prefetch_vm.c"), "void switch_vm_prefetch_first_use(", "\n}\n");
+    EXPECT_LT(use.find("!replayed && !switch_cluster_recording()"), use.find("vm_object_t object"));
+    EXPECT_THAT(use, HasSubstr("SWITCH_RECORD_DEMAND_USE"));
 }
 
 TEST(SwitchPrefetchRecordSource, TheSaveCarriesNothingFromTheLastList)

@@ -2701,6 +2701,11 @@ done:
 
 		if (my_fault == DBG_PAGEIN_FAULT) {
 			VM_PAGE_COUNT_AS_PAGEIN(m);
+			/* Without type_of_fault the caller is a pager or a copy: it never enters this page, so
+			 * nothing else counts the use for the boot list. */
+			if (type_of_fault == NULL && m->vmp_clustered && switch_vm_prefetch_first_use != NULL) {
+				switch_vm_prefetch_first_use(object, m->vmp_offset, false);
+			}
 
 			if (object->internal) {
 				my_fault = DBG_PAGEIND_FAULT;

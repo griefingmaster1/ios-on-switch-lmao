@@ -1633,7 +1633,9 @@ cluster_io(vnode_t vp, upl_t upl, vm_offset_t upl_offset, off_t f_offset, int no
 		if (switch_vol >= 0) {
 			const bool switch_is_replay =
 			    os_atomic_load(&switch_record_skip_thread, relaxed) == current_thread();
-			if (!switch_is_replay && switch_quiesce_is_armed(&switch_record_gate)) {
+			/* A page-in's pages are recorded as they are first used (switch_vm_prefetch_first_use): the
+			 * read-ahead around the fault that nothing uses must not reach the next boot's list. */
+			if (!switch_is_replay && !(flags & CL_PAGEIN) && switch_quiesce_is_armed(&switch_record_gate)) {
 				switch_cluster_record(vp, switch_vol, f_offset, (uint64_t)non_rounded_size, SWITCH_RECORD_CLUSTER);
 			}
 #if (DEVELOPMENT || DEBUG) && defined(SWITCH_STATS_IO) && SWITCH_STATS_IO
@@ -4948,10 +4950,16 @@ switch_cluster_set_app_capturing(bool on)
 	os_atomic_store(&switch_app_capturing, on ? 1u : 0u, release);
 }
 
+bool
+switch_cluster_recording(void)
+{
+	return __improbable(switch_quiesce_is_armed(&switch_record_gate));
+}
+
 void
 switch_cluster_record_file(struct vnode *vp, int64_t offset, uint64_t size, unsigned int kind)
 {
-	if (__improbable(vp != NULLVP && kind < SWITCH_RECORD_KINDS && offset >= 0 && size > 0 &&
+	if (__improbable(vp != NULLVP && kind < SWITCH_RECORD_DEMAND_USE && offset >= 0 && size > 0 &&
 	                 os_atomic_load(&switch_app_capturing, relaxed) != 0 &&
 	                 switch_app_prefetch_record_vnode != NULL &&
 	                 os_atomic_load(&switch_record_skip_thread, relaxed) != current_thread() &&

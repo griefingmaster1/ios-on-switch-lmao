@@ -32,10 +32,11 @@ struct switch_record_entry {
 };
 
 /* What made a record entry (switch_cluster_record_file). */
-#define SWITCH_RECORD_CLUSTER   0u /* cluster_io on the file's own vnode */
-#define SWITCH_RECORD_DECMPFS   1u /* decmpfs: a compressed file's pages, decompressed from its resource fork */
-#define SWITCH_RECORD_FIRST_USE 2u /* the first use of a page the replay brought in */
-#define SWITCH_RECORD_KINDS     3u
+#define SWITCH_RECORD_CLUSTER    0u /* cluster_io on the file's own vnode, page-ins excepted */
+#define SWITCH_RECORD_DECMPFS    1u /* decmpfs: a compressed file's pages, decompressed from its resource fork */
+#define SWITCH_RECORD_FIRST_USE  2u /* the first use of a page the replay brought in */
+#define SWITCH_RECORD_DEMAND_USE 3u /* the first use of a page a demand read brought in */
+#define SWITCH_RECORD_KINDS      4u
 
 #define SWITCH_PREFETCH_STOP_NONE          0u
 #define SWITCH_PREFETCH_STOP_PRESSURE      1u
@@ -52,8 +53,9 @@ struct switch_record_entry {
  * The _locked hooks run under page/object locks: they only update atomic counters and report whether the caller
  * must call switch_vm_prefetch_wake() after dropping those locks. */
 extern bool switch_vm_prefetch_used_locked(void) SWITCH_PREFETCH_WEAK;
-/* VM_PAGE_CONSUME_CLUSTERED_WAKE, after the physical page lock is dropped, with the page's object locked. */
-extern void switch_vm_prefetch_first_use(void *object, uint64_t offset) SWITCH_PREFETCH_WEAK;
+/* VM_PAGE_CONSUME_CLUSTERED_WAKE, after the physical page lock is dropped, with the page's object locked. `replayed`:
+ * the replay brought the page in. */
+extern void switch_vm_prefetch_first_use(void *object, uint64_t offset, bool replayed) SWITCH_PREFETCH_WEAK;
 extern bool switch_vm_prefetch_reclaimed_locked(void) SWITCH_PREFETCH_WEAK;
 extern void switch_vm_prefetch_wake(void) SWITCH_PREFETCH_WEAK;
 extern bool switch_vm_prefetch_is_replay_thread(void *thread) SWITCH_PREFETCH_WEAK;
@@ -85,6 +87,7 @@ extern void switch_cluster_record_set_skip_thread(void *thread);
 /* on: only what a user-facing thread reads or first uses is recorded (switch_vm_resident_records). */
 extern void switch_cluster_record_set_user_only(bool on);
 extern void switch_cluster_record_file(struct vnode *vp, int64_t offset, uint64_t size, unsigned int kind);
+extern bool switch_cluster_recording(void);
 
 /* osfmk-side services exposed by prefetch_vm.c to bsd prefetch.c / prefetch_save.c. */
 extern bool switch_vm_prefetch_start_thread(void (*entry)(void *, int), void *arg);
