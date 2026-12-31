@@ -25,6 +25,8 @@
 #define SWITCH_ALS_MATH_H
 #include <stdint.h>
 
+#include "../../kits/SwitchBoard/SwitchBoard.h"
+
 namespace switch_als {
 constexpr unsigned kCycles = 38;                     // rohm,integration-cycle; TIMING = 256 - cycles (datasheet 0xda)
 constexpr unsigned kIntegrationUS = 2700 * kCycles;  // bh1730.c BH1730_ITIME_TO_US: 102.6 ms (+ 2 ms ADC)
@@ -52,7 +54,13 @@ struct Window {
     uint32_t rc, cv, ci;
 };
 
+#if SWITCH_BOARD_ICOSA
+// tegra210-nx-sensor.dtsi, the same as hekate's Icosa table.
+constexpr Window kWindow[] = {
+    {500, 5002, 7502}, {754, 2250, 2000}, {1029, 1999, 1667}, {1373, 884, 583}, {1879, 309, 165}};
+#else
 constexpr Window kWindow[] = {{231, 9697, 30300}, {993, 3333, 2778}, {1478, 1621, 1053}, {7500, 81, 10}};
+#endif
 
 // A channel at the ADC's top (65535): the light is beyond this gain's range, and with DATA0 clipped the IR ratio is
 // too high, so the window row and the lux under-read. At 1x there is no lower gain: lux() reports kLuxMax. At any

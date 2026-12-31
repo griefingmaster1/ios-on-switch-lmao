@@ -548,7 +548,7 @@ TEST_F(SorRegisters, PacksTheConfiguredCrossbarDriveBytes)
     out.pattern = 1;
     sor.drive(train, out);
     const auto &r = xusbModel().registers;
-    EXPECT_EQ(r.at(kSor + 0x138), 0x39281e13u);
+    EXPECT_EQ(r.at(kSor + 0x138), SWITCH_BOARD_ICOSA ? 0x3c281e13u : 0x39281e13u);
     EXPECT_EQ(r.at(kSor + 0x148), 0x00010100u);
     EXPECT_EQ(r.at(kSor + 0x170) & 0x0040ff00u, 0x00406000u);
     EXPECT_EQ(r.at(kTpg), 0x41414141u);
@@ -653,7 +653,7 @@ TEST_F(SorRegisters, PowerDownHardwareFinishesPendingStepAndDisableLdo8WritesPmi
     EXPECT_EQ(gLastI2cWrite.bus, TegraSor1::kPmicBus);
     EXPECT_EQ(gLastI2cWrite.addr, TegraSor1::kPmicAddr);
     EXPECT_EQ(gLastI2cWrite.reg, TegraSor1::kLdo8Reg);
-    EXPECT_EQ(gLastI2cWrite.value, TegraSor1::kLdo8Off);
+    EXPECT_EQ(gLastI2cWrite.value, SWITCH_BOARD_ICOSA ? 5u : 4u) << "off, still set to the board's voltage";
 }
 }
 

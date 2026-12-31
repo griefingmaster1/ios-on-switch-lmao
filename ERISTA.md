@@ -36,7 +36,7 @@ at a time, each behind its existing `switch-no-*` boot-arg until it is proven.
 | Security engine | SE1 + SE2 | SE1 only | `drivers/TegraSE` |
 | Thermal limits, fan | B01 SOC_THERM, speedo | T210 limits, speedo and fuse layout | `drivers/SwitchPower/SwitchSocTherm*`, `SwitchThermal.cpp` |
 | SC7 sleep | B01 warmboot | T210 warmboot (hekate's L4T path differs) | `drivers/SwitchSuspend` |
-| Tuning | OLED tables | Icosa ALS table (hekate `bdk/input/als.c`), Icosa charge table, LCD speaker EQ | `SwitchBrightness`, `SwitchBattery`, `SwitchAudio` |
+| Tuning | OLED tables | Icosa ALS window table (`SwitchALSMath.h`), LCD speaker EQ. Still the OLED's: the charge table, which lacks Nintendo's 512 mA limit for an Icosa cell under 3320 mV | `SwitchBrightness`, `SwitchBattery`, `SwitchAudio` |
 
 Touch (STM FTM4, I2C3 0x49), Joy-Con, Bluetooth and the BCM4356 Wi-Fi chip are the same part on both. They need their
 GPIO/pinmux checked against `tegra210-icosa.dts` and nothing else.
@@ -83,6 +83,12 @@ If a boot that used to work fails, try `switch-no-a57-tune`, `switch-no-gpu-comp
 `switch-no-cde` before digging further. If part of an app stays black, `switch-no-planes` makes the GPU draw every layer.
 If Safari crashes on iOS 27, `switch-no-jit-patch` stops the kernel from patching its JavaScript code. Until 30 December
 the replacement code went into a kernel-only copy of its page, so YouTube ran zeros and crashed.
+
+On 31 December every driver's pins, rails and tables were compared with switchroot's `tegra210-odin` device tree. The
+differences now follow the board: the light sensor's window table, pull-ups on the battery gauge's and charger's
+interrupt pins, the dock video rail (1.05 V) and its top drive level, and the touch panel's size. VBUS for a USB-C
+accessory comes from the charger's boost alone, so `SwitchPD` keeps that on while the partner waits for power. None of
+these has booted. The thermal shutdown limits stay the OLED's, which are lower than the T210's.
 
 Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped
@@ -134,10 +140,10 @@ The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`S
 driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. It has
 since booted on a v1 at 199.68 MHz. A panic naming SwitchSD at boot, or I/O errors, means `switch-no-sd-uhs`.
 
-`switch-sd-ddr200` lets a card that lists DDR200 use it at the same 199.68 MHz clock. No v1 has run it: until 30 December
-the driver also asked the controller for DDR50, which no T210 reports, and stayed at SDR104. hekate's DDR200
-tuning is written for the X1 but is compiled out of its releases, so the T210's pad values are unproven in this mode. A
-card with no sampling window at boot goes back to SDR104, and so does one whose transfers keep failing.
+`switch-sd-ddr200` lets a card that lists DDR200 use it at the same 199.68 MHz clock. One v1
+has run it since 30 December, without a card error. hekate's DDR200 tuning is written for the X1 but is compiled out of
+its releases, so other consoles may differ. A card with no sampling window at boot goes back to SDR104, and so does one
+whose transfers keep failing.
 
 `switch_idle_board()` (`osfmk/arm64/cpu.c`) now names `nintendo,icosa`, so an idle core keeps its caches in WFI as on
 the OLED. Untested on a T210.

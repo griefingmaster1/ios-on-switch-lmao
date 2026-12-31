@@ -104,6 +104,7 @@ kernel_driver(
         "kits/SwitchRefusal",
         "kits/SwitchEndian",
         "kits/SwitchLock",
+        "kits/SwitchBoard",
         "kits/SwitchTime",
     ],
     late = [

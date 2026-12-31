@@ -399,6 +399,8 @@ void switch_gpu_chan_named(const struct tgm_chan *chan);
 void tgm_engine_state(char *buf, unsigned int len);
 
 #define TGM_HANG_NS (2 * NSEC_PER_SEC)
+/* How long rail-gating holds new callers back for the ones inside. */
+#define TGM_RAIL_DRAIN_NS (100 * NSEC_PER_MSEC)
 
 /* gpu_acquire.c: a semaphore or syncpoint acquire still waiting this long after it began interrupts (RAMFC ACQUIRE).
  * Above any wait a working GPU makes (TGM_STUCK_NS), at the present's own limit (TGM_PRESENT_NS). */

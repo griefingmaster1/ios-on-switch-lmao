@@ -222,4 +222,20 @@ TEST(SwitchHeartbeatSource, ReleaseKernelsHaveNoneOfIt)
     ExpectOnlyInDebug(driver, "NativeSwitchWatchdog.cpp");
 }
 
+// The next boot checks each header's CRC over its magic too, so the magic is in place before the CRC is taken.
+TEST(SwitchPanicSave, HeaderCrcsCoverTheirMagic)
+{
+    const std::string save = switch_ios::test::SourceText("../../diagnostics/switch/SwitchPanicSave.c");
+    for (const char *header : {"r->header_crc = crc_of(", "k->header_crc = crc_of("}) {
+        const size_t crc = save.find(header);
+        ASSERT_NE(crc, std::string::npos) << header;
+        EXPECT_EQ(save.find(header, crc + 1), std::string::npos) << header;
+        const std::string magic = std::string(1, header[0]) + "->magic = ";
+        const size_t set = save.rfind(magic, crc);
+        ASSERT_NE(set, std::string::npos) << header;
+        EXPECT_NE(save.compare(set + magic.size(), 1, "0"), 0) << header;
+        EXPECT_NE(save.find(magic, crc), crc);
+    }
+}
+
 }  // namespace

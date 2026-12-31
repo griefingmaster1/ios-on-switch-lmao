@@ -12,6 +12,7 @@
 #include <IOKit/IOWorkLoop.h>
 #include <IOKit/pwr_mgt/RootDomain.h>
 #include <os/log.h>
+#include "../../kits/SwitchBoard/SwitchBoard.h"
 #include "../../kits/SwitchTime/SwitchTime.h"
 #include "../SwitchBattery/SwitchBattery.h"
 #include "../SwitchBattery/SwitchChargePolicy.h"
@@ -27,6 +28,8 @@ constexpr unsigned kVconnGpio = TEGRA_GPIO(K, 5), kSourceRailGpio = TEGRA_GPIO(X
 // The BQ24193's PSEL and OTG inputs (L4T tegra210b01-fric-gpio.dtsi "Charger IC (BQ24193) Charge Select 1/2", held
 // low; Atmosphere's OtgFet1/2ForSdev): the boost runs only with OTG high (datasheet 8.3.1.5). Read for the report.
 [[maybe_unused]] constexpr unsigned kChargeSelect1Gpio = TEGRA_GPIO(J, 5), kChargeSelect2Gpio = TEGRA_GPIO(L, 0);
+// Aula's source rails (v_vdd5v3 and VCONN); Icosa sources from the charger's boost (switch_pd_boost_starting).
+constexpr bool kHasSourceRails = !SWITCH_BOARD_ICOSA;
 constexpr unsigned kMaxListeners = 4;
 constexpr unsigned kAlertBurst = 50;  // ALERTs in one second that mean the line is stuck low
 constexpr uint32_t kRailRampMS = 10;  // v_vdd5v3 regulator-enable-ramp-delay (10000 us)

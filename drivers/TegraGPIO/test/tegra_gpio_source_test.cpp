@@ -58,3 +58,11 @@ TEST(TegraGPIOSource, ServiceBankReadbacksAtomicInitDebounceAutoStartAndSafeTear
     EXPECT_LT(delayPos, rstPos);
     EXPECT_THAT(resume, Not(HasSubstr("IOSleep(")));
 }
+
+TEST(TegraGPIOSource, TheV1PullsTheBatteryAlertLinesUp)
+{
+    const std::string gpio = SourceText("../TegraGPIO.cpp");
+    EXPECT_THAT(gpio, HasSubstr("kBatteryAlertPull = SWITCH_BOARD_ICOSA ? PULL_UP : PULL_NONE;"));
+    EXPECT_THAT(gpio, HasSubstr("{TEGRA_GPIO_PY0, 0x23c, kBatteryAlertPull}"));
+    EXPECT_THAT(gpio, HasSubstr("{TEGRA_GPIO_PZ0, 0x27c, kBatteryAlertPull}"));
+}

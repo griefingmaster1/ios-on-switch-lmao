@@ -52,7 +52,8 @@ TEST(SwitchTouchSource, TouchAxesCarryThePanelsMillimetres)
     EXPECT_THAT(finger, HasSubstr("0x46, TOUCH_X_SIZE, 0x65, 0x11, 0x55, 0x0e, 0x81, 0x02"));
     EXPECT_THAT(finger, HasSubstr("0x46, TOUCH_Y_SIZE, 0x81, 0x02"));
     EXPECT_THAT(finger, HasSubstr("0x45, 0x00, 0x65, 0x00, 0x55, 0x00"));
-    EXPECT_THAT(SourceText("../SwitchHIDDevice.cpp"), HasSubstr("TOUCH_X_SIZE 0x66, 0x03 /* 870: 87.0 mm */"));
+    EXPECT_THAT(SourceText("../SwitchHIDDevice.cpp"), HasSubstr("TOUCH_SHORT_SIZE 0x66, 0x03 /* 870: 87.0 mm */"));
+    EXPECT_THAT(SourceText("../SwitchHIDDevice.cpp"), HasSubstr("TOUCH_SHORT_SIZE 0x04, 0x03 /* 772: 77.2 mm */"));
 }
 
 // A report's own time on both iOS builds: postAt calls handleReportWithTime, whose slot each kind's table names

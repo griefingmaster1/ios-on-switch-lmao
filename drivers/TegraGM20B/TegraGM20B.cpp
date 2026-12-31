@@ -77,6 +77,8 @@ volatile int gSleeping;
 // (its own call: entering gRailCall delayed could turn an immediate entry already pending into a late one).
 IOLock *gRailLock;
 thread_call_t gRailCall, gRailHoldCall;
+// tgm_rail_down() put off by a caller inside the GPU: nothing else may ask again before the display comes on.
+constexpr uint64_t kRailRetryNs = NSEC_PER_SEC;
 volatile int gRailDisplayOn = 1, gRailExpected, gRailMoving, gRailMoved, gRailSC7Held;
 volatile uint32_t gRailDemands;
 volatile uint64_t gRailDemandAt;
@@ -454,9 +456,13 @@ void railMove(thread_call_param_t, thread_call_param_t)
 				 (__atomic_load_n(&gBringupDone, __ATOMIC_ACQUIRE)) == 0));
 	if (move == TGM_RAIL_DOWN) {
 		__atomic_add_fetch(&gRailMoving, 1, __ATOMIC_ACQ_REL);
-		tgm_rail_down();
+		const bool putOff = tgm_rail_down() == -EAGAIN;
 		__atomic_sub_fetch(&gRailMoving, 1, __ATOMIC_ACQ_REL);
 		__atomic_store_n(&gRailMoved, 1, __ATOMIC_RELEASE);
+		if (putOff && !tgm_shutting_down())
+			thread_call_enter_delayed(gRailHoldCall,
+						  mach_absolute_time() +
+							  switch_abs_from_ns(kRailRetryNs));
 	} else if (move == TGM_RAIL_UP) {
 		tgm_rail_up();
 	}

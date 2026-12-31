@@ -42,6 +42,7 @@ host_library(
         "//drivers/SwitchTouch:SwitchHID.h",
         "//drivers/TegraGPIO:TegraGPIO.h",
         "//drivers/TegraI2C:TegraI2C.h",
+        "//kits/SwitchBoard:SwitchBoard.h",
         "//kits/SwitchCAR:SwitchPMC.h",
         "//kits/SwitchRefusal:SwitchRefusal.h",
         "//kits/SwitchTime:SwitchTime.h",
@@ -68,14 +69,19 @@ host_test(
     ],
 )
 
-host_test(
-    name = "als_math_test",
+[host_test(
+    name = name,
     srcs = [
         "als_math_test.cpp",
         "//drivers/SwitchBrightness:SwitchALSMath.h",
         "//drivers/SwitchBrightness:SwitchBacklightMath.h",
+        "//kits/SwitchBoard:SwitchBoard.h",
     ],
-)
+    defines = defines,
+) for name, defines in [
+    ("als_math_test", []),
+    ("als_math_icosa_test", ["SWITCH_BOARD_ICOSA=1"]),
+]]
 
 host_test(
     name = "als_source_test",

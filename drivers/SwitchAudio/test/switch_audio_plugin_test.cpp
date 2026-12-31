@@ -363,8 +363,8 @@ TEST_F(PlugIn, OutputMuteControlsAndTiming)
     EXPECT_EQ(Value<UInt32>(kSpeaker, kAudioDevicePropertyZeroTimeStampPeriod), 16384u);
 }
 
-// The audio server drops an object whose custom property list does not answer (empty here).
-TEST_F(PlugIn, EveryObjectListsNoCustomProperties)
+// The audio server drops an object whose custom property list does not answer.
+TEST_F(PlugIn, OnlyTheIOS27CodecListsACustomProperty)
 {
     std::vector<AudioObjectID> objects = {kPlugIn,  kSpeaker,  kSpeakerOut,  kSpeakerTap, kVolume, kSpeakerMute, kCodec,
                                           kCodecIn, kCodecOut, kCodecVolume, kCodecMute,  kMic,    kMicIn};
@@ -373,8 +373,36 @@ TEST_F(PlugIn, EveryObjectListsNoCustomProperties)
     for (const AudioObjectID object : objects) {
         std::vector<uint8_t> out;
         EXPECT_EQ(Get(object, kAudioObjectPropertyCustomPropertyInfoList, out), 0) << object;
+        if (kJ181 && object == kCodec) {
+            ASSERT_EQ(out.size(), sizeof(AudioServerPlugInCustomPropertyInfo));
+            AudioServerPlugInCustomPropertyInfo info = {};
+            memcpy(&info, out.data(), sizeof info);
+            EXPECT_EQ(info.mSelector, (AudioObjectPropertySelector)'head');
+            EXPECT_EQ(info.mPropertyDataType, kAudioServerPlugInCustomPropertyDataTypeCFPropertyList);
+            EXPECT_EQ(info.mQualifierDataType, kAudioServerPlugInCustomPropertyDataTypeNone);
+            continue;
+        }
         EXPECT_THAT(out, IsEmpty()) << object;
     }
+}
+
+// Without this dictionary 24B119's HALJackStateHandler throws on every plug and the headphones never become a route.
+TEST_F(PlugIn, CodecDescribesItsHeadset)
+{
+    const AudioObjectPropertyAddress head = {'head', kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+    EXPECT_EQ((*driver_)->HasProperty(driver_, kCodec, 0, &head), kJ181);
+    EXPECT_FALSE((*driver_)->HasProperty(driver_, kSpeaker, 0, &head));
+    if (!kJ181)
+        return;
+    UInt32 size = 0;
+    EXPECT_EQ((*driver_)->GetPropertyDataSize(driver_, kCodec, 0, &head, 0, nullptr, &size), 0);
+    EXPECT_EQ(size, sizeof(CFDictionaryRef));
+    EXPECT_FALSE(Settable(kCodec, 'head'));
+    const auto info = Value<CFDictionaryRef>(kCodec, 'head');
+    ASSERT_NE(info, nullptr);
+    EXPECT_EQ(CFGetTypeID(info), CFDictionaryGetTypeID());
+    EXPECT_EQ(CFDictionaryGetCount(info), 0);
+    CFRelease(info);
 }
 
 }  // namespace

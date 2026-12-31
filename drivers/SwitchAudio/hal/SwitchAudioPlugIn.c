@@ -746,6 +746,10 @@ static OSStatus GetPropertyDataSize(AudioServerPlugInDriverRef d, AudioObjectID 
         return 0;
     }
 #if SWITCH_AUDIO_J181
+    if (o == kCodec && switch_audio_headset_property(a->mSelector)) {
+        *size = switch_audio_headset_size(a->mSelector);
+        return 0;
+    }
     if (switch_audio_is_control(o)) {
         UInt8 scratch[64];
         UInt32 written = 0;
@@ -774,6 +778,10 @@ static Boolean HasProperty(AudioServerPlugInDriverRef d, AudioObjectID o, pid_t 
         return switch_audio_display_get(o, a, sizeof scratch, &written, scratch) == 0;
     }
     const AudioObjectPropertySelector s = a->mSelector;
+#if SWITCH_AUDIO_J181
+    if (o == kCodec && switch_audio_headset_property(s))
+        return true;
+#endif
     if (o == kPlugIn) {
         switch (s) {
         case kAudioObjectPropertyCustomPropertyInfoList:
@@ -1046,10 +1054,15 @@ static OSStatus GetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID o, p
     if (switch_audio_display_object(o))
         return switch_audio_display_get(o, a, inDataSize, outDataSize, outData);
     // Lists the audio server reads for each new device and that must answer, empty: custom properties on every
-    // object, boxes and clock devices on the plug-in, taps on the streams (an unknown-property error drops the device).
+    // object (J181's Codec lists one, SwitchAudioControls.h), boxes and clock devices on the plug-in, taps on the
+    // streams (an unknown-property error drops the device).
     // The speaker's tap stream answers 'taps' with 1 (top of file).
     if (o == kSpeakerTap && s == 'taps')
         REPLY(UInt32, 1);
+#if SWITCH_AUDIO_J181
+    if (o == kCodec && switch_audio_headset_property(s))
+        return switch_audio_headset_get(s, inDataSize, outDataSize, outData);
+#endif
     if ((o <= kCodecVolume || isMute(o)) &&
         (s == kAudioObjectPropertyCustomPropertyInfoList ||
          ((s == kAudioPlugInPropertyBoxList || s == kAudioPlugInPropertyClockDeviceList) && o == kPlugIn) ||

@@ -1089,7 +1089,8 @@ TEST(GM20BRailSource, GpuLockWakesARailGatedGpu)
 	EXPECT_TRUE(Block(gpu(), "uint64_t tgm_timestamp_ns(void)")
 			    .has("tgm_stamp_last = t = tgm_stamp_monotonic(tgm_stamp_last, t);"));
 	const CodeText down = Block(gpu(), "int tgm_rail_down(void)");
-	EXPECT_TRUE(down.before("sleep_gate();", "mutex_lock(&tgm_gpu.lock);"));
+	EXPECT_TRUE(down.before("gate_drain(TGM_RAIL_DRAIN_NS, &inside)",
+				"mutex_lock(&tgm_gpu.lock);"));
 	EXPECT_TRUE(down.before("__atomic_store_n(&tgm_gpu.railed, 1, __ATOMIC_SEQ_CST);",
 				"nvxnu_wakeup(&tgm_sc7_gate.shut);"));
 }
@@ -1340,7 +1341,8 @@ TEST(GM20BShimSource, WorkItemsKeepLinuxSemantics)
 TEST(GM20BRailSource, RailDownStopsTheGpuCallouts)
 {
 	const CodeText down = Block(gpu(), "int tgm_rail_down(void)");
-	EXPECT_TRUE(down.before("sleep_gate();", "tgm_deadline_suspend();"));
+	EXPECT_TRUE(
+		down.before("gate_drain(TGM_RAIL_DRAIN_NS, &inside)", "tgm_deadline_suspend();"));
 	EXPECT_TRUE(down.before("tgm_deadline_suspend();", "sleep_fences();"));
 	EXPECT_TRUE(Block(gpu(), "void tgm_rail_up_locked(const void *site)")
 			    .before("__atomic_store_n(&tgm_gpu.railed, 0, __ATOMIC_SEQ_CST);",
@@ -2432,7 +2434,12 @@ TEST(GM20BShutdownAndPowerSource, Sc7AndRailGateHardeningInvariants)
 	EXPECT_TRUE(wake.before("wake_open();", "switch_gpu_backing_resume();"));
 
 	const CodeText railDown = Block(gpu(), "int tgm_rail_down(void)");
-	EXPECT_TRUE(railDown.before("switch_gpu_pack_sleep_begin();", "sleep_gate();"));
+	EXPECT_TRUE(railDown.before("switch_gpu_pack_sleep_begin();",
+				    "gate_drain(TGM_RAIL_DRAIN_NS, &inside)"));
+	// a caller that stays inside puts the rail off: the gate opens again and nothing panics
+	EXPECT_TRUE(railDown.before("gate_open();", "return -EAGAIN;"));
+	EXPECT_TRUE(railDown.before("switch_gpu_pack_sleep_end();", "return -EAGAIN;"));
+	EXPECT_FALSE(railDown.has("sleep_gate();"));
 	EXPECT_TRUE(railDown.before("sleep_fences();", "sleep_timers_cancel(0);"));
 	const CodeText railUp = Block(gpu(), "void tgm_rail_up_locked(const void *site)");
 	EXPECT_TRUE(railUp.before("gate_open();", "switch_gpu_pack_sleep_end();"));

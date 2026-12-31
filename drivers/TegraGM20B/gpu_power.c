@@ -49,34 +49,43 @@ static u64 us_since(u64 start)
 	return (nvxnu_nanotime() - start) / 1000;
 }
 
+/* The gate shut and its callers waited out: 1 when nobody is inside, 0 at the bound, with the gate still shut. */
+static int gate_drain(u64 bound_ns, u64 *inside)
+{
+	const u64 end = nvxnu_nanotime() + bound_ns;
+	int drained = 0;
+
+	mutex_lock(&tgm_gate_lock);
+	tgm_gate_close(&tgm_sc7_gate);
+	*inside = tgm_gate_inside(&tgm_sc7_gate);
+	while (!(drained = tgm_gate_drained(&tgm_sc7_gate))) {
+		if (!nvxnu_mutex_sleep(tgm_gate_lock.lck, TGM_GATE_DRAINED, end)) {
+			drained = tgm_gate_drained(&tgm_sc7_gate);
+			break;
+		}
+	}
+	mutex_unlock(&tgm_gate_lock);
+	return drained;
+}
+
 static void sleep_gate(void)
 {
 	const int shutting_down = READ_ONCE(tgm_gpu.shutting_down);
 	u64 start = nvxnu_nanotime();
-	u64 end = start + TGM_HANG_NS;
 	u64 inside = 0;
 
-	mutex_lock(&tgm_gate_lock);
-	tgm_gate_close(&tgm_sc7_gate);
-	inside = tgm_gate_inside(&tgm_sc7_gate);
-	while (!tgm_gate_drained(&tgm_sc7_gate)) {
-		if (!nvxnu_mutex_sleep(tgm_gate_lock.lck, TGM_GATE_DRAINED, end) &&
-		    !tgm_gate_drained(&tgm_sc7_gate)) {
-			if (shutting_down) {
-				nvxnu_log("tegra-gm20b: shutdown: %llu callers still in the GPU "
-					  "%llu ms after its gate shut\n",
-					  (unsigned long long)tgm_gate_inside(&tgm_sc7_gate),
-					  (unsigned long long)(TGM_HANG_NS / 1000000));
-				break;
-			}
+	if (!gate_drain(TGM_HANG_NS, &inside)) {
+		if (!shutting_down)
 			nvxnu_panic(
 				"tegra-gm20b: sleep: %llu callers still in the GPU %llu ms after "
 				"its gate shut",
 				(unsigned long long)tgm_gate_inside(&tgm_sc7_gate),
 				(unsigned long long)(TGM_HANG_NS / 1000000));
-		}
+		nvxnu_log("tegra-gm20b: shutdown: %llu callers still in the GPU "
+			  "%llu ms after its gate shut\n",
+			  (unsigned long long)tgm_gate_inside(&tgm_sc7_gate),
+			  (unsigned long long)(TGM_HANG_NS / 1000000));
 	}
-	mutex_unlock(&tgm_gate_lock);
 	tgm_journal("tegra-gm20b: sleep: submissions held (%llu were in the driver): %llu us",
 		    (unsigned long long)inside, us_since(start));
 }
@@ -647,11 +656,13 @@ void tgm_wake(void)
 }
 
 /* Rail-gating (TegraGM20BRail.h), from TegraGM20B.cpp's rail worker: system sleep's sleep steps, its durable trail
- * left alone, then tgm_gpu.lock released with the GPU marked down and the gate left shut. 0 (down), or -EBUSY for a GPU
- * without an nvkm client (it stays as it is). */
+ * left alone, then tgm_gpu.lock released with the GPU marked down and the gate left shut. 0 (down), -EBUSY for a GPU
+ * without an nvkm client (it stays as it is), or -EAGAIN with the GPU up and the gate open again: nothing needs the rail
+ * off, so a caller that stays inside (a background thread that gets no CPU) puts it off instead of failing it. */
 int tgm_rail_down(void)
 {
 	u64 start = TGM_DEBUG_PROBES ? nvxnu_nanotime() : 0;
+	u64 inside = 0;
 
 	if (__atomic_load_n(&tgm_gpu.shutting_down, __ATOMIC_SEQ_CST))
 		return -EBUSY;
@@ -660,7 +671,13 @@ int tgm_rail_down(void)
 	if (tgm_sleep_plan(tgm_gpu.stage, tgm_gpu.device != NULL) != TGM_SLEEP_FULL)
 		return -EBUSY;
 	switch_gpu_pack_sleep_begin();
-	sleep_gate();
+	if (!gate_drain(TGM_RAIL_DRAIN_NS, &inside)) {
+		gate_open();
+		switch_gpu_pack_sleep_end();
+		tgm_journal("tegra-gm20b: rail kept up: %llu callers in the GPU",
+			    (unsigned long long)inside);
+		return -EAGAIN;
+	}
 	tgm_chan_ramfc_suspend();
 	tgm_deadline_suspend();
 #if TGM_STATS

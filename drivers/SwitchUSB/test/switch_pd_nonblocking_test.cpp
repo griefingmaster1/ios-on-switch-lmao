@@ -292,6 +292,71 @@ protected:
     }
 };
 
+#if SWITCH_BOARD_ICOSA
+// USB-C headphones on a v1, as logged on hardware: attached for 152 ms, gone for 148 ms, over and over, until VBUS is up.
+TEST_F(SwitchPdNonblockingTest, BoostStaysOnWhileASinkWithoutVbusComesAndGoes)
+{
+    constexpr uint64_t kBoostStartMs = 220;
+    startController(true);
+    hw.status1 = 0x1280;
+    hw.status2 = 0x2000;
+    hw.alert = SWITCH_PD_ALERT_PLUGPULL;
+    advanceMs(152);
+    EXPECT_TRUE(hw.boostOn);
+    hw.status1 = 0;
+    hw.status2 = 0;
+    hw.alert = SWITCH_PD_ALERT_PLUGPULL;
+    advanceMs(148);
+    EXPECT_TRUE(hw.boostOn);
+    EXPECT_EQ(hw.boostEnables, 1);
+    EXPECT_EQ(hw.boostDisables, 0) << "the boost needs " << kBoostStartMs << " ms without a stop";
+
+    hw.status1 = 0x1280 | SWITCH_PD_STATUS1_SPDSRC1 | SWITCH_PD_STATUS1_VSAFE;
+    hw.status2 = 0x2000;
+    hw.alert = SWITCH_PD_ALERT_SRC_PLUGIN;
+    advanceMs(1);
+    EXPECT_EQ(observed.role, SWITCH_PD_ROLE_SOURCE);
+    EXPECT_TRUE(hw.boostOn);
+    EXPECT_EQ(hw.gpioOutputs[switchpd::kSourceRailGpio], 0);
+    EXPECT_EQ(hw.gpioOutputs[switchpd::kVconnGpio], 0);
+
+    hw.status1 = 0;
+    hw.status2 = 0;
+    hw.alert = SWITCH_PD_ALERT_PLUGPULL;
+    advanceMs(1);
+    EXPECT_FALSE(hw.boostOn) << "unplugged once it was sourcing";
+}
+
+TEST_F(SwitchPdNonblockingTest, BoostEndsWithTheWindowWhenThePartnerIsGone)
+{
+    startController(true);
+    hw.status1 = 0x1280;
+    hw.status2 = 0x2000;
+    hw.alert = SWITCH_PD_ALERT_PLUGPULL;
+    advanceMs(10);
+    hw.status1 = 0;
+    hw.status2 = 0;
+    hw.alert = SWITCH_PD_ALERT_PLUGPULL;
+    advanceMs(switchpd::kWaitSourceMS);
+    EXPECT_FALSE(hw.boostOn);
+    EXPECT_EQ(observed.role, SWITCH_PD_ROLE_NONE);
+}
+
+TEST_F(SwitchPdNonblockingTest, AChargerDuringTheWindowStopsTheBoost)
+{
+    startController(true);
+    hw.status1 = 0x1280;
+    hw.status2 = 0x2000;
+    hw.alert = SWITCH_PD_ALERT_PLUGPULL;
+    advanceMs(10);
+    hw.status1 = 0x4580;
+    hw.status2 = 0;
+    hw.alert = SWITCH_PD_ALERT_PLUGPULL;
+    advanceMs(1);
+    EXPECT_FALSE(hw.boostOn);
+    EXPECT_EQ(observed.role, SWITCH_PD_ROLE_SINK);
+}
+#else
 TEST_F(SwitchPdNonblockingTest, WaitSourceRailRampUsesTimerNotSleep)
 {
     startController(true);
@@ -394,6 +459,8 @@ TEST_F(SwitchPdNonblockingTest, MidRampVconnFailureRollsBackToHeld)
     EXPECT_FALSE(observed.settled);
     EXPECT_NE(observed.role, SWITCH_PD_ROLE_SOURCE);
 }
+
+#endif
 
 TEST_F(SwitchPdNonblockingTest, StartupSystemResetUsesTimerNotSleep)
 {
@@ -501,7 +568,7 @@ TEST_F(SwitchPdNonblockingTest, StopDisablesAlertCancelsTimersAndStopsAltMode)
     hw.status2 = 0x2000;
     hw.alert = SWITCH_PD_ALERT_PLUGPULL;
     deliverAlerts();
-    ASSERT_EQ(hw.gpioOutputs[switchpd::kSourceRailGpio], 1);
+    ASSERT_EQ(hw.gpioOutputs[switchpd::kSourceRailGpio], switchpd::kHasSourceRails ? 1 : 0);
     ASSERT_EQ(hw.gpioOutputs[switchpd::kVconnGpio], 0);
 
     IOWorkLoop *wl = pd->getWorkLoop();

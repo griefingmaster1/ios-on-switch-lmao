@@ -138,3 +138,36 @@ OSStatus switch_audio_control_property(AudioObjectID control, const AudioObjectP
         return kAudioHardwareUnknownPropertyError;
     }
 }
+
+enum {
+    kHeadsetInfo = 'head'
+};
+
+Boolean switch_audio_headset_property(AudioObjectPropertySelector selector)
+{
+    return selector == kHeadsetInfo || selector == kAudioObjectPropertyCustomPropertyInfoList;
+}
+
+UInt32 switch_audio_headset_size(AudioObjectPropertySelector selector)
+{
+    return selector == kHeadsetInfo ? sizeof(CFDictionaryRef) : sizeof(AudioServerPlugInCustomPropertyInfo);
+}
+
+OSStatus switch_audio_headset_get(AudioObjectPropertySelector selector, UInt32 size, UInt32 *outSize, void *out)
+{
+    if (selector == kAudioObjectPropertyCustomPropertyInfoList) {
+        const AudioServerPlugInCustomPropertyInfo listed = {
+            .mSelector = kHeadsetInfo,
+            .mPropertyDataType = kAudioServerPlugInCustomPropertyDataTypeCFPropertyList,
+            .mQualifierDataType = kAudioServerPlugInCustomPropertyDataTypeNone,
+        };
+        REPLY(AudioServerPlugInCustomPropertyInfo, listed);
+    }
+    if (size < sizeof(CFDictionaryRef))
+        return kAudioHardwareBadPropertySizeError;
+    const CFDictionaryRef info = CFDictionaryCreate(kCFAllocatorDefault, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks,
+                                                    &kCFTypeDictionaryValueCallBacks);
+    if (!info)
+        return kAudioHardwareUnspecifiedError;
+    REPLY(CFDictionaryRef, info);  // the audio server releases it
+}

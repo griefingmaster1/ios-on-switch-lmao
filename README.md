@@ -64,21 +64,21 @@ explain [how it works](https://ios-on-switch-lmao.brunostjohn.com/how-it-works).
 
 ## Switch v1 status
 
-Results from one original Switch (HAC-001) running iOS 27, as of 30 December 2026. Other consoles may behave
+Results from one original Switch (HAC-001) running iOS 27, as of 31 December 2026. Other consoles may behave
 differently. [ERISTA.md](ERISTA.md) has the technical details and every boot argument named here.
 
 > [!TIP]
 > A microSD card that supports DDR200 is recommended. iOS spends much of its startup waiting for the card. hekate's
-> SD card info page shows the card's maximum bus speed. DDR200 is off by default on the v1 and still being tested: add
-> `switch-sd-ddr200` to the boot arguments to try it, and don't keep anything important on the card. SDR104 cards work
-> too, only slower.
+> SD card info page shows the card's maximum bus speed. DDR200 is off by default on the v1. It works with the one card
+> tested so far: add `switch-sd-ddr200` to the boot arguments to use it, and don't keep anything important on the card.
+> SDR104 cards work too, only slower.
 
 ### Works
 
 - The Home Screen, widgets, App Library, touch and rotation
 - Graphics on the Switch's GPU
 - Wi-Fi, including from a cold boot
-- Sound
+- Sound from the speakers and Bluetooth headphones
 - Safari, with YouTube playback
 - Hardware video decoding up to 1080p
 - Screenshots, screen recording and sending files with AirDrop
@@ -91,28 +91,26 @@ differently. [ERISTA.md](ERISTA.md) has the technical details and every boot arg
 - The keyboard can still pause briefly on Shift and 123.
 - Scrolling, dragging apps and heavy animations stutter.
 - Web pages are slow to load and scroll.
-- Starting iOS takes 70 to 90 seconds, and longer the first time.
+- Starting iOS takes 65 to 90 seconds, and longer the first time.
 - Home Screen icons can drift while the console lies flat.
 - The Lock Screen clock sometimes disappears.
 
 ### Doesn't work
 
 - The App Store and signing in to an Apple Account
-- USB accessories
 - The GPU at 921 MHz: the console switched itself off during tests, so leave `switch-gpu-khz` unset.
 - `switch-cde`, which has crashed at startup. Leave it off.
 
-The v1 has no built-in microphone. Bluetooth audio, headset microphones and docked video haven't been confirmed on it.
+The v1 has no built-in microphone. Headset microphones and docked video haven't been confirmed on it.
 
 ### Being tested
 
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
-- DDR200 card speeds
-- Faster JavaScript in Safari. It crashed YouTube until 30 December. If Safari still crashes, add
-  `switch-no-jit-patch`.
-- A fix for YouTube videos that never start
-- Shorter startup from the second boot on
+- Headphones in the headphone jack on iOS 27
+- USB-C headphones and other USB accessories
+- A fix for a crash minutes after startup, when the GPU was switched off while still in use
+- Light sensor, touch size and dock video settings that match the v1 instead of the OLED
 - A fix for a crash in the Joy-Con driver
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>

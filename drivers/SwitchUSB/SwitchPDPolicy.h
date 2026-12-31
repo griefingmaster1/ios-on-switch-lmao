@@ -114,6 +114,16 @@ static inline bool switch_pd_vbus_ours(uint16_t status1)
     return (status1 & (SWITCH_PD_STATUS1_SPDSRC1 | SWITCH_PD_STATUS1_SPDSRC2)) != 0;
 }
 
+// Icosa has no v_vdd5v3 (L4T tegra210-odin-power-tree.dtsi disables it) and VCONN stays off (tegra210-odin-gpio.dtsi):
+// the port's VBUS is the BQ24193 boost alone, which starts about 220 ms after it is enabled. The BM92T36 gives a sink
+// without VBUS up after about 150 ms and offers Rp again, so a boost that stopped with each detach would never be up.
+// It stays on across those detaches; the WaitSource window ends it when the partner is really gone.
+static inline bool switch_pd_boost_starting(enum switch_pd_phase phase, uint16_t alert, uint16_t status1)
+{
+    return phase == SWITCH_PD_WAIT_SOURCE && !(status1 & SWITCH_PD_STATUS1_INSERT) &&
+           !(alert & SWITCH_PD_ALERT_SRC_FAULT) && !(status1 & SWITCH_PD_STATUS1_FAULT_MASK);
+}
+
 static inline struct switch_pd_step switch_pd_step_make(enum switch_pd_act act, enum switch_pd_phase next,
                                                         bool cancel_window, const char *why)
 {

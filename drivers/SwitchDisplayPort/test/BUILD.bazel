@@ -46,12 +46,16 @@ host_library(
     "dp_aux_test",
 ]]
 
-host_library(
-    name = "sor_registers",
+_SOR_BOARDS = [
+    ("", []),
+    ("_icosa", ["SWITCH_BOARD_ICOSA=1"]),
+]
+
+[host_library(
+    name = "sor_registers" + suffix,
     srcs = [
         DP + "TegraDpaux1.cpp",
         DP + "TegraSor1.cpp",
-        "//kits/SwitchBoard:SwitchBoard.h",
         "//kits/SwitchCAR:SwitchCAR.cpp",
     ],
     hdrs = [DP + n for n in [
@@ -63,26 +67,28 @@ host_library(
         "TegraSor1.h",
     ]] + [
         "//drivers/TegraI2C:TegraI2C.h",
+        "//kits/SwitchBoard:SwitchBoard.h",
         "//kits/SwitchCAR:SwitchCAR.h",
         "//kits/SwitchCAR:SwitchPMC.h",
         "//kits/SwitchMMIO:SwitchMMIO.h",
         "//kits/SwitchMMIO:SwitchMMIOKernel.h",
     ],
-    defines = ["SWITCH_MMIO_HOST_MODEL=1"],
+    defines = ["SWITCH_MMIO_HOST_MODEL=1"] + board,
     deps = ["//drivers/SwitchUSB/test:xusb_kernel"],
-)
+) for suffix, board in _SOR_BOARDS]
 
-host_test(
-    name = "sor_registers_test",
+[host_test(
+    name = "sor_registers" + suffix + "_test",
     srcs = [
         "sor_registers_test.cpp",
         DP + "TegraSor1.h",
     ],
+    defines = board,
     deps = [
-        ":sor_registers",
+        ":sor_registers" + suffix,
         "//drivers/SwitchUSB/test:xusb_register_model",
     ],
-)
+) for suffix, board in _SOR_BOARDS]
 
 PLANES = [DP + n for n in [
     "SwitchDPModes.h",

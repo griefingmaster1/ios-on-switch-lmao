@@ -24,6 +24,7 @@
 #include <libkern/c++/OSSymbol.h>
 #include "TegraGPIO.h"
 #include "../ArmGIC/SwitchInterrupts.h"
+#include "../../kits/SwitchBoard/SwitchBoard.h"
 #include "../../kits/SwitchMMIO/SwitchMMIOKernel.h"
 #include "../../kits/SwitchLock/SwitchLazyLock.h"
 
@@ -74,18 +75,22 @@ struct PinMux {
     uint32_t pull;
 };
 
+// The v1's tegra210-odin-pinmux.dtsi pulls the gauge's and the charger's open-drain lines up in the pad; the OLED's leaves
+// them to the board.
+constexpr uint32_t kBatteryAlertPull = SWITCH_BOARD_ICOSA ? PULL_UP : PULL_NONE;
+
 // tegra210b01-fric-pinmux.dtsi (switch-l4t-platform-t210-nx), the /* 32xx */ comment of each node.
 constexpr PinMux kPinMux[] = {
-    {TEGRA_GPIO_PX1, 0x220, PULL_UP},    // touch_int_px1, lines 981-987
-    {TEGRA_GPIO_PX2, 0x224, PULL_DOWN},  // motion_int_px2, 955-961
-    {TEGRA_GPIO_PX4, 0x22c, PULL_UP},    // temp_alert_px4, 946-952
-    {TEGRA_GPIO_PX6, 0x234, PULL_UP},    // button_vol_up_px6, 1007-1012
-    {TEGRA_GPIO_PX7, 0x238, PULL_UP},    // button_vol_down_px7, 1016-1021
-    {TEGRA_GPIO_PY0, 0x23c, PULL_NONE},  // button_slide_sw_py0, 1246-1251
-    {TEGRA_GPIO_PZ0, 0x27c, PULL_NONE},  // pz0, 1061-1066
-    {TEGRA_GPIO_PZ1, 0x280, PULL_UP},    // pz1: SDMMC1 card detect (0 = inserted, 1 = removed)
-    {TEGRA_GPIO_PK4, 0x264, PULL_UP},    // pk4, 1079-1084
-    {TEGRA_GPIO(S, 7), 0x1ec, PULL_UP},  // cam1_pwdn_ps7 (fan tachometer)
+    {TEGRA_GPIO_PX1, 0x220, PULL_UP},            // touch_int_px1, lines 981-987
+    {TEGRA_GPIO_PX2, 0x224, PULL_DOWN},          // motion_int_px2, 955-961
+    {TEGRA_GPIO_PX4, 0x22c, PULL_UP},            // temp_alert_px4, 946-952
+    {TEGRA_GPIO_PX6, 0x234, PULL_UP},            // button_vol_up_px6, 1007-1012
+    {TEGRA_GPIO_PX7, 0x238, PULL_UP},            // button_vol_down_px7, 1016-1021
+    {TEGRA_GPIO_PY0, 0x23c, kBatteryAlertPull},  // button_slide_sw_py0, 1246-1251
+    {TEGRA_GPIO_PZ0, 0x27c, kBatteryAlertPull},  // pz0, 1061-1066
+    {TEGRA_GPIO_PZ1, 0x280, PULL_UP},            // pz1: SDMMC1 card detect (0 = inserted, 1 = removed)
+    {TEGRA_GPIO_PK4, 0x264, PULL_UP},            // pk4, 1079-1084
+    {TEGRA_GPIO(S, 7), 0x1ec, PULL_UP},          // cam1_pwdn_ps7 (fan tachometer)
 };
 
 // Output pins, whole register: function, pull, driven (not tristate), input disabled.

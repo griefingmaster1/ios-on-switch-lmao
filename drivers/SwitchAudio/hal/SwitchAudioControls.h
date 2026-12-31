@@ -28,4 +28,12 @@ OSStatus switch_audio_control_property(AudioObjectID control, const AudioObjectP
                                        UInt32 qualifierSize, const void *qualifier, uint32_t jack, UInt32 size,
                                        UInt32 *outSize, void *out);
 
+/* The Codec's headset description ('head', a dictionary), a custom property the audio server asks for only because the
+ * device lists it. VirtualAudio's HALJackStateHandler reads it on every plug to name the port ('jdhp' headphones,
+ * 'jdhs' with a microphone); without a dictionary it throws "Unknown JackDescriptor" and audio stays on the speaker.
+ * Empty is Apple's own answer for a plug it knows nothing about (HALS_IOA2UCDevice::CopyHeadsetInfo). */
+Boolean switch_audio_headset_property(AudioObjectPropertySelector selector);
+UInt32 switch_audio_headset_size(AudioObjectPropertySelector selector);
+OSStatus switch_audio_headset_get(AudioObjectPropertySelector selector, UInt32 size, UInt32 *outSize, void *out);
+
 #endif

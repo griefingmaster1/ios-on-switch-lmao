@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../../kits/SwitchBoard/SwitchBoard.h"
 #include "SwitchDPLink.h"
 #include "SwitchDPModes.h"
 #include "SwitchDPTraining.h"
@@ -27,11 +28,13 @@ public:
     static constexpr unsigned kPmicBus = 5;
     static constexpr uint8_t kPmicAddr = 0x3c;
     static constexpr uint8_t kLdo8Reg = 0x33;
-    static constexpr uint8_t kLdo8On = (3u << 6) | 4u;
-    static constexpr uint8_t kLdo8Off = 4u;
+    // 0.8 V + 50 mV steps: the v1's rail is 1.05 V (tegra210-odin-pmic.dtsi ldo8), the OLED's 1.0 V.
+    static constexpr uint8_t kLdo8Volt = SWITCH_BOARD_ICOSA ? 5u : 4u;
+    static constexpr uint8_t kLdo8On = (3u << 6) | kLdo8Volt;
+    static constexpr uint8_t kLdo8Off = kLdo8Volt;
     static constexpr uint32_t kPollIntervalMs = 2;
 
-    // vdd-hdmi-dp (MAX77620 LDO8, 1.0 V), the SOR power partition, SOR1's clock on the safe source and out of reset.
+    // vdd-hdmi-dp (MAX77620 LDO8), the SOR power partition, SOR1's clock on the safe source and out of reset.
     bool powerUp(char *why, size_t size);
     // Async power-up after caller enables LDO8 via I2C5: powerUpHardwareBegin -> 1 ms -> powerUpHardwareFinish.
     bool powerUpHardwareBegin(char *why, size_t size);

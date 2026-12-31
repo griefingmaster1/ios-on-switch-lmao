@@ -51,6 +51,7 @@
 #include "SwitchHIDMotionAccess.h"
 #include "SwitchHIDTouchEvent.h"
 #include "../SwitchPower/SwitchPower.h"
+#include "../../kits/SwitchBoard/SwitchBoard.h"
 #include "../../kits/SwitchRefusal/SwitchRefusal.h"
 #include "../../kits/SwitchLock/SwitchLazyLock.h"
 
@@ -71,20 +72,27 @@ constexpr uint32_t kVendorID = 0x057e;   // Nintendo
 constexpr uint32_t kProbeScore = 10000;  // over AppleUserHIDEventDriver's 1 and IOHIDEventDriver's own 0
 
 // Logical maxima of X and Y, little endian: the report frame (SwitchHID.h kSwitchTouchReportWidth/Height). Physical
-// maxima: the panel's 87 x 155 mm in hundredths of a centimetre (Unit 0x11, SI length in cm; Unit Exponent -2).
+// maxima: the panel's (OLED 87 x 155 mm, v1 77.2 x 137.2 mm) in hundredths of a centimetre (Unit 0x11, SI length in cm; Unit Exponent -2).
 // IOHIDEventDriver publishes them as the service's SurfaceDimensions in millimetres (IOHIDFamily getFixedValue), and
 // backboardd hands them on as each touch event's digitizer surface size; without a unit it published the logical
 // ranges as raw 16.16 millimetres, 0.011 x 0.020 mm.
+#if SWITCH_BOARD_ICOSA
+#define TOUCH_SHORT_SIZE 0x04, 0x03 /* 772: 77.2 mm */
+#define TOUCH_LONG_SIZE  0x5c, 0x05 /* 1372: 137.2 mm */
+#else
+#define TOUCH_SHORT_SIZE 0x66, 0x03 /* 870: 87.0 mm */
+#define TOUCH_LONG_SIZE  0x0e, 0x06 /* 1550: 155.0 mm */
+#endif
 #if SWITCH_PORTRAIT_NATIVE
 #define TOUCH_X_MAX  0xcf, 0x02 /* 719 */
 #define TOUCH_Y_MAX  0xff, 0x04 /* 1279 */
-#define TOUCH_X_SIZE 0x66, 0x03 /* 870: 87.0 mm */
-#define TOUCH_Y_SIZE 0x0e, 0x06 /* 1550: 155.0 mm */
+#define TOUCH_X_SIZE TOUCH_SHORT_SIZE
+#define TOUCH_Y_SIZE TOUCH_LONG_SIZE
 #else
 #define TOUCH_X_MAX  0xff, 0x04 /* 1279 */
 #define TOUCH_Y_MAX  0xcf, 0x02 /* 719 */
-#define TOUCH_X_SIZE 0x0e, 0x06 /* 1550: 155.0 mm */
-#define TOUCH_Y_SIZE 0x66, 0x03 /* 870: 87.0 mm */
+#define TOUCH_X_SIZE TOUCH_LONG_SIZE
+#define TOUCH_Y_SIZE TOUCH_SHORT_SIZE
 #endif
 static_assert(kSwitchTouchReportWidth == (SWITCH_PORTRAIT_NATIVE ? 720 : 1280), "touch descriptor X range");
 // clang-format off: one line per descriptor item group, as kDeviceMotionDescriptor reads
@@ -113,6 +121,8 @@ const uint8_t kTouchDescriptor[] = {
 #undef FINGER
 #undef TOUCH_X_MAX
 #undef TOUCH_Y_MAX
+#undef TOUCH_SHORT_SIZE
+#undef TOUCH_LONG_SIZE
 #undef TOUCH_X_SIZE
 #undef TOUCH_Y_SIZE
 static_assert(sizeof(SwitchTouchReport) == 1 + kSwitchTouchSlots * 6 + 3, "touch report layout");

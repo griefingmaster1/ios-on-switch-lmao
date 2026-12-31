@@ -186,6 +186,10 @@ void SwitchPD::handle(uint16_t alertBits, uint16_t status1, uint16_t status2)
         IOLog("SwitchPD: %s alert %#x status1 %#x status2 %#x\n", switch_pd_phase_name(phase), alertBits, status1,
               status2);
 #endif
+    if (!kHasSourceRails && switch_pd_boost_starting(phase, alertBits, status1)) {
+        notify();
+        return;
+    }
     const bool wasSource = phase == SWITCH_PD_SOURCE;
     apply(switch_pd_decide(phase, alertBits, status1, status2, allowSource && !asleepSinkOnly && switchesOn));
     if (handleFault(alertBits, status1)) {
@@ -193,7 +197,7 @@ void SwitchPD::handle(uint16_t alertBits, uint16_t status1, uint16_t status2)
         return;
     }
     if (phase == SWITCH_PD_SINK) {
-        const bool wantVconn = switch_pd_vconn_on(phase, status1, status2);
+        const bool wantVconn = kHasSourceRails && switch_pd_vconn_on(phase, status1, status2);
 #if DEVELOPMENT || DEBUG
         const bool hadVconn = vconnOn;
 #endif
@@ -361,8 +365,9 @@ void SwitchPD::enter(switch_pd_phase next, const char *why)
     sawDetach = false;
     const bool armed = allowSource && !asleepSinkOnly;
     const bool switches = switch_pd_switches_on(next, armed);
-    const bool vbus = armed && switch_pd_vbus_rail_on(next);
-    const bool vconn = switch_pd_vconn_on(next, state.status1, state.status2) && (next == SWITCH_PD_SINK || armed);
+    const bool vbus = kHasSourceRails && armed && switch_pd_vbus_rail_on(next);
+    const bool vconn =
+        kHasSourceRails && switch_pd_vconn_on(next, state.status1, state.status2) && (next == SWITCH_PD_SINK || armed);
     const bool boost = armed && switch_pd_boost_on(next);
     if (!switches || (boosting && !boost))
         setSwitches(false);

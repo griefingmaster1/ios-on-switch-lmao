@@ -348,39 +348,52 @@ host_shims(
     deps = ["//kits/SwitchTestStubs"],
 )
 
-host_library(
-    name = "switch_pd_nonblocking_lib",
-    srcs = [USB + f for f in [
-        "SwitchPD.cpp",
-        "SwitchPDRequest.cpp",
-        "SwitchPDSettings.cpp",
-    ]],
-    hdrs = [
-        "//drivers/SwitchBattery:SwitchBattery.h",
-        "//drivers/SwitchBattery:SwitchChargePolicy.h",
-        "//drivers/SwitchDisplayPort:SwitchPDAltModeHook.h",
-        USB + "SwitchPD.h",
-        USB + "SwitchPDPolicy.h",
-        USB + "SwitchPDService.h",
-        "//drivers/TegraGPIO:TegraGPIO.h",
-        "//drivers/TegraI2C:TegraI2C.h",
-        "//kits/SwitchEndian:SwitchEndian.h",
-        "//kits/SwitchLock:SwitchLazyLock.h",
-        "//kits/SwitchTime:SwitchTime.h",
-    ],
-    copts = ["-Wno-unused-parameter"],
-    deps = [":switch_pd_nonblocking_kernel"],
-)
+_PD_SRCS = [USB + f for f in [
+    "SwitchPD.cpp",
+    "SwitchPDRequest.cpp",
+    "SwitchPDSettings.cpp",
+]]
 
-host_test(
-    name = "switch_pd_nonblocking_test",
+_PD_HDRS = [
+    "//drivers/SwitchBattery:SwitchBattery.h",
+    "//drivers/SwitchBattery:SwitchChargePolicy.h",
+    "//drivers/SwitchDisplayPort:SwitchPDAltModeHook.h",
+    USB + "SwitchPD.h",
+    USB + "SwitchPDPolicy.h",
+    USB + "SwitchPDService.h",
+    "//drivers/TegraGPIO:TegraGPIO.h",
+    "//drivers/TegraI2C:TegraI2C.h",
+    "//kits/SwitchBoard:SwitchBoard.h",
+    "//kits/SwitchEndian:SwitchEndian.h",
+    "//kits/SwitchLock:SwitchLazyLock.h",
+    "//kits/SwitchTime:SwitchTime.h",
+]
+
+_PD_BOARDS = [
+    ("nonblocking", []),
+    ("icosa", ["SWITCH_BOARD_ICOSA=1"]),
+]
+
+# The Switch OLED's source rails, and the Switch v1's (//bazel:board=icosa), whose VBUS is the charger's boost alone.
+[host_library(
+    name = "switch_pd_" + name + "_lib",
+    srcs = _PD_SRCS,
+    hdrs = _PD_HDRS,
+    copts = ["-Wno-unused-parameter"],
+    defines = defines,
+    deps = [":switch_pd_nonblocking_kernel"],
+) for name, defines in _PD_BOARDS]
+
+[host_test(
+    name = "switch_pd_" + name + "_test",
     srcs = ["switch_pd_nonblocking_test.cpp"],
     copts = ["-Wno-unused-parameter"],
+    defines = defines,
     deps = [
         ":switch_pd_nonblocking_kernel",
-        ":switch_pd_nonblocking_lib",
+        ":switch_pd_" + name + "_lib",
     ],
-)
+) for name, defines in _PD_BOARDS]
 
 host_library(
     name = "switch_usb_host_harness",

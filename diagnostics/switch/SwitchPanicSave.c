@@ -324,9 +324,8 @@ static void keep_stackshot(const volatile uint8_t *base, uint32_t bytes)
         k->bytes = length;
         k->crc = crc_of(to, length);
         k->panic_flags = flags;
+        k->magic = SHOT_MAGIC; /* the CRC covers it */
         k->header_crc = crc_of(k, offsetof(struct switch_panic_stackshot, header_crc));
-        drain();
-        k->magic = SHOT_MAGIC;
         drain();
         snprintf(line, sizeof(line), "\n--- panic stackshot: %u bytes of %skcdata kept: panic-*.kcdata on Data ---\n",
                  length, (flags & EMBEDDED_PANIC_HEADER_FLAG_STACKSHOT_DATA_COMPRESSED) ? "zlib " : "");

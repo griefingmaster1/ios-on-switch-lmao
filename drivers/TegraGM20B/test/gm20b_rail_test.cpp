@@ -201,15 +201,20 @@ struct RailKernel {
 		}
 	}
 
-	void
-	down()  // tgm_rail_down: sleep_gate, sleep_fences, tgm_gpu.lock, the power-down, railed, the waiters told
+	// tgm_rail_down: gate_drain, sleep_fences, tgm_gpu.lock, the power-down, railed, the waiters told. False: a caller
+	// still inside at the bound, and the gate open again.
+	bool down(std::chrono::milliseconds bound = std::chrono::seconds(5))
 	{
 		{
 			std::unique_lock<std::mutex> hold(gateLock);
 			tgm_gate_close(&gate);
-			insideCv.wait(hold, [&] {
-				return tgm_gate_drained(&gate) != 0;
-			});
+			if (!insideCv.wait_for(hold, bound, [&] {
+				    return tgm_gate_drained(&gate) != 0;
+			    })) {
+				tgm_gate_open(&gate);
+				shutCv.notify_all();
+				return false;
+			}
 		}
 		gpuLock.lock();
 		powered = false;
@@ -218,6 +223,7 @@ struct RailKernel {
 		gpuLock.unlock();
 		std::lock_guard<std::mutex> hold(gateLock);
 		shutCv.notify_all();
+		return true;
 	}
 };
 
@@ -253,7 +259,7 @@ TEST(Gm20bRail, EveryRailDownIsWokenOnceByAnyCallerAndNothingTouchesTheGpuWhileD
 			}
 		});
 	for (int d = 0; d < kDowns; d++) {
-		k.down();
+		ASSERT_TRUE(k.down());
 		auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 		while (k.railed.load() && std::chrono::steady_clock::now() < deadline)
 			std::this_thread::yield();
@@ -267,6 +273,28 @@ TEST(Gm20bRail, EveryRailDownIsWokenOnceByAnyCallerAndNothingTouchesTheGpuWhileD
 	EXPECT_EQ(violations.load(), 0) << "GPU work while its rail was down";
 	EXPECT_EQ(k.downs.load(), kDowns);
 	EXPECT_GT(calls.load(), kDowns);
+}
+
+TEST(Gm20bRail, ACallerThatStaysInsidePutsTheDownOffAndTheGpuStaysUsable)
+{
+	using namespace std::chrono_literals;
+	RailKernel k;
+	k.enter();
+	std::thread other([&] {
+		std::this_thread::sleep_for(5ms);
+		k.enter();
+		k.leave();
+	});
+	EXPECT_FALSE(k.down(30ms));
+	other.join();
+	EXPECT_FALSE(tgm_gate_is_shut(&k.gate));
+	EXPECT_TRUE(k.powered.load());
+	EXPECT_EQ(k.downs.load(), 0);
+	// entering again while inside, the case a closed gate would deadlock
+	k.enter();
+	k.leave();
+	k.leave();
+	EXPECT_TRUE(k.down(5s)) << "the next try, with the caller gone";
 }
 
 TEST(Gm20bRail, ACallerAtTheShutGateWakesTheGpuItself)

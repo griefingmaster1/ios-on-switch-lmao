@@ -47,10 +47,11 @@ struct Row {
     double rc, cv, ci;
 };
 
-const std::vector<Row> kWindowRows = {{231, 9697, 30300}, {993, 3333, 2778}, {1478, 1621, 1053}, {7500, 81, 10}};
+const std::vector<Row> kAulaWindow = {{231, 9697, 30300}, {993, 3333, 2778}, {1478, 1621, 1053}, {7500, 81, 10}};
 const std::vector<Row> kDtWindow = {{231, 9697, 7502}, {993, 3333, 2778}, {1478, 1621, 1053}, {7500, 81, 10}};
 const std::vector<Row> kIcosaWindow = {
     {500, 5002, 7502}, {754, 2250, 2000}, {1029, 1999, 1667}, {1373, 884, 583}, {1879, 309, 165}};  // hekate
+const std::vector<Row> &kWindowRows = SWITCH_BOARD_ICOSA ? kIcosaWindow : kAulaWindow;
 
 struct Coeff {
     uint64_t cl, fl;
@@ -66,6 +67,9 @@ uint64_t linuxLux(uint64_t visible, uint64_t ir, unsigned gain)
     uint64_t lux = 0;
     for (const Row &w : kWindowRows) {
         if (1000 * ir / visible < (uint64_t)w.rc) {
+            // The v1's last row reaches 0 just inside its rc (309 / 165 = 1.873), where Linux wraps in u64.
+            if (SWITCH_BOARD_ICOSA && (uint64_t)w.cv * visible < (uint64_t)w.ci * ir)
+                return 0;
             EXPECT_GE((uint64_t)w.cv * visible, (uint64_t)w.ci * ir)
                 << "Linux would wrap in u64 here: " << visible << " " << ir;
             lux = (uint64_t)w.cv * visible - (uint64_t)w.ci * ir;
@@ -200,23 +204,25 @@ TEST(SwitchALSMath, LuxAndGainAgainstBh1730)
     EXPECT_EQ(rows, 4 * values.size() * values.size());
     EXPECT_EQ(saturatedCases, 4 * (values.size() * values.size() - unclipped * unclipped));
     std::printf("SwitchALS: %zu lux/gain cases match bh1730.c (worst +%llu lux)\n", rows, (unsigned long long)worst);
+#if !SWITCH_BOARD_ICOSA
     // Spot value: 64x, DATA0 1000, DATA1 100 (ratio 100 < 231, row 0): (9697000 - 3030000) * 100 * 3600 / (64 *
     // 102600 * 1000) = 365.5; Linux's 6667000 * 100 // 6566400 = 101, * 3600 // 1000 = 363.
     EXPECT_EQ(linuxLux(1000, 100, 2), 363u);
     EXPECT_EQ(lux(1000, 100, 2), 365u);
+#endif
 }
 
 TEST(SwitchALSMath, WindowTablesAndScale)
 {
     for (bool join : joins(kIcosaWindow))
         EXPECT_TRUE(join) << "Icosa";
-    for (bool join : joins(kWindowRows))
+    for (bool join : joins(kAulaWindow))
         EXPECT_TRUE(join) << "Aula with ci0 30300";
     EXPECT_EQ(joins(kDtWindow), (std::vector<bool>{false, true, true})) << "7964 against 2691 at 231";
     // Scale: a logged uncovered reading, 64x DATA0 372 DATA1 132 (ratio 0.355), against the datasheet's own formula for
     // the bare part (ratio < 0.55: (0.795 DATA0 - 0.859 DATA1) / gain * 102.6 / ITIME ms): the optical window's factor.
     const double bare = (0.795 * 372 - 0.859 * 132) / 64;
-    const double ours = windowLux(kWindowRows, 372, 132) / bare, icosa = windowLux(kIcosaWindow, 372, 132) / bare;
+    const double ours = windowLux(kAulaWindow, 372, 132) / bare, icosa = windowLux(kIcosaWindow, 372, 132) / bare;
     EXPECT_TRUE(16.6 < ours && ours < 17.0) << ours;
     EXPECT_TRUE(16.6 < icosa && icosa < 17.0) << icosa;
     EXPECT_EQ(switch_als::lux(372, 132, 2), 47u) << "r7r logged lux 47 for ch0 372 ch1 132 at 64x";
@@ -325,12 +331,13 @@ struct Event {
     unsigned value, gain;
 };
 
-// Counts the part gives for `lux` at a DATA1/DATA0 ratio of 0.37 (row 1), clipped at the ADC's top.
+// Counts the part gives for `lux` at a DATA1/DATA0 ratio of 0.37, clipped at the ADC's top.
 void counts(double lux, unsigned gain, unsigned &visible, unsigned &ir)
 {
     using namespace switch_als;
+    const Window &w = kWindow[SWITCH_BOARD_ICOSA ? 0 : 1];
     const double v =
-        lux * kGainFactor[gain] * kIntegrationUS * 1000.0 / ((3333 - 2778 * 0.37) * 100.0 * kLuxMultiplier);
+        lux * kGainFactor[gain] * kIntegrationUS * 1000.0 / ((w.cv - w.ci * 0.37) * 100.0 * kLuxMultiplier);
     visible = v > 65535 ? 65535 : (unsigned)v;
     const double i = v * 0.37;
     ir = i > 65535 ? 65535 : (unsigned)i;
