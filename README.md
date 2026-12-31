@@ -79,7 +79,7 @@ differently. [ERISTA.md](ERISTA.md) has the technical details and every boot arg
 - Graphics on the Switch's GPU
 - Wi-Fi, including from a cold boot
 - Auto-brightness
-- Sound from the speakers, wired headphones and Bluetooth headphones
+- Sound from the speakers, the headphone jack, USB-C headphones and Bluetooth headphones
 - Safari, with YouTube playback
 - Hardware video decoding up to 1080p
 - Screenshots, screen recording and sending files with AirDrop
@@ -109,7 +109,7 @@ The v1 has no built-in microphone. Headset microphones and docked video haven't 
 
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
-- USB-C headphones. In the last test they played, but the sound was too broken up to follow. The cause has been fixed since.
+- Charging from a charger that was already plugged in when iOS started
 - Other USB accessories
 - Dock video settings that match the v1 instead of the OLED
 - A fix for a crash in the Joy-Con driver

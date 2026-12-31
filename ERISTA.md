@@ -93,8 +93,8 @@ loads the T210's own falcon firmware since the same day. A USB-C headset still h
 the falcon has one interrupter, and Apple's handler for that one never completes isochronous requests.
 `SwitchXHCI::primaryInterrupt` now runs the completion pass after it, and the headset plays. The sound was broken up:
 `usbaudiod` writes samples into slices of its ring it has already queued, and the DMA mapper had copied each slice when
-it was queued. The buffers IOUSBHostFamily shares with a process are uncached now and are no longer copied, which has
-not booted. The thermal shutdown limits stay the OLED's, which are lower than the T210's.
+it was queued. The buffers IOUSBHostFamily shares with a process are uncached now and are no longer copied, and
+the headset plays cleanly on a v1. The thermal shutdown limits stay the OLED's, which are lower than the T210's.
 
 Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped
