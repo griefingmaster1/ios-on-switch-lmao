@@ -27,6 +27,8 @@ struct FakePdHardware {
     std::vector<uint16_t> commands;
     std::map<unsigned, int> gpioOutputs;
     int failGpio = -1;
+    int failReads = 0;  // ALERT_STATUS reads refused after a SYS_RESET
+    bool resetSeen = false;
     bool boostOn = false;
     int boostEnables = 0;
     int boostDisables = 0;
@@ -53,6 +55,10 @@ int tegra_i2c_read(unsigned, uint8_t, uint8_t reg, void *buf, size_t len)
         return 0;
     }
     uint16_t v = 0;
+    if (reg == switchpd::ALERT_STATUS && gHw->resetSeen && gHw->failReads > 0) {
+        --gHw->failReads;
+        return -1;
+    }
     switch (reg) {
     case switchpd::ALERT_STATUS:
         v = gHw->alert;
@@ -106,6 +112,7 @@ int tegra_i2c_write(unsigned, uint8_t, uint8_t reg, const void *buf, size_t len)
     case switchpd::COMMAND:
         gHw->commands.push_back(v);
         if (v == switchpd::SYS_RESET_CMD) {
+            gHw->resetSeen = true;
             gHw->status1 &= static_cast<uint16_t>(~(0x3u | 0x70u));
             gHw->vendor |= switchpd::VENDOR_CONFIG_OCP_DISABLE;
             gHw->config2 = 0;
@@ -484,6 +491,43 @@ TEST_F(SwitchPdNonblockingTest, StartupSystemResetUsesTimerNotSleep)
     EXPECT_EQ(hw.vendor & switchpd::VENDOR_CONFIG_OCP_DISABLE, 0u) << "OCP re-enabled after startup reset timer";
     EXPECT_EQ(hw.config2 & (switchpd::CONFIG2_PR_SWAP_MASK | switchpd::CONFIG2_DR_SWAP_MASK),
               switchpd::CONFIG2_PR_SWAP_ACCEPT_SRC_REJECT_SNK | switchpd::CONFIG2_DR_SWAP_ALWAYS_ACCEPT);
+}
+
+TEST_F(SwitchPdNonblockingTest, AChargerSurvivesAnOldFailedCommand)
+{
+    hw.status1 = 0x45a0;  // as logged on a v1: charging as UFP, last command aborted
+    startController(true);
+    EXPECT_TRUE(hw.commands.empty());
+    EXPECT_TRUE(alertEnabled());
+    EXPECT_EQ(observed.role, SWITCH_PD_ROLE_SINK);
+}
+
+TEST_F(SwitchPdNonblockingTest, AControllerSlowAfterItsResetIsReadAgain)
+{
+    hw.status1 = 0x0280;
+    hw.failReads = 2;
+    startController(true);
+    advanceMs(switchpd::kStartResetMS);
+    EXPECT_FALSE(alertEnabled()) << "not set up yet";
+    advanceMs(2 * switchpd::kResetRetryMS);
+    EXPECT_TRUE(alertEnabled());
+    EXPECT_EQ(observed.role, SWITCH_PD_ROLE_SINK);
+    EXPECT_EQ(hw.vendor & switchpd::VENDOR_CONFIG_OCP_DISABLE, 0u);
+}
+
+TEST_F(SwitchPdNonblockingTest, ADeadControllerIsReportedOnceAndNotReadForever)
+{
+    hw.status1 = 0x0280;
+    hw.failReads = 1000;
+    startController(true);
+    advanceMs(60000);
+    EXPECT_EQ(hw.failReads, 1000 - static_cast<int>(switchpd::kResetTries));
+    EXPECT_EQ(std::count_if(gPdLog.begin(), gPdLog.end(),
+                            [](const std::string &line) {
+                                return line.find("not usable after its reset") != std::string::npos;
+                            }),
+              1);
+    EXPECT_TRUE(alertEnabled()) << "a later ALERT is still taken";
 }
 
 TEST_F(SwitchPdNonblockingTest, RemoveListenerStopsNotificationsAndSnapshotsSafely)

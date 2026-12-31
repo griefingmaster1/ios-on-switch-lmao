@@ -97,6 +97,57 @@ void SwitchPD::configureRoleSwaps(bool announce)
     }
 }
 
+// After a SYS_RESET: ALERT stays masked until finishReset() has set the controller up again.
+void SwitchPD::awaitReset(uint32_t settleMS)
+{
+    __atomic_store_n(&resetPending, true, __ATOMIC_RELEASE);
+    resetTries = 0;
+    resetAlerts = 0;
+    alert->disable();
+    window->setTimeoutMS(settleMS);
+}
+
+void SwitchPD::finishReset()
+{
+    uint16_t bits = 0;
+    uint16_t status1 = 0;
+    uint16_t status2 = 0;
+    uint16_t config = 0;
+    int err = read16(ALERT_STATUS, bits);
+    if (!err)
+        err = read16(STATUS1, status1);
+    if (!err)
+        err = read16(STATUS2, status2);
+    if (!err)
+        err = read16(CONFIG1, config);
+    resetAlerts = static_cast<uint16_t>(resetAlerts | bits);
+    bool ready = false;
+    if (!err) {
+        switchesOn = (config & CONFIG1_SPDSRC_MASK) != CONFIG1_SPDSRC_MASK;
+        setSwitches(false);
+        ready = !switchesOn && !enableOcp() && !switch_pd_internal_fault(status1);
+    }
+    if (!ready && ++resetTries < kResetTries) {
+        window->setTimeoutMS(kResetRetryMS);
+        return;
+    }
+    const bool announceSwaps = startResetPending;
+    startResetPending = false;
+    __atomic_store_n(&resetPending, false, __ATOMIC_RELEASE);
+    if (ready) {
+        configureRoleSwaps(announceSwaps);
+        const bool sink = (status1 & SWITCH_PD_STATUS1_INSERT) &&
+                          (!(status1 & SWITCH_PD_STATUS1_SRC_MODE) || (status1 & SWITCH_PD_STATUS1_VSAFE));
+        enter(sink ? SWITCH_PD_SINK : SWITCH_PD_EMPTY, "power role after controller reset");
+        handle(resetAlerts, status1, status2);
+    } else {
+        IOLog("SwitchPD: BM92T36 not usable after its reset, %u tries (I2C %d, status1 %#x CONFIG1 %#x)\n", resetTries,
+              err, status1, config);
+    }
+    if (!resetPending)
+        alert->enable();
+}
+
 void SwitchPD::setVconnSwap(bool accept)
 {
     if (accept == vconnSwap)

@@ -903,6 +903,14 @@ TEST(SwitchPdPolicy, ResetAtStartAsBm92txx)
     EXPECT_TRUE(pd_reset_at_start(kInsert | kUfp | 2u << 4, 0));  // last command aborted
 }
 
+// A v1 started on its charger after USB-C headphones had been used, as logged on hardware.
+TEST(SwitchPdPolicy, AnOldFailedCommandDoesNotResetAChargingPort)
+{
+    EXPECT_FALSE(pd_reset_at_start(0x45a0, 0));
+    EXPECT_TRUE(pd_reset_at_start(0x45a0, 1u << 15));
+    EXPECT_TRUE(pd_reset_at_start(0x46a0, 0));  // the same as DFP
+}
+
 // bm92t_event_handler: an internal fault resets when plugged, on a sink fault or with no alert; a source fault without
 // an internal one gets a hard reset instead.
 TEST(SwitchPdPolicy, FaultResetsAsBm92txx)

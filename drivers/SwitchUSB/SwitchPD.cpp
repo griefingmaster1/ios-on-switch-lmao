@@ -281,9 +281,7 @@ bool SwitchPD::handleFault(uint16_t alertBits, uint16_t status1)
         if (phase != SWITCH_PD_HELD)
             enter(SWITCH_PD_HELD, "internal fault: isolating the source supplies");
         if (switch_pd_reset_on_fault(alertBits, status1) && write16(COMMAND, SYS_RESET_CMD) == 0) {
-            __atomic_store_n(&resetPending, true, __ATOMIC_RELEASE);
-            alert->disable();
-            window->setTimeoutMS(kFaultResetMS + kAfterResetMS);
+            awaitReset(kFaultResetMS + kAfterResetMS);
         }
     } else {
         const int err = write16(COMMAND, PD_HARD_RST_CMD);
@@ -293,16 +291,14 @@ bool SwitchPD::handleFault(uint16_t alertBits, uint16_t status1)
     return true;
 }
 
-// SYS_RESET: mask ALERT and let windowFired() finish post-reset setup after `settleMS` (bm92t_system_reset_auto).
+// bm92t_system_reset_auto.
 bool SwitchPD::systemReset(uint32_t settleMS, const char *why)
 {
     const int err = write16(COMMAND, SYS_RESET_CMD);
     IOLog("SwitchPD: BM92T36 SYS_RESET%s: %s (status1 %#x)\n", err ? " failed" : "", why, state.status1);
     if (err)
         return false;
-    __atomic_store_n(&resetPending, true, __ATOMIC_RELEASE);
-    alert->disable();
-    window->setTimeoutMS(settleMS);
+    awaitReset(settleMS);
     return true;
 }
 
@@ -581,24 +577,7 @@ void SwitchPD::windowFired(OSObject *owner, IOTimerEventSource *)
     uint16_t status1 = 0;
     uint16_t status2 = 0;
     if (self->resetPending) {
-        __atomic_store_n(&self->resetPending, false, __ATOMIC_RELEASE);
-        const bool announceSwaps = self->startResetPending;
-        self->startResetPending = false;
-        uint16_t bits = 0;
-        uint16_t config = 0;
-        if (!read16(ALERT_STATUS, bits) && self->readStatus(status1, status2) && !read16(CONFIG1, config)) {
-            self->switchesOn = (config & CONFIG1_SPDSRC_MASK) != CONFIG1_SPDSRC_MASK;
-            self->setSwitches(false);
-            if (!self->switchesOn && !self->enableOcp() && !switch_pd_internal_fault(status1)) {
-                self->configureRoleSwaps(announceSwaps);
-                const bool sink = (status1 & SWITCH_PD_STATUS1_INSERT) &&
-                                  (!(status1 & SWITCH_PD_STATUS1_SRC_MODE) || (status1 & SWITCH_PD_STATUS1_VSAFE));
-                self->enter(sink ? SWITCH_PD_SINK : SWITCH_PD_EMPTY, "power role after controller reset");
-                self->handle(bits, status1, status2);
-            }
-        }
-        if (!self->resetPending)
-            self->alert->enable();
+        self->finishReset();
         return;
     }
     if (!self->readStatus(status1, status2))

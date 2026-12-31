@@ -37,6 +37,8 @@ constexpr uint32_t kClassifyMS = 1000, kWaitSourceMS = 800;
 constexpr uint32_t kPrSwapTimeoutMS = 500, kPrSwapRetryMS = 150;
 // bm92txx.c's msleep()s around SYS_RESET: 100 ms at start, 33 ms after a fault, 100 ms before the next event's work.
 constexpr uint32_t kStartResetMS = 100, kFaultResetMS = 33, kAfterResetMS = 100;
+constexpr uint32_t kResetRetryMS = 250;  // a controller not ready by then is read again, kResetTries times in all
+constexpr unsigned kResetTries = 5;
 // USB-PD request: source PDOs after a contract alert without ALERT_PDO (bm92t_event_handler's msleep(500)), a reply to
 // a command (the chip answers in tens of ms; the old in-tree port's kReplyMS), the input limit 2 s after PS_RDY
 // (bm92t_power_work), failed requests per session.
@@ -140,6 +142,8 @@ class SwitchPD : public IOService {
     bool baselineValid = false, baselineReset = false;
     uint16_t baselineStatus1 = 0, baselineDp = 0;
     bool resetPending = false, startResetPending = false, explicitContract = false;
+    unsigned resetTries = 0;
+    uint16_t resetAlerts = 0;  // ALERT_STATUS clears on read: what the tries so far have read
     enum class PrSwap : uint8_t {
         None,
         WaitingReady,
@@ -181,6 +185,8 @@ class SwitchPD : public IOService {
     void notify();
     void stopEvents();
     bool systemReset(uint32_t settleMS, const char *why);
+    void awaitReset(uint32_t settleMS);
+    void finishReset();
     static int enableOcp();
     void configureRoleSwaps(bool announce);
     void setVconnSwap(bool accept);

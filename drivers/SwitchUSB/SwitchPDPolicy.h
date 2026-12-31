@@ -265,12 +265,13 @@ static inline struct switch_pd_step switch_pd_window_end(enum switch_pd_phase ph
 
 // bm92txx.c bm92t_system_reset_auto(info, false), from bm92t_extcon_cable_set_init_state: a controller found plugged and
 // left as DFP, in DisplayPort mode or with a last command that did not complete gets a SYS_RESET before anything else.
+// Unlike bm92txx, a failed command alone does not reset a controller that is taking power: STATUS1 keeps the result of
+// a session long unplugged (headphones that refused a VDM) across a reboot, and the reset cuts the charger off.
 static inline bool switch_pd_reset_at_start(uint16_t status1, uint16_t dp_status)
 {
-    const bool dfp =
-        ((status1 & (3u << SWITCH_PD_STATUS1_DR_SHIFT)) >> SWITCH_PD_STATUS1_DR_SHIFT) == SWITCH_PD_DATA_ROLE_DFP;
-    return (status1 & SWITCH_PD_STATUS1_INSERT) &&
-           (dfp || (dp_status & SWITCH_PD_DP_STATUS_DP_EN) || (status1 & SWITCH_PD_STATUS1_LASTCMD));
+    const bool sinking = switch_pd_partner_sources(status1) && (status1 & SWITCH_PD_STATUS1_SPDSNK) != 0;
+    return (status1 & SWITCH_PD_STATUS1_INSERT) && (switch_pd_dfp(status1) || (dp_status & SWITCH_PD_DP_STATUS_DP_EN) ||
+                                                    (!sinking && (status1 & SWITCH_PD_STATUS1_LASTCMD)));
 }
 
 // bm92t_event_handler: an internal fault (STATUS1 1:0) ends the event; it resets the controller (SYS_RESET, with VBUS
