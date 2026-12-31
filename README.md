@@ -78,7 +78,7 @@ differently. [ERISTA.md](ERISTA.md) has the technical details and every boot arg
 - The Home Screen, widgets, App Library, touch and rotation
 - Graphics on the Switch's GPU
 - Wi-Fi, including from a cold boot
-- Sound from the speakers and Bluetooth headphones
+- Sound from the speakers, wired headphones and Bluetooth headphones
 - Safari, with YouTube playback
 - Hardware video decoding up to 1080p
 - Screenshots, screen recording and sending files with AirDrop
@@ -88,7 +88,7 @@ differently. [ERISTA.md](ERISTA.md) has the technical details and every boot arg
 
 ### Works with problems
 
-- The keyboard can still pause briefly on Shift and 123.
+- The keyboard can still pause briefly on Shift and 123, and during fast typing.
 - Scrolling, dragging apps and heavy animations stutter.
 - Web pages are slow to load and scroll.
 - Starting iOS takes 65 to 90 seconds, and longer the first time.
@@ -107,10 +107,10 @@ The v1 has no built-in microphone. Headset microphones and docked video haven't 
 
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
-- Headphones in the headphone jack on iOS 27
-- USB-C headphones and other USB accessories
-- A fix for a crash minutes after startup, when the GPU was switched off while still in use
-- Light sensor, touch size and dock video settings that match the v1 instead of the OLED
+- USB-C headphones. They froze audio in the last test, and the USB firmware has been changed since.
+- Other USB accessories
+- Auto-brightness dimming when the room gets darker
+- Dock video settings that match the v1 instead of the OLED
 - A fix for a crash in the Joy-Con driver
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>

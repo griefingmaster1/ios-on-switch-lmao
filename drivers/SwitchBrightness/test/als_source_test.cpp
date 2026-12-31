@@ -211,6 +211,7 @@ TEST(SwitchALSSource, ReportIntervalPacesTheSamples)
     EXPECT_THAT(als, HasSubstr("sender->setTimeout(kIOTimeOptionsWithLeeway, intervalAbs, leewayAbs);"));
     EXPECT_THAT(als, HasSubstr("leewayUS(intervalUS)"));
     EXPECT_THAT(als, HasSubstr("shouldReport(hasDispatched, lastLevel, level)"));
+    EXPECT_THAT(als, HasSubstr("dispatch(lastLevel, visible, ir, now);"));
     EXPECT_THAT(als, HasSubstr("startRegWrite(IoOp::WritePowerDown, kCommand | RegControl, &txVal, 1);"));
     EXPECT_THAT(als, HasSubstr("kick->interruptOccurred(nullptr, nullptr, 0);"));
     EXPECT_THAT(Body(als, "void SwitchALS::ticked("), testing::Not(HasSubstr("__atomic_")));

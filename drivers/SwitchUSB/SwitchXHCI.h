@@ -15,7 +15,7 @@
 #include <kern/thread_call.h>
 
 extern "C" {
-// tegra210b01_xusb_firmware (firmware.S, drivers/SwitchUSB/firmware/README.md).
+// The falcon firmware (firmware.S, drivers/SwitchUSB/firmware/README.md).
 extern const uint8_t switch_xusb_firmware[] __asm__("_switch_xusb_firmware");
 extern const uint8_t switch_xusb_firmware_end[] __asm__("_switch_xusb_firmware_end");
 }

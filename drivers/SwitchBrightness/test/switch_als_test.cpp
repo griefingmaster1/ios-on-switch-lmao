@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // Host test of drivers/SwitchBrightness/SwitchALS.cpp: starts off (sampleUS == 0) until ReportInterval > 0, powers
-// down BH1730 (RegControl = 0) on ReportInterval == 0, suppresses unchanged IOHIDEvent allocations/dispatches, honors
+// down BH1730 (RegControl = 0) on ReportInterval == 0, repeats the last level while the light is steady, honors
 // first-sample dispatch after wake/re-enable, retries on kIOReturnNotReady, and tightens timer leeway <= 10 ms.
 #include <gtest/gtest.h>
 
@@ -415,20 +415,20 @@ TEST(SwitchALS, StartsOffHonorsReportIntervalZeroDeadbandAndWake)
     EXPECT_EQ(gDispatched[0].level, 47u);
     EXPECT_EQ(OSMetaClass::allocs, 2u);
 
-    // Identical and tiny-jitter readings within deadband allocate ZERO IOHIDEvents and dispatch ZERO events.
+    // Identical and tiny-jitter readings within the deadband repeat the last level.
     clock->fire();
     gData0 = 376;  // still ~47-48 lux (within deadband of 47: diff <= 47/32 == 1)
     clock->fire();
-    EXPECT_EQ(gDispatched.size(), 1u);
-    EXPECT_EQ(OSMetaClass::allocs, 2u);
+    ASSERT_EQ(gDispatched.size(), 3u);
+    EXPECT_EQ(gDispatched[1].level, 47u);
+    EXPECT_EQ(gDispatched[2].level, 47u);
 
     // Meaningful light change dispatches immediately.
     gData0 = 600;
     gData1 = 210;
     clock->fire();
-    ASSERT_EQ(gDispatched.size(), 2u);
-    EXPECT_GT(gDispatched[1].level, 60u);
-    EXPECT_EQ(OSMetaClass::allocs, 3u);
+    ASSERT_EQ(gDispatched.size(), 4u);
+    EXPECT_GT(gDispatched[3].level, 60u);
 
     // ReportInterval == 0 stops timer and powers down BH1730 (RegControl = 0).
     gWrites.clear();
@@ -442,8 +442,8 @@ TEST(SwitchALS, StartsOffHonorsReportIntervalZeroDeadbandAndWake)
     setReportInterval(250000);
     EXPECT_TRUE(clock->armed);
     clock->fire();
-    ASSERT_EQ(gDispatched.size(), 3u);
-    EXPECT_EQ(gDispatched[2].level, gDispatched[1].level);
+    ASSERT_EQ(gDispatched.size(), 5u);
+    EXPECT_EQ(gDispatched[4].level, gDispatched[3].level);
 
     // Display off -> on wake powers down, then restarts and always dispatches the first sample.
     gWrites.clear();
@@ -455,7 +455,7 @@ TEST(SwitchALS, StartsOffHonorsReportIntervalZeroDeadbandAndWake)
     switch_als_set_active(true);
     EXPECT_TRUE(clock->armed);
     clock->fire();
-    ASSERT_EQ(gDispatched.size(), 4u);
+    ASSERT_EQ(gDispatched.size(), 6u);
 }
 
 TEST(SwitchALS, CopyEventOnDemandCacheAndPowerGating)
@@ -637,27 +637,29 @@ TEST(SwitchALS, LowLuxDeadbandAndAdaptiveSteadyPollingBackoff)
     EXPECT_EQ(gDispatched.size(), 1u);
     EXPECT_EQ(clock->lastIntervalUS, 250000u);
 
-    // Dark-room 0 <-> 1..2 lux noise stays inside the 3 lux deadband (no CoreBrightness ramp storms)
-    // and steadily backs off polling toward 1 s.
+    // Dark-room 0 <-> 1..2 lux noise stays inside the 3 lux deadband (no CoreBrightness ramp storms): 0 lux keeps
+    // arriving, so CoreBrightness can finish dimming, and polling steadily backs off toward 1 s.
     for (unsigned i = 0; i < 4; ++i) {
         gData0 = (i & 1u) ? 10 : 0;  // 0..1 lux at 128x
         gData1 = 0;
         clock->fire();
     }
-    EXPECT_EQ(gDispatched.size(), 1u);
+    EXPECT_EQ(gDispatched.size(), 5u);
     EXPECT_EQ(clock->lastIntervalUS, 500000u);
 
     for (unsigned i = 0; i < 4; ++i)
         clock->fire();
-    EXPECT_EQ(gDispatched.size(), 1u);
+    ASSERT_EQ(gDispatched.size(), 9u);
+    for (const DispatchedEvent &event : gDispatched)
+        EXPECT_EQ(event.level, 0u);
     EXPECT_EQ(clock->lastIntervalUS, switch_als::kSteadyMaxIntervalUS);
 
     // Real ambient light jump (> 3 lux) dispatches immediately and resets cadence back to base ReportInterval.
     gData0 = 600;
     gData1 = 210;
     clock->fire();
-    ASSERT_EQ(gDispatched.size(), 2u);
-    EXPECT_GT(gDispatched[1].level, 3u);
+    ASSERT_EQ(gDispatched.size(), 10u);
+    EXPECT_GT(gDispatched[9].level, 3u);
     EXPECT_EQ(clock->lastIntervalUS, 250000u);
 }
 

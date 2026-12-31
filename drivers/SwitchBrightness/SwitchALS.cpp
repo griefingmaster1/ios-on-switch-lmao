@@ -671,10 +671,13 @@ void SwitchALS::handleSampleData(int status)
         const uint64_t now = mach_absolute_time();
         recordSample(level, visible, ir, now);
         if (sampleUS > 0) {
+            // CoreBrightness re-evaluates only when a sample arrives, and it dims only after the light has stayed low for
+            // a while: steady light repeats the last level, without its noise, at the backed-off pace.
             if (shouldReport(hasDispatched, lastLevel, level)) {
                 dispatch(level, visible, ir, now);
                 resetBackoff();
             } else {
+                dispatch(lastLevel, visible, ir, now);
                 ++steadyCount;
                 pollUS = nextPollIntervalUS(sampleUS, pollUS, steadyCount);
             }

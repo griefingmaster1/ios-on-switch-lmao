@@ -421,10 +421,12 @@ host_test(
     data = [
         "//drivers/ArmGIC:ArmGIC.cpp",
         "//drivers/SwitchWLAN:TegraPCIe.cpp",
+        "//kernel/rules:kernel.bzl",
         "//kits/SwitchABI:interface/AppleUSBXHCI.json",
         "//kits/SwitchABI:kinds/21H461/AppleUSBXHCI.json",
         "//kits/SwitchABI:kinds/24B119/AppleUSBXHCI.json",
     ] + [USB + f for f in [
+        "firmware.S",
         "SwitchPD.cpp",
         "SwitchPDService.h",
         "SwitchPDSettings.cpp",

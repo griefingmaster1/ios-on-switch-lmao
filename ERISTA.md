@@ -87,8 +87,10 @@ the replacement code went into a kernel-only copy of its page, so YouTube ran ze
 On 31 December every driver's pins, rails and tables were compared with switchroot's `tegra210-odin` device tree. The
 differences now follow the board: the light sensor's window table, pull-ups on the battery gauge's and charger's
 interrupt pins, the dock video rail (1.05 V) and its top drive level, and the touch panel's size. VBUS for a USB-C
-accessory comes from the charger's boost alone, so `SwitchPD` keeps that on while the partner waits for power. None of
-these has booted. The thermal shutdown limits stay the OLED's, which are lower than the T210's.
+accessory comes from the charger's boost alone, so `SwitchPD` keeps that on while the partner waits for power. The
+headphone jack, touch and charging work with them; the dock values are untested. The USB host controller loads the T210's
+own falcon firmware since the same day: with T210B01's, a USB-C headset enumerated but no isochronous transfer completed.
+That change has not booted. The thermal shutdown limits stay the OLED's, which are lower than the T210's.
 
 Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped

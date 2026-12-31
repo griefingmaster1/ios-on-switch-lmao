@@ -314,7 +314,7 @@ def kernel_driver(
             cc_library(
                 name = lib,
                 srcs = group,
-                copts = _expand(asm_flags),
+                copts = _expand(asm_flags) + select(_BOARD_FLAGS),
                 additional_compiler_inputs = additional,
                 deps = header_deps if asm_copts else non_sdk_header_deps,
                 target_compatible_with = _KERNEL_ONLY,

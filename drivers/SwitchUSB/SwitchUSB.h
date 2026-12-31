@@ -8,7 +8,7 @@
 // ("unknownHardware" = AppleUSBMux + PTP).
 //
 // Host mode (on when the ADT has /arm-io/usb-xhci): the XUSB host controller (XusbHost.cpp, falcon firmware
-// tegra210b01_xusb_firmware) under IOUSBHostFamily + AppleUSBXHCI (SwitchXHCI.cpp), with Apple's hub, composite
+// in firmware/) under IOUSBHostFamily + AppleUSBXHCI (SwitchXHCI.cpp), with Apple's hub, composite
 // device, HID and mass storage drivers: keyboards, mice, flash drives, through a USB-C OTG adapter, a hub or the dock.
 // SuperSpeed runs on SS port 0's UPHY lane 5 (XusbSuperSpeed.cpp) whenever DisplayPort alt mode leaves its pair free.
 //

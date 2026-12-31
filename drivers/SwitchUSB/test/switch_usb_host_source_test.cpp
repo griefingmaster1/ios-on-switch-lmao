@@ -708,3 +708,14 @@ TEST(SwitchUsbHostSource, PadctlLockDroppedAcrossDelaysAndSleep)
     const std::string ss = Body(SourceText("../XusbSuperSpeed.cpp"), "void runSteps(");
     EXPECT_LT(at(ss, "const SwitchPadctlLocked locked;"), at(ss, "IODelay(steps[i].delay_us);"));
 }
+
+// T210B01's falcon firmware boots on a T210 and enumerates devices, but no isochronous transfer completed there.
+TEST(SwitchUsbHostSource, FirmwareFollowsTheSoc)
+{
+    const std::string firmware = SourceText("../firmware.S");
+    EXPECT_LT(at(firmware, "#if SWITCH_BOARD_ICOSA"), at(firmware, ".incbin \"tegra210_xusb_firmware\""));
+    EXPECT_LT(at(firmware, ".incbin \"tegra210_xusb_firmware\""), at(firmware, "#else"));
+    EXPECT_LT(at(firmware, "#else"), at(firmware, ".incbin \"tegra210b01_xusb_firmware\""));
+    EXPECT_THAT(SourceText("../../../kernel/rules/kernel.bzl"),
+                HasSubstr("copts = _expand(asm_flags) + select(_BOARD_FLAGS),"));
+}
