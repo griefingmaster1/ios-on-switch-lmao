@@ -431,11 +431,6 @@ private:
         uint64_t gen;
     };
 
-    struct DirtyTexture {
-        uint64_t id;
-        uint64_t gen;
-    };
-
     struct DirtyImport {
         const Import *import;
         uint64_t gen;
@@ -449,7 +444,6 @@ private:
     };
 
     std::vector<DirtyBuffer> dirtyBuffers_;
-    std::vector<DirtyTexture> dirtyTextures_;
     std::vector<DirtyImport> dirtyImports_;
     std::vector<DirtyHeap> dirtyHeaps_;
     bool arenaKindInvalidate_ = false;

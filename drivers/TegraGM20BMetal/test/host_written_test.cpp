@@ -642,12 +642,15 @@ TEST(HostWrittenVolatileWc, CachedHostBufferOnlyInvalidatesL2WhenCpuDirty)
     shared.markCpuDirty();
     EXPECT_TRUE(copyOnce()) << "CPU modification re-arms L2 invalidate once";
     EXPECT_FALSE(copyOnce()) << "subsequent steady read skips L2 invalidate again";
+    shared.holdCpu();
+    EXPECT_TRUE(copyOnce());
+    EXPECT_TRUE(copyOnce()) << "a write through a kept contents pointer reached no job";
 
     dev.destroyBuffer(shared);
     dev.destroyBuffer(dst);
 }
 
-TEST(HostWrittenVolatileWc, DirtyGenTracksNoCopyBuffersTexturesAndSharedHeaps)
+TEST(HostWrittenVolatileWc, CallersMemoryIsAlwaysHostWrittenAndSharedHeapsOnceHeld)
 {
     kernel_model::model = {};
     kernel_model::model.coherentFromPool = false;
@@ -686,10 +689,7 @@ TEST(HostWrittenVolatileWc, DirtyGenTracksNoCopyBuffersTexturesAndSharedHeaps)
         return !kernel_model::model.jobs.empty() && kernel_model::model.jobs.back().hostWritten;
     };
     EXPECT_TRUE(copyBuf(noCopy));
-    EXPECT_FALSE(copyBuf(noCopy));
-    noCopy.markCpuDirty();
-    EXPECT_TRUE(copyBuf(noCopy));
-    EXPECT_FALSE(copyBuf(noCopy));
+    EXPECT_TRUE(copyBuf(noCopy)) << "the caller writes its own pages without a call";
 
     gm20b::Buffer backing;
     gm20b::Texture bufTex;
@@ -707,18 +707,9 @@ TEST(HostWrittenVolatileWc, DirtyGenTracksNoCopyBuffersTexturesAndSharedHeaps)
         EXPECT_TRUE(cb->commit(seqno));
         return !kernel_model::model.jobs.empty() && kernel_model::model.jobs.back().hostWritten;
     };
+    EXPECT_TRUE(bufTex.overBuffer);
     EXPECT_TRUE(copyTex(bufTex));
-    EXPECT_FALSE(copyTex(bufTex));
-    EXPECT_EQ(bufTex.cpuSeenGen.gen, bufTex.cpuDirtyGen);
-    EXPECT_FALSE(copyTex(bufTex));
-    gm20b::Texture bufTexCopy = bufTex;
-    EXPECT_EQ(bufTexCopy.cpuSeenGen.gen, 0u);
-    EXPECT_FALSE(copyTex(bufTexCopy));
-    EXPECT_EQ(bufTexCopy.cpuSeenGen.gen, bufTexCopy.cpuDirtyGen);
-    bufTex.markCpuDirty();
-    EXPECT_TRUE(copyTex(bufTex));
-    EXPECT_FALSE(copyTex(bufTex));
-    EXPECT_EQ(bufTex.cpuSeenGen.gen, bufTex.cpuDirtyGen);
+    EXPECT_TRUE(copyTex(bufTex)) << "the texels are written through the buffer's contents";
 
     uint32_t arena = 0;
     ASSERT_TRUE(dev.createArena(1u << 20, false, arena));
@@ -742,6 +733,9 @@ TEST(HostWrittenVolatileWc, DirtyGenTracksNoCopyBuffersTexturesAndSharedHeaps)
     heap.markCpuDirty();
     EXPECT_TRUE(useHeapOnce());
     EXPECT_FALSE(useHeapOnce());
+    heap.holdCpu();
+    EXPECT_TRUE(useHeapOnce());
+    EXPECT_TRUE(useHeapOnce()) << "a write through a heap buffer's kept contents pointer reached no job";
 
     dev.destroyArena(arena);
     dev.destroyTexture(bufTex);

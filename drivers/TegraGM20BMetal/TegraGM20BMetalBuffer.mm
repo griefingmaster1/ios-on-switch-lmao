@@ -45,10 +45,13 @@
     if (![self invalidateForCpu])
         return nullptr;
     _raw.markCpuDirty();
+    _raw.holdCpu();
     if (_raw.import)
         _raw.import->markCpuDirty();
-    if (_heap && _heap->_members)
+    if (_heap && _heap->_members) {
         _heap->_members->markCpuDirty();
+        _heap->_members->holdCpu();
+    }
     return _raw.cpu;
 }
 

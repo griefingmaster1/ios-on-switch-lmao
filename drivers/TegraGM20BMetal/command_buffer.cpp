@@ -81,12 +81,10 @@ void Device::shrinkIdleRings()
 
 void Device::reapAtBegin()
 {
-    if (!trimmedPending_.load(std::memory_order_acquire) && !nativeStale_.load(std::memory_order_acquire) &&
-        !retiredTextureDirtyPending_.load(std::memory_order_acquire))
+    if (!trimmedPending_.load(std::memory_order_acquire) && !nativeStale_.load(std::memory_order_acquire))
         return;
     DeferredFrees deferred(*this);
     std::vector<Backing *> trimmed;
-    std::vector<uint64_t> retiredDirtyIds;
     {
         SWITCH_METAL_ENCODE_LOCK(l, lock_);
         std::vector<Bo> nativeBos;
@@ -100,11 +98,7 @@ void Device::reapAtBegin()
                            std::memory_order_relaxed);
         trimmed.swap(trimmedBackings_);
         trimmedPending_.store(false, std::memory_order_relaxed);
-        retiredDirtyIds.swap(retiredTextureDirtyIds_);
-        retiredTextureDirtyPending_.store(false, std::memory_order_relaxed);
     }
-    for (uint64_t id : retiredDirtyIds)
-        textureCpuSeen_.erase(id);
     for (Backing *b : trimmed)
         delete b;
 }
@@ -175,7 +169,6 @@ CommandBuffer *Device::begin()
     cb.memberRemovals_ = setView_.removals;
     cb.memberHostWritten_ = false;
     cb.dirtyBuffers_.clear();
-    cb.dirtyTextures_.clear();
     cb.dirtyImports_.clear();
     cb.dirtyHeaps_.clear();
     cb.arenaKindInvalidate_ = false;
@@ -831,12 +824,6 @@ bool CommandBuffer::commit(uint32_t &seqno)
         }
     }
     dirtyBuffers_.clear();
-    for (const DirtyTexture &entry : dirtyTextures_) {
-        uint64_t &seen = d.textureCpuSeen_[entry.id];
-        if (entry.gen > seen)
-            seen = entry.gen;
-    }
-    dirtyTextures_.clear();
     for (const DirtyImport &entry : dirtyImports_) {
         uint64_t seen = __atomic_load_n(&entry.import->cpuSeenGen, __ATOMIC_RELAXED);
         while (seen < entry.gen && !__atomic_compare_exchange_n(&entry.import->cpuSeenGen, &seen, entry.gen, true,
@@ -1070,7 +1057,6 @@ void CommandBuffer::abandon()
     segments_.clear();
     scratch_->dirty.clear();
     dirtyBuffers_.clear();
-    dirtyTextures_.clear();
     dirtyImports_.clear();
     dirtyHeaps_.clear();
     scratch_->surfaces.clear();

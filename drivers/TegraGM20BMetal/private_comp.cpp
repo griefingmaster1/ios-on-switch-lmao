@@ -435,7 +435,7 @@ bool Device::createPreparedHeapArena(uint32_t arena, const PreparedHeapTexture &
 bool Device::recycleHeapTexture(Texture &t, RecycledHeapShell &out)
 {
     out = {};
-    if (t.view || !t.tic || t.xrPlanes || t.dirtyId || t.zeta || t.import || t.texelRows || t.callerPages ||
+    if (t.view || !t.tic || t.xrPlanes || t.overBuffer || t.zeta || t.import || t.texelRows || t.callerPages ||
         t.standIn || t.storeView || t.sampled || t.luma || t.chroma || t.planarStandIn || t.stencilTemp ||
         t.sampleRows || t.ycbcrStore || t.window.bytes || t.volatileState || xrConversionOf(t.format))
         return false;

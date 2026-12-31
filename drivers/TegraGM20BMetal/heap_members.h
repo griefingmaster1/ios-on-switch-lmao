@@ -41,6 +41,12 @@ public:
         cpuDirtyGen_.fetch_add(1, std::memory_order_release);
     }
 
+    // A buffer of the heap gave its address out (Buffer::holdCpu)
+    void holdCpu() const
+    {
+        cpuHeld_.store(true, std::memory_order_release);
+    }
+
     uint64_t cpuDirtyGen() const
     {
         return cpuDirtyGen_.load(std::memory_order_acquire);
@@ -49,7 +55,7 @@ public:
     bool cpuDirty(uint64_t &gen) const
     {
         gen = cpuDirtyGen_.load(std::memory_order_acquire);
-        return gen != cpuSeenGen_.load(std::memory_order_acquire);
+        return gen != cpuSeenGen_.load(std::memory_order_acquire) || cpuHeld_.load(std::memory_order_acquire);
     }
 
     void markCpuSeen(uint64_t gen) const
@@ -112,6 +118,7 @@ private:
     uint64_t generation_ = 0;
     mutable std::atomic<uint64_t> cpuDirtyGen_{1};
     mutable std::atomic<uint64_t> cpuSeenGen_{0};
+    mutable std::atomic<bool> cpuHeld_{false};
 };
 
 }  // namespace gm20b

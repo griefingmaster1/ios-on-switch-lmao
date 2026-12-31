@@ -566,10 +566,6 @@ void Device::destroyTexture(Texture &t)
         probeCompressed.erase(it);
     }
 #endif
-    if (t.dirtyId) {
-        retiredTextureDirtyIds_.push_back(t.dirtyId);
-        retiredTextureDirtyPending_.store(true, std::memory_order_release);
-    }
     releasePrivateCompressed(t, deferred);
     if (!t.arena && !t.import && !t.view && !t.lease && t.span.valid()) {
         const ChunkVec vec = t.blockLinear ? ChunkVec::Bl : t.wc ? ChunkVec::Wc : ChunkVec::Pool;

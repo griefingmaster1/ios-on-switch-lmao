@@ -202,9 +202,8 @@ void CommandBuffer::useBufferSlow(const Buffer &buffer, bool write, bool noted)
     const bool cachedHost = buffer.hostVisible && !buffer.gpuVolatile;
     bool hostWritten = false;
     if (cachedHost && (buffer.import || buffer.span.valid())) {
-        const uint64_t dirty = __atomic_load_n(&buffer.cpuDirtyGen, __ATOMIC_ACQUIRE);
-        const uint64_t seen = __atomic_load_n(&buffer.cpuSeenGen, __ATOMIC_ACQUIRE);
-        if (dirty != seen) {
+        uint64_t dirty = 0;
+        if (buffer.cpuWritten(dirty)) {
             dirtyBuffers_.push_back({&buffer, dirty});
             hostWritten = true;
         }
@@ -262,31 +261,8 @@ void CommandBuffer::useTextureSlow(const Texture &texture, bool write)
     const bool hostVisible = storage.hostVisible || (view->import && !view->import->id);
     const bool gpuVolatile = storage.gpuVolatile && !(view->import && !view->import->id);
     const bool cachedHost = hostVisible && !gpuVolatile;
-    bool hostWritten = false;
-    const auto checkTex = [&](const Texture *t) {
-        if (t->import)
-            return;
-        if (!t->dirtyId) {
-            hostWritten = true;
-            return;
-        }
-        const uint64_t dirty = __atomic_load_n(&t->cpuDirtyGen, __ATOMIC_ACQUIRE);
-        if (dirty == t->cpuSeenGen.gen)
-            return;
-        const auto it = dev_->textureCpuSeen_.find(t->dirtyId);
-        const uint64_t seen = it == dev_->textureCpuSeen_.end() ? 0 : it->second;
-        if (dirty != seen) {
-            dirtyTextures_.push_back({t->dirtyId, dirty});
-            hostWritten = true;
-        } else {
-            t->cpuSeenGen.gen = seen;
-        }
-    };
-    if (cachedHost) {
-        checkTex(&texture);
-        if (view != &texture)
-            checkTex(view);
-    }
+    // no lock or seed shows a CPU write into memory of its own, a buffer's under a texture included
+    bool hostWritten = cachedHost && (!texture.import || !view->import);
     const auto checkImport = [&](const Import *imp) {
         if (!imp)
             return;

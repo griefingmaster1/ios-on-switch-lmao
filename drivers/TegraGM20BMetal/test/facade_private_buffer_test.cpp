@@ -11,6 +11,7 @@
 #include "bazel/testing/fresh_process.h"
 
 #include <gtest/gtest.h>
+#include <vector>
 
 @interface NSObject (SwitchSharedBypassProbe)
 - (NSString *)switchMetalSharedBypassesL2:(NSNumber *)on;
@@ -120,16 +121,21 @@ void aSharedBufferIsReadAndWrittenThroughTheL2()
         [b copyFromBuffer:shared sourceOffset:0 toBuffer:priv destinationOffset:0 size:kLength];
     });
     EXPECT_TRUE(read.hostWritten) << "a job reading a dirty shared buffer drops the L2's lines first";
-    const kernel_model::Job cleanRead = blitted(device, ^(id<MTLBlitCommandEncoder> b) {
+    // RenderBox's buffer pool asks for contents once and writes each later frame through that pointer
+    const kernel_model::Job keptPointer = blitted(device, ^(id<MTLBlitCommandEncoder> b) {
         [b copyFromBuffer:shared sourceOffset:0 toBuffer:priv destinationOffset:0 size:kLength];
     });
-    EXPECT_FALSE(cleanRead.hostWritten) << "an unmodified shared buffer skips L2 invalidation";
-    // a write through contents bumps cpuDirtyGen and makes the next job host-written
-    memset(shared.contents, 0x6b, kLength);
-    const kernel_model::Job again = blitted(device, ^(id<MTLBlitCommandEncoder> b) {
-        [b copyFromBuffer:shared sourceOffset:0 toBuffer:priv destinationOffset:0 size:kLength];
-    });
-    EXPECT_TRUE(again.hostWritten);
+    EXPECT_TRUE(keptPointer.hostWritten) << "a write through a kept contents pointer left the L2's old lines";
+    std::vector<uint8_t> source(kLength, 0x6b);
+    id<MTLBuffer> made = [device newBufferWithBytes:source.data() length:kLength options:wcOpts];
+    ASSERT_TRUE(made != nil);
+    const auto readMade = [&] {
+        return blitted(device, ^(id<MTLBlitCommandEncoder> b) {
+            [b copyFromBuffer:made sourceOffset:0 toBuffer:priv destinationOffset:0 size:kLength];
+        });
+    };
+    EXPECT_TRUE(readMade().hostWritten);
+    EXPECT_FALSE(readMade().hostWritten) << "a buffer whose address no caller has skips L2 invalidation";
     const kernel_model::Job filled = blitted(device, ^(id<MTLBlitCommandEncoder> b) {
         [b fillBuffer:shared range:NSMakeRange(0, kLength) value:0x33];
     });

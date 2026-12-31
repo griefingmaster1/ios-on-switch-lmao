@@ -2277,10 +2277,6 @@ private:
     uint64_t l2InvalidatedBeforeCb_ = 0;
     std::map<uint64_t, KindRanges> arenaKindUses_;
     std::map<uint64_t, uint64_t> arenaCrossSeen_;
-    std::atomic<uint64_t> nextTextureDirtyId_{1};
-    std::unordered_map<uint64_t, uint64_t> textureCpuSeen_;
-    std::vector<uint64_t> retiredTextureDirtyIds_;
-    std::atomic<bool> retiredTextureDirtyPending_{false};
 
     uint64_t arenaCrossSeen(uint64_t arenaId) const
     {

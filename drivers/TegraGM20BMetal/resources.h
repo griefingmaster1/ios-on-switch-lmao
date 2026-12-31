@@ -461,23 +461,7 @@ struct Texture {
     // Metal's rotation of a texture over a surface plane (rotation.h): width and height are the plane's, the frame a pass
     // draws is turned from them
     uint8_t rotation = 0;
-    uint64_t dirtyId = 0;
-    mutable uint64_t cpuDirtyGen = 1;
-
-    // Submit-thread cache of dev_->textureCpuSeen_[dirtyId]; copy-reset avoids racing concurrent Texture value copies.
-    struct SeenGen {
-        mutable uint64_t gen = 0;
-        SeenGen() = default;
-
-        SeenGen(const SeenGen &) noexcept
-        {}
-
-        SeenGen &operator=(const SeenGen &) noexcept
-        {
-            gen = 0;
-            return *this;
-        }
-    } cpuSeenGen;
+    bool overBuffer = false;  // over a Buffer's memory (createBufferTexture, createTexelBuffer)
 
     mutable UseStamp useStamp;
 
@@ -507,7 +491,7 @@ struct Texture {
     {
         return memoryless && !view && !tic && !va && !standIn && !sampled && !storeView && !luma && !chroma &&
                !planarStandIn && !stencilTemp && !sampleRows && !ycbcrStore && !chain && !import && !texelRows &&
-               !callerPages && !dirtyId && !comptags && !span.valid() && !lease
+               !callerPages && !overBuffer && !comptags && !span.valid() && !lease
 #if SWITCH_METAL_DIAGNOSTICS
                && !heldBytes
 #endif
@@ -528,7 +512,6 @@ struct Texture {
 
     void markCpuDirty() const
     {
-        __atomic_add_fetch(&cpuDirtyGen, uint64_t(1), __ATOMIC_RELEASE);
         noteWrite();
     }
 };
@@ -603,6 +586,7 @@ struct Buffer {
     // Bumped on CPU access/uploads; cleared per job once L2_SYSMEM_INVALIDATE covers it.
     mutable uint64_t cpuDirtyGen = 1;
     mutable uint64_t cpuSeenGen = 0;
+    mutable bool cpuHeld = false;
     mutable uint64_t useEpoch = 0;
     mutable uint64_t useVa = 0;
     mutable uint64_t useBytes = 0;
@@ -615,6 +599,21 @@ struct Buffer {
     void markCpuDirty() const
     {
         __atomic_add_fetch(&cpuDirtyGen, uint64_t(1), __ATOMIC_RELEASE);
+    }
+
+    // The caller has the address (-[MTLBuffer contents]). Metal lets it keep the pointer and write through it before any later
+    // command buffer without another call (RenderBox's buffer pool does), so from here every job counts as after a write.
+    void holdCpu() const
+    {
+        __atomic_store_n(&cpuHeld, true, __ATOMIC_RELEASE);
+    }
+
+    // Whether the CPU may have written it since the jobs before saw `gen`'s predecessor; no-copy pages are the caller's always
+    bool cpuWritten(uint64_t &gen) const
+    {
+        gen = __atomic_load_n(&cpuDirtyGen, __ATOMIC_ACQUIRE);
+        return gen != __atomic_load_n(&cpuSeenGen, __ATOMIC_ACQUIRE) || __atomic_load_n(&cpuHeld, __ATOMIC_ACQUIRE) ||
+               (import && !import->id);
     }
 #if SWITCH_METAL_DIAGNOSTICS
     uint64_t keptBytes = 0;  // a decoded texture's kept blocks: in Stats::textureBytes until destroyBuffer
