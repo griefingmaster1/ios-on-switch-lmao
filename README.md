@@ -65,7 +65,8 @@ explain [how it works](https://ios-on-switch-lmao.brunostjohn.com/how-it-works).
 ## Switch v1 status
 
 Results from one original Switch (HAC-001) running iOS 27, as of 31 December 2026. Other consoles may behave
-differently. [ERISTA.md](ERISTA.md) has the technical details and every boot argument named here.
+differently. [V1-GUIDE.md](V1-GUIDE.md) covers installing, updating and sending logs, [BOOT-OPTIONS.md](BOOT-OPTIONS.md)
+lists every boot option, and [ERISTA.md](ERISTA.md) has the technical details.
 
 > [!TIP]
 > A microSD card that supports DDR200 is recommended. iOS spends much of its startup waiting for the card. hekate's
@@ -121,8 +122,8 @@ These changes are in the code, but nobody has confirmed them on a v1 yet:
 ## Getting started
 
 You need a Switch that already boots hekate, a microSD card, and a Mac with
-[Bazelisk](https://github.com/bazelbuild/bazelisk) installed. For an original Switch, add `--config=icosa` to the build
-commands. The
+[Bazelisk](https://github.com/bazelbuild/bazelisk) installed. For an original Switch, follow
+[V1-GUIDE.md](V1-GUIDE.md). For an OLED, the
 [installation guide](https://ios-on-switch-lmao.brunostjohn.com/installation) will explain how to sort out everything
 else.
 

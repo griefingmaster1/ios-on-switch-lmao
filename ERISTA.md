@@ -96,6 +96,10 @@ the falcon has one interrupter, and Apple's handler for that one never completes
 it was queued. The buffers IOUSBHostFamily shares with a process are uncached now and are no longer copied, and
 the headset plays cleanly on a v1. The thermal shutdown limits stay the OLED's, which are lower than the T210's.
 
+chronod, the widget daemon, aborted once on nearly every start: QuartzCore gives up when backboardd's window server
+doesn't answer within 5 s, and it took 1.8 to 11.5 s to come up. launchd restarts chronod at once. `boot_band.c` now
+holds eight more daemons that start in those seconds at background priority; not booted yet.
+
 Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped
 read-only, and the GPU writes into it. The ring is writable now, and a conversion that fails turns the path off and
@@ -163,8 +167,8 @@ bazel run //:image_to_card --config=icosa -- diskN --yes
 
 `//:image_to_card` copies what `//:image` left in `out/sd`, `install-ios.bin` included, so run `//:image` again after
 changing the installer. Hekate's partition manager writes a GPT, which the installer needs, only when the layout has
-an Android partition: an Android-only layout works, and iOS goes into its `userdata`. On an Icosa the installer ends
-in RCM, since a plain reboot of an unpatched console starts Horizon instead of hekate.
+an Android partition: an Android-only layout works, and iOS goes into its `userdata`. On an Icosa the installer
+ends in RCM if the card has no hekate to start, since a plain reboot of an unpatched console starts Horizon instead of hekate.
 
 ## Phases
 
@@ -251,7 +255,7 @@ byte-identical.
    `switch-emc-khz=` 1728000, 1862400, 1932800, 1996800, 2064000 or 2131200 adds one faster row of the driver's own
    (`TegraMinervaOverclock.h`): the 1600 MHz row with its minimum delays recounted, trained from 204 MHz with VDD_DDR
    (MAX77620 SD1) at 1125 to 1200 mV by rate, then 32 MiB written and read back. If a step fails, the log says why and the EMC ends at 1600 MHz. RL, WL and QUSE stay the 1600 MHz row's.
-   No step has run on a console, and the memory check cannot show that it is stable.
+   1728, 1996.8 and 2131.2 MHz have run on a v1; the memory check cannot show that a rate is stable.
 8. **GPU.** VDD_GPU is the MAX77621 at 0x1C (`drivers/TegraGM20B/rail_icosa.c`): MAX77620 GPIO6 high (its enable pin,
    as L4T's probe leaves it), hekate's HOS CONTROL1/2, voltage through VOUT_DVS, on and off with VOUT bit 7. L4T's
    `NA_FREQ_CVB_TABLE` row for speedo ID 3 (810..1150 mV, 921.6 MHz top; `icosa_gpu_table_test`), the GPU speedo
@@ -296,15 +300,15 @@ byte-identical.
    back each time, but the screen stayed dark: two POWER presses ended SC7 and neither reached iOS, which went back to
    sleep 6 s later. The likely cause is that the wake code read the PMIC's IRQTOP before SwitchButtons, which looked for
    a press only if IRQTOP still showed one. It now always reads ONOFFIRQ, and a POWER wake with no press left in the PMIC
-   is pressed for iOS. This has not run on hardware. Each wake logs how long the RTC says it slept, which wake lines were
-   asserted on the way in, and whether BL31 refused (a pending interrupt). hekate loads the
-   T210's firmware for it (`sc7entry.bin`, `sc7exit.bin`) and hands the entry firmware to BL31, whose SYSTEM_SUSPEND
-   uses it when no BPMP firmware runs (`plat_psci_handlers.c`). On the way in the CPU moves the EMC to 204 MHz, the rate
-   the warm boot restores (L4T does the same), and sleep is called off if the CAR does not show that rate. The awake
-   rate comes back after I2C5 does. The panel gets hekate's cold init for its ID (`TegraDisplayLcd.h`), and the DFLL's
-   outputs are off before BL31 opens its loop. The PCIe link's return and BL31's Security Engine save are unchecked on
-   this board. Without `switch-no-sleep` and without `switch-sc7`, lock turns only the panel off, which has not run on a
-   v1 either.
+   is pressed for iOS. A v1 has since slept for 5 hours, lost about 8% of its battery and woken. Each wake logs how
+   long the RTC says it slept, which wake lines were asserted on the way in, and whether BL31 refused (a pending
+   interrupt). hekate loads the T210's firmware for it (`sc7entry.bin`, `sc7exit.bin`) and hands the entry firmware to
+   BL31, whose SYSTEM_SUSPEND uses it when no BPMP firmware runs (`plat_psci_handlers.c`). On the way in the CPU moves
+   the EMC to 204 MHz, the rate the warm boot restores (L4T does the same), and sleep is called off if the CAR does
+   not show that rate. The awake rate comes back after I2C5 does. The panel gets hekate's cold init for its ID
+   (`TegraDisplayLcd.h`), and the DFLL's outputs are off before BL31 opens its loop. The PCIe link's return and BL31's
+   Security Engine save are unchecked on this board. Without `switch-no-sleep` and without `switch-sc7`, lock turns
+   only the panel off, which has not run on a v1 either.
 
 ## Risk
 

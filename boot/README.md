@@ -57,6 +57,8 @@ Everything is on by default. The few args below exist only to turn something off
 | `switch-no-sd-uhs` | The SD card's 200 MHz UHS-I mode (it stays in U-Boot's 48 MHz mode) |
 | `switch-no-dfll` | The CPU's on-demand clock (a fixed 1670 MHz instead) |
 
+[BOOT-OPTIONS.md](../BOOT-OPTIONS.md) lists every option and which ones have run on a Switch v1.
+
 On the Switch v1, `switch-sc7` turns deep sleep on; `switch-no-sleep` overrides it. `switch-sd-ddr200` runs a card that
 supports DDR200 in that mode; `switch-no-sd-ddr200` overrides it. `switch-cpu-khz=` raises the CPU's top speed from 1785 MHz
 to `1887000`, `1989000` or `2091000`. Try them in that order. One v1 has run the first. An unstable speed can crash or
