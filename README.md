@@ -110,6 +110,7 @@ These changes are in the code, but nobody has confirmed them on a v1 yet:
 - USB-C headphones. They froze audio in the last test, and the USB firmware has been changed since.
 - Other USB accessories
 - Auto-brightness dimming when the room gets darker
+- Installing IPAs that have Siri support in both the app and its Apple Watch app
 - Dock video settings that match the v1 instead of the OLED
 - A fix for a crash in the Joy-Con driver
 

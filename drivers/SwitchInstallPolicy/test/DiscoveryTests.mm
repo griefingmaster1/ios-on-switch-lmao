@@ -72,6 +72,9 @@ int main(void)
         switch_discovery_fixture(app, @"Frameworks/Library.framework/Nested.app/Outer.appex/Inside", legacy);
         switch_discovery_fixture(app, @"XPCServices/Service.xpc/Modern.bundle", modern);
         switch_discovery_fixture(app, @"Extensions/Both", @{@"NSExtension" : @{}, @"EXAppExtensionAttributes" : @{}});
+        switch_discovery_fixture(app, @"Watch/Companion.app/PlugIns/Siri.appex", legacy);
+        switch_discovery_fixture(app, @"Watch/Companion.app/Extensions/Widget.appex", modern);
+        switch_discovery_fixture(app, @"AppClips/Clip.app/PlugIns/Siri.appex", legacy);
         switch_discovery_fixture(app, @"Frameworks/Ordinary.framework", @{@"CFBundlePackageType" : @"FMWK"});
         NSURL *outside = switch_discovery_fixture(root, @"Outside.appex", legacy);
         assert(!symlink(outside.fileSystemRepresentation,
@@ -100,6 +103,8 @@ int main(void)
         assert(paths.count == plugins.count);
         assert([switch_discovery_directories containsObject:@"Arbitrary/Deep"]);
         assert([switch_discovery_directories containsObject:@"Frameworks/Library.framework/Nested.app/Outer.appex"]);
+        for (NSString *directory in switch_discovery_directories)
+            assert(![directory hasPrefix:@"Watch"] && ![directory hasPrefix:@"AppClips"]);
         NSUInteger calls = switch_discovery_calls;
         assert(switch_discover_extensions(parent, SwitchDiscoveryFixtureBundle.class, NO, @[], &error) == plugins);
         assert(calls == switch_discovery_calls);

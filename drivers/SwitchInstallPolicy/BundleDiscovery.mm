@@ -34,6 +34,14 @@ static void switch_record_extension(NSMutableDictionary<NSString *, NSMutableSet
     [names addObject:name];
 }
 
+// The apps iOS finds by itself inside another one. Their extensions are theirs: counted as the main app's too, a Watch
+// app's Siri extension declares the same intents twice and MobileInstallation refuses the app (MIInstallerErrorDomain
+// 117).
+static BOOL switch_holds_embedded_app(const char *name)
+{
+    return !strcmp(name, "Watch") || !strcmp(name, "AppClips") || !strcmp(name, "com.apple.WatchPlaceholder");
+}
+
 static NSDictionary *switch_extension_metadata(int directory, NSError **error)
 {
     int file = openat(directory, "Info.plist", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
@@ -102,6 +110,8 @@ static BOOL switch_collect_extensions(int directory, NSString *parentRelative, N
             continue;
         }
         if (entry->d_type != DT_DIR && entry->d_type != DT_UNKNOWN)
+            continue;
+        if (!selfName && switch_holds_embedded_app(entry->d_name))
             continue;
         int child = openat(directory, entry->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
         if (child < 0) {
