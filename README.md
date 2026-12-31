@@ -84,6 +84,7 @@ differently. [ERISTA.md](ERISTA.md) has the technical details and every boot arg
 - Hardware video decoding up to 1080p
 - Screenshots, screen recording and sending files with AirDrop
 - Sleep and wake, with `switch-sc7`
+- Charging, including from a charger plugged in before iOS starts
 - Memory at up to 2131 MHz, with `switch-emc-khz`. The stable limit depends on the console's memory chips.
 - Shut Down, which returns to hekate
 - Installing IPAs that have Siri support in both the app and its Apple Watch app
@@ -109,7 +110,8 @@ The v1 has no built-in microphone. Headset microphones and docked video haven't 
 
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
-- Charging from a charger that was already plugged in when iOS started
+- A CPU speed above 1785 MHz, with `switch-cpu-khz`
+- A fix for Home Screen icons that drift while the console lies flat
 - Other USB accessories
 - Dock video settings that match the v1 instead of the OLED
 - A fix for a crash in the Joy-Con driver

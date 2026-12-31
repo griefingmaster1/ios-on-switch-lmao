@@ -157,6 +157,7 @@
 #include "../TegraI2C/TegraI2C.h"
 #include "../SwitchSuspend/SwitchWake.h"
 #include "SwitchClocks.h"
+#include "SwitchCpuTop.h"
 #include "../TegraDFLL/TegraDFLL.h"
 #include "SwitchGovernor.h"
 #include "SwitchPerfGovernor.h"
@@ -362,17 +363,18 @@ constexpr uint8_t kMax77812Version = 0x14, kMax77812GlbCfg2 = 0x34, kVersionEs2 
 // TEGRA210B01_DFLL_THERMAL_FLOOR_0 / _CAP_0 / _CAP_1; 1 C hysteresis as the DT trips), read here on the TMP451's remote
 // diode.
 #if SWITCH_BOARD_ICOSA
-// The Switch v1 enters at its cap (TegraDFLL.h) and takes L4T's T210 boundaries (dt-bindings/thermal/
+// The Switch v1 takes L4T's T210 boundaries (dt-bindings/thermal/
 // tegra210-dfll-trips.h FLOOR_0 / CAP_0 / CAP_1, the trips of icosa-sku0.dtb's CPU-therm zone).
-constexpr unsigned long kDfllRateHz = TEGRA_DFLL_CPU_MAX_HZ;
 constexpr int kDiodeFloorWarmMilliC = 15000, kDiodeCap1MilliC = 66000, kDiodeCap2MilliC = 86000;
 constexpr const char *kDfllCap1Name = "1170 mV", *kDfllCap2Name = "1132 mV";
+static_assert(switchCpuTopKhz(~0u) * 1000UL <= TEGRA_DFLL_CPU_MAX_HZ, "a DFLL rate");
 #else
-constexpr unsigned long kDfllRateHz = 1785000000UL;
 constexpr int kDiodeFloorWarmMilliC = 20000, kDiodeCap1MilliC = 64000, kDiodeCap2MilliC = 84000;
 constexpr const char *kDfllCap1Name = "1060 mV", *kDfllCap2Name = "1010 mV";
 #endif
-static_assert(kDfllRateHz <= TEGRA_DFLL_CPU_MAX_HZ, "a DFLL rate");
+static_assert(kSwitchCpuStockKhz * 1000UL <= TEGRA_DFLL_CPU_MAX_HZ, "a DFLL rate");
+// Set once in start(), before anything raises the CPU.
+unsigned long dfllTopHz = kSwitchCpuStockKhz * 1000UL;
 constexpr int kDiodeBoundaries[] = {kDiodeFloorWarmMilliC, kDiodeCap1MilliC, kDiodeCap2MilliC};
 
 volatile uint8_t *mapThermalMmio(volatile uint8_t **cache, uint64_t pa, size_t size)
@@ -1420,16 +1422,16 @@ bool SwitchThermal::startGovernor(char *why, size_t len)
     uint32_t rowMv[32];
     uint32_t khz[SWITCH_GOV_MAX_OPPS];
     uint32_t mv[SWITCH_GOV_MAX_OPPS];
-    const int rows = tegra_dfll_cpu_opps(kDfllRateHz, rowKhz, rowMv, 32);
+    const int rows = tegra_dfll_cpu_opps(dfllTopHz, rowKhz, rowMv, 32);
     if (rows <= 0) {
         snprintf(why, len, "no DFLL operating points (%d)", rows);
         return false;
     }
     // NOLINTNEXTLINE(readability-suspicious-call-argument): rowKhz is the DFLL's rows, khz the table made from them
-    const unsigned count = switch_gov_cpu_table(rowKhz, rowMv, static_cast<unsigned>(rows), kDfllRateHz / 1000,
-                                                rowMv[0], khz, mv, SWITCH_GOV_MAX_OPPS);
-    if (!count || khz[count - 1] != kDfllRateHz / 1000) {
-        snprintf(why, len, "the DFLL table ends at %u kHz, not %lu", count ? khz[count - 1] : 0, kDfllRateHz / 1000);
+    const unsigned count = switch_gov_cpu_table(rowKhz, rowMv, static_cast<unsigned>(rows), dfllTopHz / 1000, rowMv[0],
+                                                khz, mv, SWITCH_GOV_MAX_OPPS);
+    if (!count || khz[count - 1] != dfllTopHz / 1000) {
+        snprintf(why, len, "the DFLL table ends at %u kHz, not %lu", count ? khz[count - 1] : 0, dfllTopHz / 1000);
         return false;
     }
     const unsigned top = count - 1;
@@ -1636,6 +1638,7 @@ void SwitchThermal::applyBudget(int soc, int pcb, int estimate)
         .game_mode = switch_perf_game_mode(),
         .low_power_mode = switch_perf_low_power_mode(),
         .fan_stalled = fanStalled,
+        .cpu_top_khz = static_cast<uint32_t>(dfllTopHz / 1000),
     };
     switch_power_budget budget = {};
     switch_power_budget_step(budgetTier, &in, &budget);
@@ -2403,6 +2406,11 @@ bool SwitchThermal::start(IOService *provider)
     }
     unsigned noDfll = 0;
     dfllMode = governed = PE_parse_boot_argn("switch-no-dfll", &noDfll, sizeof(noDfll)) == 0 || noDfll == 0u;
+#if SWITCH_BOARD_ICOSA
+    uint32_t cpuKhz = 0;
+    if (PE_parse_boot_argn("switch-cpu-khz", &cpuKhz, sizeof(cpuKhz)))
+        dfllTopHz = switchCpuTopKhz(cpuKhz) * 1000UL;
+#endif
     evalLock = IOSimpleLockAlloc();
     perfLock = IOLockAlloc();
     const bool i2cFlightOk = i2cFlight.init();

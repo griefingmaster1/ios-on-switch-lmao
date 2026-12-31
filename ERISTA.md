@@ -226,10 +226,11 @@ byte-identical.
    thermal floor and caps L4T's T210 ones (950 mV below 15 C, 1170 mV from 66 C, 1132 mV from 86 C). SwitchThermal
    checks the rail first (output on, CONTROL1 0xb0, a code inside the ODN range) and has no PLL ladder on the T210:
    `switch-no-dfll` keeps the CPU at hekate's clock. 1224 MHz held on the test console (landed 1198 MHz at 931 mV,
-   SoC 21 C, 9 minutes); the cap is now 1785 MHz (1225 mV in the table), Horizon's boost clock, the same
-   `TEGRA_DFLL_CPU_MAX_HZ` as the OLED's. SOC_THERM's die sensors take the T210 sampling (tsample 120, pdiv 8) in
-   `SwitchSensors.cpp`. The first boot of the merged tree ran them with the T210B01's; none of them answered, and
-   thermalmonitord's failed health check ended in a watchdog panic at 226 s.
+   SoC 21 C, 9 minutes); the cap is now 1785 MHz (1225 mV in the table), Horizon's boost clock. `switch-cpu-khz`
+   raises it to 1887, 1989 or 2091 MHz (1225, 1227.5 and 1256.25 mV; 2091 is L4T's own top), none of them run on a v1
+   yet. SOC_THERM's die sensors take the T210 sampling (tsample 120, pdiv 8) in `SwitchSensors.cpp`. The first boot of
+   the merged tree ran them with the T210B01's; none of them answered, and thermalmonitord's failed health check ended
+   in a watchdog panic at 226 s.
 7. **DRAM 1600 MHz.** hekate's L4T launch (`minerva_prep_boot_l4t`) trains every rate it keeps (204, 408, 800 MHz,
    1333 MHz up), leaves the EMC at 800 MHz and copies the trained table to 0xFFE80000 (`MTCTABLE_BASE`, kept from XNU
    by the loader). `drivers/TegraMinerva` runs hekate's own Minerva cell (`hekate/`, vendored from 8e1392d, its

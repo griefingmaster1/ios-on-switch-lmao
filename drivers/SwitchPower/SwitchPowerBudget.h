@@ -29,6 +29,7 @@ struct switch_power_budget_input {
     bool game_mode;
     bool low_power_mode;
     bool fan_stalled;
+    uint32_t cpu_top_khz;  // the rate tier 0 allows (SwitchCpuTop.h), never below stock
 };
 
 struct switch_power_budget {
@@ -68,7 +69,7 @@ static inline void switch_power_budget_step(uint8_t prev_tier, const struct swit
                                                                      SWITCH_BUDGET_GPU_STOCK_KHZ, 460800u, 153600u};
 
     const uint8_t tier = switch_power_budget_tier(prev_tier, in->soc_mc, in->skin_mc, in->skin_limit_mc);
-    uint32_t cpu = kCpuTierKhz[tier];
+    uint32_t cpu = tier == 0 && in->cpu_top_khz > kCpuTierKhz[0] ? in->cpu_top_khz : kCpuTierKhz[tier];
     uint32_t gpu = kGpuTierKhz[tier];
     bool boost = false;
 

@@ -36,7 +36,7 @@ void SwitchThermal::dfllRefused(unsigned long hz, int err)
 }
 
 // DFLL mode raise: its registers back after SC7 if that failed, prepare once, the thermal indices for this
-// temperature, then enable at 1785 MHz and the governor started.
+// temperature, then enable at the top rate and the governor started.
 bool SwitchThermal::raiseDfll(int soc)
 {
     char why[256] = "";
@@ -60,7 +60,7 @@ bool SwitchThermal::raiseDfll(int soc)
         dfllPrepared = true;
         dfllFloor = dfllCap = ~0u;
         updateDfllThermal(soc);
-        err = tegra_dfll_cpu_enable(kDfllRateHz, why, sizeof(why));
+        err = tegra_dfll_cpu_enable(dfllTopHz, why, sizeof(why));
     }
     if (err) {
         IOLog("SwitchPerf: DFLL not raised (%d: %s); the CPU stays at the inherited clock until the next raise\n", err,
@@ -78,11 +78,11 @@ bool SwitchThermal::raiseDfll(int soc)
     }
     dfllRefusedHz = 0;
     char state[224];
-    tegra_dfll_cpu_describe(kDfllRateHz, state, sizeof(state));
+    tegra_dfll_cpu_describe(dfllTopHz, state, sizeof(state));
     const unsigned mhz = switchclk::readCpu(car).kHz / 1000;
     publish("CPUClockMHz", mhz);
     publish("CPURaises", perfRaises);
-    IOLog("SwitchPerf: CPU on the DFLL at %lu MHz%s (raise %u; SoC %d.%d C): %s\n", kDfllRateHz / 1000000,
+    IOLog("SwitchPerf: CPU on the DFLL at %lu MHz%s (raise %u; SoC %d.%d C): %s\n", dfllTopHz / 1000000,
           governed ? ", on demand from here" : "", perfRaises, soc / 1000, soc % 1000 / 100, state);
 #if SWITCH_BOARD_ICOSA
     {

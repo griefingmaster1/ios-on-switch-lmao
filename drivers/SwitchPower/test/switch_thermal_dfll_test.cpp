@@ -19,7 +19,7 @@
 
 namespace {
 constexpr int kLinuxEAGAIN = -11, kLinuxEIO = -5;
-constexpr unsigned long kDfllRateHz = 1785000000UL;
+unsigned long dfllTopHz = 1785000000UL;
 
 std::vector<std::string> gLines;
 int gPrepare, gEnable, gResume;
@@ -169,7 +169,7 @@ TEST_F(ThermalDfll, TheLoopClosesAtTheTopRow)
 {
     gEnabledHz = 0;
     EXPECT_TRUE(thermal.raiseCpu(40000));
-    EXPECT_EQ(gEnabledHz, kDfllRateHz);
+    EXPECT_EQ(gEnabledHz, dfllTopHz);
     EXPECT_EQ(gEnables, 1u);
     EXPECT_TRUE(has("SwitchPerf: CPU on the DFLL at 1785 MHz, on demand from here"));
 }

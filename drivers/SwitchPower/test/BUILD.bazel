@@ -246,6 +246,15 @@ host_library(
         [],
     ),
     (
+        "switch_cpu_top_test",
+        [SP + "SwitchCpuTop.h"],
+        [
+            SP + "SwitchThermal.cpp",
+            "//drivers/TegraDFLL:linux/drivers/clk/tegra/clk-tegra124-dfll-fcpu.c",
+        ],
+        [],
+    ),
+    (
         "switch_power_budget_test",
         [SP + "SwitchPowerBudget.h"],
         [SP + "SwitchThermal.cpp"],

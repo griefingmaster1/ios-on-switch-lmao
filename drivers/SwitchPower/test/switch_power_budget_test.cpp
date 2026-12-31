@@ -21,7 +21,27 @@ switch_power_budget_input coolHandheld()
         .game_mode = false,
         .low_power_mode = false,
         .fan_stalled = false,
+        .cpu_top_khz = 1785000,
     };
+}
+
+TEST(SwitchPowerBudget, AnOverclockedTopHoldsOnlyWhileCool)
+{
+    switch_power_budget_input in = coolHandheld();
+    in.cpu_top_khz = 2091000;
+    switch_power_budget out = {};
+    switch_power_budget_step(0, &in, &out);
+    EXPECT_EQ(out.cpu_max_khz, 2091000u);
+
+    in.soc_mc = 72000;
+    switch_power_budget_step(0, &in, &out);
+    EXPECT_EQ(out.cpu_max_khz, 1581000u);
+
+    in = coolHandheld();
+    in.cpu_top_khz = 2091000;
+    in.low_power_mode = true;
+    switch_power_budget_step(0, &in, &out);
+    EXPECT_EQ(out.cpu_max_khz, SWITCH_BUDGET_CPU_LPM_KHZ);
 }
 
 TEST(SwitchPowerBudget, StockHandheldAllowsFullStockGpuAndCpuAt1785)
