@@ -203,3 +203,28 @@ def shared_plan(out: Path, fat_root: Path) -> list[str]:
 def copy_bytes(out: Path, fat_root: Path, names: list[str]) -> int:
     images = sum(end - start for name in names for _, start, end in copy_plan(out, fat_root, name)[0])
     return images + sum((Path(out) / r).stat().st_size for r in shared_plan(out, fat_root))
+
+
+def room_bytes(out: Path, fat_root: Path, names: list[str]) -> int:
+    """Return the most free bytes merge() needs at once: a file is written beside the one it replaces, then takes over."""
+    out, fat_root = Path(out), Path(fat_root)
+    used = peak = 0
+
+    def held(relative: str) -> int:
+        return (fat_root / relative).stat().st_size if (fat_root / relative).is_file() else 0
+
+    def replace(relative: str) -> None:
+        nonlocal used, peak
+        size = (out / relative).stat().st_size
+        peak = max(peak, used + size)
+        used += size - held(relative)
+
+    for name in names:
+        copies, stale = copy_plan(out, fat_root, name)
+        used -= sum(held(relative) for relative in stale)
+        for relative, start, end in copies:
+            if start == 0 and end == (out / relative).stat().st_size:
+                replace(relative)
+    for relative in shared_plan(out, fat_root):
+        replace(relative)
+    return peak

@@ -27,26 +27,19 @@ def fat_of(card: cards.Card) -> cards.Part:
     return cards.shared_partition(card, cards.diskutil_partitions(card))
 
 
-def stale_bytes(root: Path, relatives: list[str]) -> int:
-    return sum((root / r).stat().st_size for r in relatives if (root / r).is_file())
-
-
 def plan(out: Path, root: Path, names: list[str], log: host.Log) -> int:
     """Log what copying `names` and the shared files would do; return the bytes the FAT needs free for it."""
-    need = 0
     for name in names:
         copies, stale = folder.copy_plan(out, root, name)
         for relative, start, end in copies:
             log(f'  copy: {relative}' + (' (head only)' if end - start < (out / relative).stat().st_size else ''))
         for relative in stale:
             log(f'  remove: {relative}')
-        need += sum(end - start for _, start, end in copies) - stale_bytes(root, stale)
         if not copies and not stale:
             log(f'  {name}.SII: already on the card')
     for relative in folder.shared_plan(out, root):
         log(f'  copy: {relative}')
-        need += (out / relative).stat().st_size - stale_bytes(root, [relative])
-    return need
+    return folder.room_bytes(out, root, names)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -73,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
             free = shutil.disk_usage(root).free
             if need > free:
                 raise cards.RefusedError(
-                    f"the card's FAT has {free >> 20} MiB free; the images need {need >> 20} MiB more"
+                    f"the card's FAT has {free >> 20} MiB free; copying needs {need >> 20} MiB"
                 )
             if not args.yes:
                 log('dry run: nothing written (add --yes)')

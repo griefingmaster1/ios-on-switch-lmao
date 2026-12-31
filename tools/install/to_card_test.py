@@ -58,6 +58,24 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(lines, [f'  copy: {folder.PAYLOAD}'])
         self.assertEqual(need, len(b'new installer'))
 
+    def test_replacing_an_image_needs_room_for_one_part_not_a_second_image(self) -> None:
+        out, root = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        parts = [f'{folder.SII_DIR}/IOS27.SII.00{i}' for i in (1, 2, 3)]
+        stale = f'{folder.SII_DIR}/IOS27.SII.004'
+        for relative in (*parts, stale):
+            for base, fill in ((out, b'n'), (root, b'o')):
+                (base / relative).parent.mkdir(parents=True, exist_ok=True)
+                (base / relative).write_bytes(fill * 100)
+        plan = ([(relative, 0, 100) for relative in parts], [])
+        with mock.patch.object(folder, 'copy_plan', return_value=plan):
+            self.assertEqual(folder.room_bytes(out, root, ['IOS27']), 100)
+        with mock.patch.object(folder, 'copy_plan', return_value=(plan[0], [stale])):
+            self.assertEqual(folder.room_bytes(out, root, ['IOS27']), 0)
+        for relative in parts:
+            (root / relative).unlink()
+        with mock.patch.object(folder, 'copy_plan', return_value=plan):
+            self.assertEqual(folder.room_bytes(out, root, ['IOS27']), 300)
+
 
 if __name__ == '__main__':
     unittest.main()
