@@ -8,7 +8,7 @@
 // gyroscope's mean less the tilt the accelerometer saw over the window. The component along gravity is learned at
 // another attitude, where gravity lies elsewhere in the device frame, or from a long rest: a rate about the vertical that
 // holds within 2 mrad/s over 12 s of still windows (40 s once another attitude has taught it) is taken for offset; a
-// knock between them costs only its own window. Without that a console that only ever lies on a table drifts in yaw at
+// knock or the end of a session between them costs only its own window. Without that a console that only ever lies on a table drifts in yaw at
 // its offset, up to 10 dps on an LSM6DS3H, and the Home Screen's parallax drifts with it. A turntable that steady for
 // that long is learned too, until the next long rest.
 //
@@ -61,10 +61,11 @@ struct SwitchGyroBias {
     Learned learned = Learned::Nothing;
     int64_t unlearned[3] = {};  // Q30 unit vector
 
+    // The rest outlives the session: iOS runs device motion for seconds at a time, so one session rarely holds a whole
+    // rest. longRest starts over by itself once the attitude or the rate no longer matches.
     void restart()
     {
         disturbed();
-        rest = {};
     }
 
     // One gyroscope sample (micro-rad/s) standing for `dtMicros`, with the latest accelerometer sample (micro-g) and its
@@ -119,7 +120,7 @@ private:
         uint32_t samples, micros;
     };
 
-    // Moved, but in the same session: a rest may go on where it was.
+    // Moved: a rest may go on where it was.
     void disturbed()
     {
         window = {};

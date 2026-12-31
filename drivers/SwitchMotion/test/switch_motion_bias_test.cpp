@@ -381,6 +381,37 @@ TEST(SwitchMotionBias, KnocksDoNotStartALongRestOver)
     ExpectBias(fusion, offset, 0.0005, "after 30 s flat with a knock every 3 s");
 }
 
+// iOS turns device motion on for a few seconds at a time, each a session of its own.
+TEST(SwitchMotionBias, ALongRestIsLearnedOverShortSessions)
+{
+    std::mt19937 random(7);
+    SwitchMotionFusion fusion;
+    UseStBound(fusion);
+    double down[3] = {0, 0, -1};
+    const double offset[3] = {0.002, -0.001, 0.03};
+    for (int session = 0; session < 10; ++session) {
+        NoisyRest(fusion, down, offset, 2.3, kSt208, random);
+        fusion.restart();
+    }
+    ExpectBias(fusion, offset, 0.0005, "after ten sessions of 2.3 s");
+}
+
+// Sessions on two tables, one level and one tilted, are two rests: neither adds to the other.
+TEST(SwitchMotionBias, SessionsAtOtherAttitudesDoNotAddUpToARest)
+{
+    std::mt19937 random(7);
+    SwitchMotionFusion fusion;
+    UseStBound(fusion);
+    const double offset[3] = {0, 0, 0.03};
+    for (int session = 0; session < 10; ++session) {
+        const double tilt = session % 2 ? 0.2 : 0;
+        double down[3] = {std::sin(tilt), 0, -std::cos(tilt)};
+        NoisyRest(fusion, down, offset, 2.3, kSt208, random);
+        fusion.restart();
+    }
+    EXPECT_LT(Bias(fusion, 2), 0.01);
+}
+
 // The offset of a part that warms up on the table after it was learned: found again, but only once the rate has held
 // for longer than the turns above.
 TEST(SwitchMotionBias, ALongFlatRestFindsAChangedOffset)
