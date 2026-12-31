@@ -2,7 +2,7 @@
 /*
  * The user list. The boot list ends at Boot Complete, and what the user does next (the first unlock, the first app
  * launches, Today View, Control Center, the keyboard) reads the card from a main thread. From Boot Complete until
- * SWITCH_PREFETCH_USER_WINDOW_S after the boot list's save, the recorder keeps what user-facing threads read or first
+ * switch_prefetch_user_window_s() after the boot list's save, the recorder keeps what user-facing threads read or first
  * used (switch_vm_resident_records), and the next boot reads that list at Boot Complete into the resident set
  * (switch/resident.h): a replayed page otherwise leaves the speculative queue within seconds, long before a first
  * unlock. The list has the boot list's format, identity key and per-file checks, so it is refused after an OS change
@@ -87,7 +87,7 @@ void switch_prefetch_user_finish(const struct switch_prefetch_header *key, struc
         return;
     }
     const size_t log_bytes = (size_t)SWITCH_PREFETCH_USER_LOG_ENTRIES * sizeof(*user->log);
-    const bool whole_window = switch_vm_prefetch_wait_window(SWITCH_PREFETCH_USER_WINDOW_S);
+    const bool whole_window = switch_vm_prefetch_wait_window(switch_prefetch_user_window_s(user->list_loaded));
     uint64_t replayed_pages = 0;
     uint64_t used_pages = 0;
     uint64_t reclaimed_pages = 0;

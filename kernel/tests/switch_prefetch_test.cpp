@@ -1262,6 +1262,12 @@ TEST(SwitchPrefetchUser, AQuietBootKeepsTheListAndAStaleListIsReplaced)
     EXPECT_FALSE(switch_prefetch_user_should_save(&c));
 }
 
+TEST(SwitchPrefetchUser, TheFirstListNeedsOnlyAShortWindow)
+{
+    EXPECT_EQ(switch_prefetch_user_window_s(false), 180u);
+    EXPECT_EQ(switch_prefetch_user_window_s(true), 600u);
+}
+
 TEST(SwitchPrefetchUser, ListCoversHalfTheResidentSetsCap)
 {
     const uint64_t memory = 4ull << 30;
@@ -1395,7 +1401,8 @@ TEST(SwitchPrefetchSource, TheUserWindowStartsBeforeTheBootSaveAndEndsOnShutdown
     EXPECT_THAT(prefetch, Not(HasSubstr("switch_vm_resident_set_replay_marks"))) << "the boot list is not kept";
 
     const std::string userFinish = bodyOf(user, "void switch_prefetch_user_finish(");
-    const size_t wait = userFinish.find("switch_vm_prefetch_wait_window(SWITCH_PREFETCH_USER_WINDOW_S)");
+    const size_t wait =
+        userFinish.find("switch_vm_prefetch_wait_window(switch_prefetch_user_window_s(user->list_loaded))");
     const size_t recordStop = userFinish.find("switch_cluster_record_stop()");
     const size_t gate = userFinish.find("if (whole_window) {");
     const size_t write = userFinish.find("switch_prefetch_save_next(");

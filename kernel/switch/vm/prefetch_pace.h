@@ -258,6 +258,15 @@ static inline bool switch_prefetch_should_save(const struct switch_prefetch_cove
  * end of the user replay and the boot list's save (up to a minute later), on mach_absolute_time, which stands still
  * while the device sleeps: ten minutes awake. */
 #define SWITCH_PREFETCH_USER_WINDOW_S 600u
+/* With no list yet: a shutdown inside the window saves nothing, so a device never left on for ten minutes would never
+ * have one. A list this short a window makes is replaced by any later record at least half its size. */
+#define SWITCH_PREFETCH_USER_FIRST_WINDOW_S 180u
+
+static inline uint32_t switch_prefetch_user_window_s(bool list_loaded)
+{
+    return list_loaded ? SWITCH_PREFETCH_USER_WINDOW_S : SWITCH_PREFETCH_USER_FIRST_WINDOW_S;
+}
+
 /* Its runs cover at most 1/32 of memory (128 MiB of 4 GiB): a quarter of the resident set's cap (switch/resident.h),
  * so pages marked by faults keep the rest. */
 #define SWITCH_PREFETCH_USER_CAP_DIVISOR 32u
