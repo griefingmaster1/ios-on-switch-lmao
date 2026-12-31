@@ -206,6 +206,44 @@ TEST_F(ResourceSetTest, ReadmittedMemberInUnnamedTransferStillNamesSet)
     EXPECT_TRUE(used(chunk.handle, kWrite));
 }
 
+// An upload's job names no set (transfer.cpp), so when what it uses becomes a member between its view and its submission
+// the kernel refuses that use instead of answering that a generation ended
+TEST_F(ResourceSetTest, AUseThatBecomesAMemberAsItsUnnamedJobArrivesIsSubmittedAgain)
+{
+    static gm20b::Kernel *joinKernel;
+    static gm20b::ResourceSet *joinSet;
+    static gm20b::Bo joiner;
+    joinKernel = &kernel;
+    joinSet = &set;
+    for (const bool first : {true, false}) {
+        SCOPED_TRACE(first ? "the set's first registration" : "a set made again");
+        ASSERT_TRUE(kernel.alloc(0x10000, true, joiner));
+        kernel_model::arriving.store(
+            [](uint32_t method, const void *) -> int {
+                if (method != TegraGM20BMethodSubmitJob)
+                    return KERN_SUCCESS;
+                kernel_model::arriving.store(nullptr);
+                EXPECT_TRUE(joinSet->add(*joinKernel, joiner, kWrite));
+                return KERN_SUCCESS;
+            },
+            std::memory_order_release);
+        gm20b::SurfaceList uses;
+        uses.add(joiner.handle, true);
+        gm20b::KernelJob j;
+        j.channel = channel;
+        uint32_t seqno = 0;
+        int kr = KERN_SUCCESS;
+        const unsigned setJobs = model.setJobs;
+        EXPECT_TRUE(gm20b::submitInSet(kernel, set, view, false, j, seqno, &kr, &uses));
+        kernel_model::arriving.store(nullptr);
+        EXPECT_EQ(kr, KERN_SUCCESS);
+        EXPECT_TRUE(uses.uses().empty());
+        EXPECT_EQ(model.setJobs, setJobs + 1u);
+        ASSERT_FALSE(model.jobs.empty());
+        EXPECT_TRUE(used(joiner.handle, kWrite));
+    }
+}
+
 // A freed member leaves the view before its VA can go to another BO, and the set is made again without it, so the next job
 // names a current generation
 TEST_F(ResourceSetTest, AFreedMemberLeavesBeforeItsAddressIsGivenBack)

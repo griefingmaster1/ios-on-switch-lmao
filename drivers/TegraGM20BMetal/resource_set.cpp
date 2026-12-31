@@ -747,6 +747,12 @@ ResourceSet::Renewal ResourceSet::renew(Kernel &k, uint32_t generation)
     return syncLocked(l, k, trial, "for an ended generation") ? Renewal::renewed : Renewal::refused;
 }
 
+bool ResourceSet::changedSince(uint32_t version)
+{
+    std::lock_guard<gm20b::UnfairMutex> own(syncLock_);
+    return version_.load(std::memory_order_acquire) != version;
+}
+
 void ResourceSet::view(SetView &v) const
 {
     if (v.version == version_.load(std::memory_order_acquire))
@@ -802,6 +808,7 @@ void appendUse(SurfaceList &list, const TegraGM20BAbiSurfaceUse &use)
 bool submitInSet(Kernel &k, ResourceSet &set, SetView &view, bool named, KernelJob job, uint32_t &seqno, int *result,
                  SurfaceList *uses, const std::vector<SetUse> *recorded, uint32_t removals)
 {
+    uint64_t hostWritesSeen = set.hostWriteGen();
     set.view(view);
     view.refused.clear();
     const bool isCancel = (job.admissionFlags & TegraGM20BJobAdmissionCancel) != 0;
@@ -927,6 +934,14 @@ bool submitInSet(Kernel &k, ResourceSet &set, SetView &view, bool named, KernelJ
         }
         if (!isCancel)
             view.useCache.clear();
+        // A use that became a member after the view was taken, in a job that named no set for the kernel to find ended
+        if (kr == kIOReturnBadArgument && job.useCount && set.changedSince(view.version)) {
+            const uint64_t hostWrites = set.hostWriteGen();
+            baseHostWritten = baseHostWritten || hostWrites != hostWritesSeen;
+            hostWritesSeen = hostWrites;
+            set.view(view);
+            continue;
+        }
         if (kr != kIOReturnNotReady || !job.set)
             return false;
         const uint64_t hostWriteBefore = set.hostWriteGen();
