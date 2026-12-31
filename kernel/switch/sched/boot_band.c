@@ -59,6 +59,14 @@ static const struct band_rule band_names[] = {
 #if XNU_12377_121_6
     {"switch-bootstrap", BAND_WAVE0},
     {"dpkg", BAND_WAVE0},
+    {"calaccessd", BAND_WAVE1},
+    {"nfcd", BAND_WAVE1},
+    {"passd", BAND_WAVE1},
+    {"rapportd", BAND_WAVE1},
+    {"fitnesscoachingd", BAND_WAVE2},
+    {"mobilerepaird", BAND_WAVE2},
+    {"PowerUIAgent", BAND_WAVE2},
+    {"remotepairingdeviced", BAND_WAVE2},
 #endif
     {"geod", BAND_WAVE1},
     {"com.apple.MapKit.SnapshotService", BAND_WAVE1},

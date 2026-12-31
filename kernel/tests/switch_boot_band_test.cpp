@@ -90,6 +90,18 @@ TEST(SwitchBootBand, KeepsAsyncBootstrapTasksInWave0OnXnu12377AndNeverClampsWidg
     EXPECT_FALSE(classify.has("BAND_WIDGET"));
 }
 
+// chronod aborts when backboardd's window server is not up 5 s after it asks; these started beside it at full priority.
+TEST(SwitchBootBand, HoldsTheDaemonsThatStartWithIOS27sWindowServer)
+{
+    const auto rules_27 = BandRules(true);
+    const auto rules_17 = BandRules(false);
+    for (const char *name : {"calaccessd", "nfcd", "passd", "rapportd", "fitnesscoachingd", "mobilerepaird",
+                             "PowerUIAgent", "remotepairingdeviced"}) {
+        EXPECT_TRUE(rules_27.contains(name)) << name;
+        EXPECT_FALSE(rules_17.contains(name)) << name;
+    }
+}
+
 TEST(SwitchBootBand, ClassifiesDaemonsIntoStaggeredReleaseWaves)
 {
     const std::vector<std::string> wave1 = {
