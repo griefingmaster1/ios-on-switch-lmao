@@ -206,7 +206,7 @@ def copy_bytes(out: Path, fat_root: Path, names: list[str]) -> int:
 
 
 def room_bytes(out: Path, fat_root: Path, names: list[str]) -> int:
-    """Return the most free bytes merge() needs at once: a file is written beside the one it replaces, then takes over."""
+    """Return the most free bytes merge() needs at once: each file is written beside the one it then replaces."""
     out, fat_root = Path(out), Path(fat_root)
     used = peak = 0
 
