@@ -18,6 +18,10 @@
 // The command must complete after each transfer. 24B119's declared IOUSBHostFamily site prevents a mapped family
 // buffer from keeping its command prepared, so the stock request-pool path maps and unmaps every transfer. 21H461's
 // plain client descriptors already do; its persistent internal bounces keep the controller's write-combined mode.
+//
+// A process may write a buffer after queueing it: usbaudiod queues slices of its ring milliseconds before the samples
+// are in them. Neither maintenance nor a bounce at prepare can carry those writes, so the buffers the family shares
+// with a process are uncached (kits/SwitchABI's IOUSBHostFamily sites) and go to the controller where they are.
 #pragma once
 #include <stdint.h>
 #include "../../kits/SwitchDMA/SwitchDMAOrder.h"
@@ -52,6 +56,15 @@ constexpr bool usbDmaCacheable(uint32_t descriptorFlags)
     const uint32_t mode = (descriptorFlags & kUsbDmaBufferCacheMask) >> kUsbDmaBufferCacheShift;
     return mode == kUsbDmaDefaultCache || mode == kUsbDmaWriteThruCache || mode == kUsbDmaCopybackCache ||
            mode == kUsbDmaCopybackInnerCache;
+}
+
+// Whether a RAM page is reached through the CPU's cache, from pmap_cache_attributes (VM_MEM_NOT_CACHEABLE,
+// osfmk/vm/memory_types.h). An IOSubMemoryDescriptor's flags never carry its parent's cache mode, so a slice of an
+// uncached buffer is known only by its pages.
+constexpr bool usbDmaPageCacheable(unsigned wimg)
+{
+    constexpr unsigned kNotCacheable = 0x4;
+    return (wimg & kNotCacheable) == 0u;
 }
 
 // [pa, pa + length) begins and ends on a cache line boundary (the line size from CTR_EL0.DminLine).

@@ -154,5 +154,14 @@ class FamilyCommandTest(unittest.TestCase):
         self.assertEqual(self.run_requests(patch.replacement, True), (128, 128, 0))
 
 
+    def test_buffers_shared_with_a_process_are_write_combined(self) -> None:
+        shared, write_combine = 0x10003, 0x400
+        for kind, at in (('24B119', 0xFFFFFFF009C06538), ('21H461', 0xFFFFFFF005E123A8)):
+            found = sites.load(TABLES / kind / 'sites/com.apple.iokit.IOUSBHostFamily.json', kind)
+            patch = next(site for site in found if site.at == at)
+            options = [0x10000 | (word >> 5 & 0xFFFF) for word in (patch.original, patch.replacement)]
+            self.assertEqual(options, [shared, shared | write_combine], kind)
+            self.assertEqual(patch.original & 0x1F, patch.replacement & 0x1F, kind)
+
 if __name__ == '__main__':
     unittest.main()

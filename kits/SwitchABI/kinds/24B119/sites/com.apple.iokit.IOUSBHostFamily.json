@@ -14,6 +14,12 @@
       "from": "aa1503e1",
       "to": "321602a1",
       "why": "AppleUSBHostControllerDMACommand::setMemoryDescriptor: its own bounce is read by synchronize(IN) before complete unmaps it. Pass getDirection() | kIOMapWriteCombineCache to its bounce allocator, preserving that copy order without a cached alias."
+    },
+    {
+      "at": "0xfffffff009c06538",
+      "from": "52800062",
+      "to": "52808062",
+      "why": "AppleUSBHostFrameworkClient::createIOBuffer (IOUSBHost.framework's ioData): options kIODirectionInOut | kIOMemoryKernelUserShared gain kIOMapWriteCombineCache (mov w2, #0x3 -> #0x403). usbaudiod queues slices of one such ring and writes the samples afterwards, which the XUSB host sees only in uncached memory."
     }
   ]
 }

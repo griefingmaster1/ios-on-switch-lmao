@@ -12,6 +12,11 @@
 #include "../../kits/SwitchDMA/SwitchDcache.h"
 #include "../../kits/SwitchTime/SwitchTime.h"
 
+extern "C" {
+// NOLINTNEXTLINE(readability-redundant-declaration): not every kernel configuration's headers expose this to IOKit C++
+unsigned int pmap_cache_attributes(ppnum_t pn);
+}
+
 namespace {
 constexpr uint32_t kPoolBytes = 8u << 20;  // client transfers in flight that need bouncing
 constexpr uint64_t kPage = 4096;           // bounce granule (the kernel's PAGE_SIZE is a variable)
@@ -35,9 +40,32 @@ static_assert(kUsbDmaBufferCacheMask == kIOMemoryBufferCacheMask &&
 static_assert(kUsbDmaDefaultCache == kIODefaultCache && kUsbDmaWriteThruCache == kIOWriteThruCache &&
               kUsbDmaCopybackCache == kIOCopybackCache && kUsbDmaCopybackInnerCache == kIOCopybackInnerCache);
 
-bool cacheable(IOMemoryDescriptor *memory)
+// Any cacheable or unknown page makes the whole range cacheable.
+bool cacheablePages(uint64_t pa, uint64_t length)
 {
-    return usbDmaCacheable(memory->getFlags());
+    const uint64_t end = pa + length;
+    for (uint64_t page = pa & ~static_cast<uint64_t>(PAGE_MASK); page < end; page += PAGE_SIZE) {
+        if (!switch_dma_pa_managed(page) ||
+            usbDmaPageCacheable(pmap_cache_attributes(static_cast<ppnum_t>(atop_64(page))))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool cacheable(IOMemoryDescriptor *memory, uint64_t offset, uint64_t length)
+{
+    if (!usbDmaCacheable(memory->getFlags()))
+        return false;
+    for (uint64_t done = 0; done < length;) {
+        IOByteCount segment = 0;
+        const uint64_t pa = memory->getPhysicalSegment(offset + done, &segment, kIOMemoryMapperNone);
+        const uint64_t piece = segment < length - done ? segment : length - done;
+        if (!pa || !piece || cacheablePages(pa, piece))
+            return true;
+        done += piece;
+    }
+    return false;
 }
 
 // UsbDmaCache.h's operation on the descriptor's range, through its own pages.
@@ -76,10 +104,9 @@ bool deviceMayWrite(IOMemoryDescriptor *memory)
     return (memory->getFlags() & kIOMemoryPreparedReadOnly) == 0u;
 }
 
-UsbDmaPlan planFor(IOMemoryDescriptor *memory, uint64_t physical, uint64_t length)
+UsbDmaPlan planFor(IOMemoryDescriptor *memory, bool cached, uint64_t physical, uint64_t length)
 {
-    return usbDmaPlan(cacheable(memory), deviceMayWrite(memory),
-                      usbDmaWholeLines(physical, length, SWITCH_DCACHE_LINE));
+    return usbDmaPlan(cached, deviceMayWrite(memory), usbDmaWholeLines(physical, length, SWITCH_DCACHE_LINE));
 }
 }  // namespace
 
@@ -255,7 +282,7 @@ IOReturn SwitchDMAMapper::iovmMapMemory(IOMemoryDescriptor *memory, uint64_t off
     const uint64_t physical = memory->getPhysicalSegment(offset, &segment, kIOMemoryMapperNone);
     // A scattered buffer's pieces meet on page boundaries (UsbIova.h), so its end lies as far into a line as
     // physical + length does.
-    const UsbDmaPlan plan = planFor(memory, physical, length);
+    const UsbDmaPlan plan = planFor(memory, cacheable(memory, offset, length), physical, length);
     const uint64_t direct = segment >= length ? directAddress(physical, length) : UINT64_MAX;
     const bool ownManaged = plan.atUnmap != UsbDmaCacheOp::Invalidate ||
                             (switch_dma_pa_managed(physical) && switch_dma_pa_managed(physical + length - 1));
@@ -345,13 +372,16 @@ IOReturn SwitchDMAMapper::iovmUnmapMemory(IOMemoryDescriptor *memory, IODMAComma
     if (gSmmu && switch_usb_smmu_unmap(memory, mapAddress, &translatedOffset, &translatedLength, &translatedWritable)) {
         IOByteCount segment = 0;
         const uint64_t physical = memory->getPhysicalSegment(translatedOffset, &segment, kIOMemoryMapperNone);
-        const UsbDmaPlan plan = planFor(memory, physical, translatedLength);
+        const UsbDmaPlan plan =
+            planFor(memory, cacheable(memory, translatedOffset, translatedLength), physical, translatedLength);
         maintain(memory, translatedOffset, translatedLength, plan.atUnmap);
         usb_dma_probe_unmap(memory, translatedOffset, translatedLength, mapAddress, physical, "window", nullptr, entry);
         return kIOReturnSuccess;
     }
     if (mapLength && mapAddress - poolPA >= kPoolBytes && directAddress(mapAddress, mapLength) == mapAddress) {
-        const UsbDmaPlan plan = planFor(memory, mapAddress, mapLength);
+        const UsbDmaPlan plan =
+            planFor(memory, usbDmaCacheable(memory->getFlags()) && cacheablePages(mapAddress, mapLength), mapAddress,
+                    mapLength);
         if (plan.atUnmap == UsbDmaCacheOp::Invalidate && switch_dma_pa_managed(mapAddress) &&
             switch_dma_pa_managed(mapAddress + mapLength - 1)) {
             switch_dcache_phys_lines(SWITCH_DCACHE_INVALIDATE, mapAddress, mapLength);

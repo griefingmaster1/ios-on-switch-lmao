@@ -308,3 +308,36 @@ TEST(UsbDmaCache, ASubRangeOverCacheableMemoryIsMaintained)
     EXPECT_FALSE(usbDmaCacheable(1u << kUsbDmaBufferCacheShift));  // inhibited
     EXPECT_TRUE(usbDmaCacheable(3u << kUsbDmaBufferCacheShift));   // copyback
 }
+
+// usbaudiod queues a slice of its ring, then writes the slice's samples while the request is in flight. Any plan made
+// for cached memory sends what was there at prepare; only the uncached ring carries the samples.
+TEST(UsbDmaCache, OnlyAnUncachedRingCarriesSamplesWrittenAfterQueueing)
+{
+    constexpr uint8_t kSilence = 0;
+    constexpr uint8_t kSample = 0x5a;
+    constexpr uint64_t kSlice = 0x8455'c120;
+    constexpr uint64_t kSliceBytes = 264;  // 44 frames of 24-bit stereo
+    constexpr unsigned kWimgDefault = 0x2;
+    constexpr unsigned kWimgWriteCombine = 0x6;
+
+    const UsbDmaPlan cached =
+        usbDmaPlan(usbDmaPageCacheable(kWimgDefault), true, usbDmaWholeLines(kSlice, kSliceBytes, kLine));
+    EXPECT_TRUE(cached.bounce);
+
+    Line line;
+    line.memory.fill(kSilence);
+    line.apply(UsbDmaCacheOp::Clean);
+    line.cpuWrite(0, kSample);
+    EXPECT_EQ(line.memory[0], kSilence);
+
+    const UsbDmaPlan ring =
+        usbDmaPlan(usbDmaPageCacheable(kWimgWriteCombine), true, usbDmaWholeLines(kSlice, kSliceBytes, kLine));
+    EXPECT_FALSE(ring.bounce);
+    EXPECT_EQ(ring.atMap, UsbDmaCacheOp::None);
+    EXPECT_EQ(ring.atUnmap, UsbDmaCacheOp::None);
+
+    for (const unsigned uncached : {0x6u, 0x7u, 0x16u, 0x26u, 0x27u})
+        EXPECT_FALSE(usbDmaPageCacheable(uncached));
+    for (const unsigned inCache : {0x2u, 0x12u, 0xbu})
+        EXPECT_TRUE(usbDmaPageCacheable(inCache));
+}

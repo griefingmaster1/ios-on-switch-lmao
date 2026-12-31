@@ -1,0 +1,13 @@
+{
+  "kind": "21H461",
+  "bundle": "com.apple.iokit.IOUSBHostFamily",
+  "doc": "Buffers a process shares with the non-coherent XUSB host are uncached.",
+  "sites": [
+    {
+      "at": "0xfffffff005e123a8",
+      "from": "52800061",
+      "to": "52808061",
+      "why": "AppleUSBHostFrameworkClient::createIOBuffer (IOUSBHost.framework's ioData): options kIODirectionInOut | kIOMemoryKernelUserShared gain kIOMapWriteCombineCache (mov w1, #0x3 -> #0x403). usbaudiod queues slices of one such ring and writes the samples afterwards, which the XUSB host sees only in uncached memory."
+    }
+  ]
+}

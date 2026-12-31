@@ -128,9 +128,6 @@ IOReturn SwitchXHCI::powerStateDidChangeTo(IOPMPowerFlags capabilities, unsigned
     return result;
 }
 
-// Primary interrupt context. INTID 72 with no SMI to acknowledge is ignored a few times (a spurious level); a line
-// that keeps firing with nothing to take would storm CPU0, so after kUnclaimedLimit in a row it goes to the action
-// (returning true masks the level source until then), which panics with the path.
 // The falcon has one interrupter, so isochronous transfer events arrive here, and Apple's handler only records them:
 // it leaves completing the requests to interrupter 2's interrupt, which never comes.
 void SwitchXHCI::primaryInterrupt(IOInterruptEventSource *source, int count)
@@ -142,6 +139,9 @@ void SwitchXHCI::primaryInterrupt(IOInterruptEventSource *source, int count)
     isochronousInterrupt(source, count);
 }
 
+// Primary interrupt context. INTID 72 with no SMI to acknowledge is ignored a few times (a spurious level); a line
+// that keeps firing with nothing to take would storm CPU0, so after kUnclaimedLimit in a row it goes to the action
+// (returning true masks the level source until then), which panics with the path.
 bool SwitchXHCI::mailboxFilter(OSObject *owner, IOFilterInterruptEventSource *)
 {
     auto *self = static_cast<SwitchXHCI *>(owner);

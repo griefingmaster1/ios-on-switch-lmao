@@ -109,7 +109,7 @@ The v1 has no built-in microphone. Headset microphones and docked video haven't 
 
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
-- USB-C headphones. In the last test nothing played while they were plugged in, and the cause has been fixed since.
+- USB-C headphones. In the last test they played, but the sound was too broken up to follow. The cause has been fixed since.
 - Other USB accessories
 - Dock video settings that match the v1 instead of the OLED
 - A fix for a crash in the Joy-Con driver

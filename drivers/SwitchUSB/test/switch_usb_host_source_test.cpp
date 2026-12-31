@@ -557,6 +557,19 @@ TEST(SwitchUsbHostSource, PlainClientBuffersCachedOnIos17Only)
                 HasSubstr("\"231\": \"createIOBuffer\""));
 }
 
+// An IOSubMemoryDescriptor hides its parent's cache mode, so every plan asks the pages.
+TEST(SwitchUsbHostSource, DmaPlansGoByThePagesCacheAttributes)
+{
+    const std::string mapper = SourceText("../UsbDmaMapper.cpp");
+    EXPECT_THAT(Body(mapper, "bool cacheablePages("), HasSubstr("usbDmaPageCacheable(pmap_cache_attributes("));
+    EXPECT_THAT(Body(mapper, "bool cacheable("), HasSubstr("cacheablePages(pa, piece)"));
+    EXPECT_THAT(Body(mapper, "IOReturn SwitchDMAMapper::iovmMapMemory("),
+                HasSubstr("planFor(memory, cacheable(memory, offset, length)"));
+    const std::string unmap = Body(mapper, "IOReturn SwitchDMAMapper::iovmUnmapMemory(");
+    EXPECT_THAT(unmap, HasSubstr("cacheable(memory, translatedOffset, translatedLength)"));
+    EXPECT_THAT(unmap, HasSubstr("cacheablePages(mapAddress, mapLength)"));
+}
+
 // iOS 17 only: the mapper answers getProtectionGranularity with 1, written as the 32 bits the controller reads back.
 TEST(SwitchUsbHostSource, ProtectionGranularityOnIos17Only)
 {
