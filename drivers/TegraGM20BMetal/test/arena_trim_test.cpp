@@ -57,6 +57,16 @@ TEST(ArenaHoles, APlacementHeapHasNone)
     EXPECT_TRUE(gm20b::arenaHoles(p, 4 * kQuarter, kGranule).empty());
 }
 
+TEST(ArenaHoles, AFaultNamesTheHeapsState)
+{
+    const std::vector<gm20b::ArenaRange> holes = {{kQuarter, kGranule}};
+    EXPECT_STREQ(gm20b::arenaFaultName(false, false, holes, 0), "a heap");
+    EXPECT_STREQ(gm20b::arenaFaultName(false, false, holes, kQuarter), "a heap's trimmed range");
+    EXPECT_STREQ(gm20b::arenaFaultName(false, false, holes, kQuarter + kGranule), "a heap");
+    EXPECT_STREQ(gm20b::arenaFaultName(false, true, {}, 0), "a released heap");
+    EXPECT_STREQ(gm20b::arenaFaultName(true, true, holes, kQuarter), "a purged heap");
+}
+
 TEST(ArenaHoles, APlacementTakesTheGranulesItTouches)
 {
     std::vector<gm20b::ArenaRange> holes = {{0, kQuarter}, {2 * kQuarter, kQuarter}};

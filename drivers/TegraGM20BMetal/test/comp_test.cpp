@@ -427,6 +427,12 @@ TEST(GM20BComp, CompPoolSuballocatesByKindAlignsAndCoalesces)
     EXPECT_TRUE(pool.hasKind(gm20b::kCompKindC64));
     EXPECT_FALSE(pool.hasKind(gm20b::kCompKindZF32));
 
+    uint64_t inside = 0;
+    ASSERT_TRUE(pool.holds(c32b.va + 0x40, inside));
+    EXPECT_EQ(inside, 0x40u);
+    EXPECT_FALSE(pool.holds(c32a.va - 1, inside));
+    EXPECT_FALSE(pool.holds(c32a.va + c32a.bytes, inside));
+
     gm20b::CompSpan s0, s1, s2, s64;
     ASSERT_TRUE(pool.alloc(gm20b::kCompKindC32, 12000, 1, s0));
     EXPECT_EQ(s0.chunk, idxA);

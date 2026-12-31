@@ -208,6 +208,28 @@ std::string Device::vaOwner(uint64_t va)
     for (const auto &[key, i] : surfaces_)
         if (in(i->bo, i->bo.bytes, i->kind == TGM_LAYOUT_KIND ? "a block-linear IOSurface" : "a pitch IOSurface"))
             return std::string(line) + " (IOSurface " + std::to_string(i->id) + ")";
+    for (const Arena &a : arenas_) {
+        if (!a.used)
+            continue;
+        const auto within = [&](uint64_t base) {
+            return base && va >= base && va - base < a.bytes;
+        };
+        uint64_t base = within(a.va) ? a.va : within(a.bufferVa) ? a.bufferVa : 0;
+        for (const Arena::View &v : a.views)
+            if (!base && within(v.va))
+                base = v.va;
+        if (!base)
+            continue;
+        const uint64_t offset = va - base;
+        snprintf(line, sizeof line, "%s +0x%llx", arenaFaultName(a.purged, a.dying, a.holes, offset),
+                 (unsigned long long)offset);
+        return line;
+    }
+    uint64_t offset = 0;
+    if (compPool_.holds(va, offset)) {
+        snprintf(line, sizeof line, "a compressed chunk +0x%llx", (unsigned long long)offset);
+        return line;
+    }
     return "none of the device's memory";
 }
 

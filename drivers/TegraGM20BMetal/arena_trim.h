@@ -42,6 +42,17 @@ inline std::vector<ArenaRange> arenaHoles(const HeapPlacement &place, uint64_t a
     return holes;
 }
 
+// What a GPU fault at `offset` of an arena hit
+inline const char *arenaFaultName(bool purged, bool dying, const std::vector<ArenaRange> &holes, uint64_t offset)
+{
+    if (purged)
+        return "a purged heap";
+    for (const ArenaRange &h : holes)
+        if (offset >= h.offset && offset < h.end())
+            return "a heap's trimmed range";
+    return dying ? "a released heap" : "a heap";
+}
+
 // [0, arenaBytes) less the (sorted, disjoint) `holes`: the parts an arena keeps bound
 inline std::vector<ArenaRange> arenaBacked(const std::vector<ArenaRange> &holes, uint64_t arenaBytes)
 {

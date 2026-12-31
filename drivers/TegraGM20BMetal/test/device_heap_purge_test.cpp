@@ -100,10 +100,15 @@ TEST_F(DeviceHeapPurge, APurgedArenaComesBackZeroAtTheSameAddressesAndHeaders)
     EXPECT_EQ(boAt(va), before);
     EXPECT_EQ(boAt(chainVa), before);
 
+    EXPECT_EQ(dev.vaOwner(va).rfind("a heap +0x", 0), 0u) << dev.vaOwner(va);
+    EXPECT_EQ(dev.vaOwner(chainVa).rfind("a heap +0x", 0), 0u) << dev.vaOwner(chainVa);
+
     dev.setArenaVolatile(arena, true);
     dev.purgeArena(arena, committed);
     ASSERT_TRUE(dev.arenaPurged(arena));
     EXPECT_EQ(kernel_model::model.bos.count(before), 0u);
+    EXPECT_EQ(dev.vaOwner(va).rfind("a purged heap +0x", 0), 0u) << dev.vaOwner(va);
+    EXPECT_EQ(dev.vaOwner(chainVa).rfind("a purged heap +0x", 0), 0u) << dev.vaOwner(chainVa);
     EXPECT_EQ(boAt(va), 0u);
     EXPECT_EQ(boAt(chainVa), 0u);
     EXPECT_EQ(dev.arenaBytes(), 0u);

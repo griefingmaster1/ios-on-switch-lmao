@@ -263,6 +263,16 @@ public:
             }
     }
 
+    bool holds(uint64_t va, uint64_t &offset) const
+    {
+        for (const CompChunk &ch : chunks_)
+            if (ch.live() && va >= ch.bo.va && va - ch.bo.va < ch.bo.bytes) {
+                offset = va - ch.bo.va;
+                return true;
+            }
+        return false;
+    }
+
     uint32_t liveChunkCount(uint32_t kind = 0) const
     {
         uint32_t n = 0;
