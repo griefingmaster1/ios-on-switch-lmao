@@ -74,20 +74,22 @@ TEST(SwitchThermalFan, AWarmBatteryKeepsAV1sFanUp)
 {
     using namespace switch_thermal;
     const BatteryFan &fan = kIcosa.battery;
-    unsigned step = stepBatteryFan(fan, 0, 37999);
+    unsigned step = stepBatteryFan(fan, 0, 36999);
     EXPECT_EQ(batteryDrive(fan, step), 0u);
-    step = stepBatteryFan(fan, step, 38000);
+    step = stepBatteryFan(fan, step, 37000);
     EXPECT_EQ(batteryDrive(fan, step), 102u);
+    step = stepBatteryFan(fan, step, 39500);
+    EXPECT_EQ(batteryDrive(fan, step), 178u);
+    step = stepBatteryFan(fan, step, 42000);
+    EXPECT_EQ(batteryDrive(fan, step), 255u);
     step = stepBatteryFan(fan, step, 41000);
-    EXPECT_EQ(batteryDrive(fan, step), 153u);
+    EXPECT_EQ(batteryDrive(fan, step), 255u);
     step = stepBatteryFan(fan, step, 40000);
-    EXPECT_EQ(batteryDrive(fan, step), 153u);
-    step = stepBatteryFan(fan, step, 39000);
-    EXPECT_EQ(batteryDrive(fan, step), 102u);
-    EXPECT_EQ(stepBatteryFan(fan, step, 36000), 0u);
+    EXPECT_EQ(batteryDrive(fan, step), 178u);
+    EXPECT_EQ(stepBatteryFan(fan, step, 35000), 0u);
 
     // The last step comes before iOS 27's model of the case (0.88 battery + 0.13 PCB - 0.22 C) slows it down at 43 C.
-    EXPECT_LT(fan.trip[1] * 88 / 100 + 52000 * 13 / 100 - 220, 43000);
+    EXPECT_LT(fan.trip[kBatterySteps - 1] * 88 / 100 + 48000 * 13 / 100 - 220, 43000);
     EXPECT_EQ(stepBatteryFan(kAula.battery, 0, 60000), 0u);
 }
 

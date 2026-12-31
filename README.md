@@ -95,8 +95,8 @@ differently. [ERISTA.md](ERISTA.md) has the technical details and every boot arg
 - Scrolling, dragging apps and heavy animations stutter.
 - Web pages are slow to load and scroll.
 - Starting iOS takes 65 to 90 seconds, and longer the first time.
-- Home Screen icons can drift while the console lies flat.
-- The Lock Screen clock sometimes disappears.
+- Longer use warms the battery past 43 °C, and iOS slows itself down.
+- With the depth effect on, some wallpapers cover the Lock Screen clock. Turn the effect off to see it.
 
 ### Doesn't work
 
@@ -110,8 +110,8 @@ The v1 has no built-in microphone. Headset microphones and docked video haven't 
 
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
-- A CPU speed above 1785 MHz, with `switch-cpu-khz`
-- A fix for Home Screen icons that drift while the console lies flat
+- A CPU speed above 1887 MHz, with `switch-cpu-khz`
+- A fan that speeds up earlier, to keep iOS from slowing itself down
 - Other USB accessories
 - Dock video settings that match the v1 instead of the OLED
 - A fix for a crash in the Joy-Con driver

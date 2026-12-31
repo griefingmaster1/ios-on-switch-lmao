@@ -188,7 +188,9 @@ other's grant every frame. Fixed in `SwitchDisplayBandwidthDisplay.h`, not boote
 keyboard stalled the app's main thread for 0.4 to 0.6 s. In a recording most of that was a split keyboard transition
 the 10.2-inch iPad's layout class starts at every change; fixed in `ui_scale_sites_24B119.h` (TextInputUI
 `supportsSplitStyle`), not booted yet. While charging, the battery passed 42 C with the fan at 51/256, and iOS throttled
-itself for the rest of the session. A warm battery now raises the fan (`SwitchThermalCurve.h`), not booted yet. NVDEC decoded every HW Test codec up to 4K in a debug build on 27 December, then
+itself for the rest of the session. A warm battery raises the fan (`SwitchThermalCurve.h`), but at 153/256 it still
+reached 45 C on 31 December, off the charger too, and iOS spent most of the session throttled. The fan now reaches full
+speed at 42 C of battery, not booted yet. NVDEC decoded every HW Test codec up to 4K in a debug build on 27 December, then
 failed eight 1080p and MPEG-2 cases later that day in a release build (NVDEC errors 0x08, 0x1b and 0x28 after 11 to 44
 good frames). The H.264 case passes with the CPU held at its boot clock (`switch-no-dfll`). NVDEC's queue takes 16 jobs
 and AVD needs 17 input buffers to cycle, but its ring stopped at 16: a CPU ahead of NVDEC wrote the next picture over
@@ -227,8 +229,7 @@ byte-identical.
    checks the rail first (output on, CONTROL1 0xb0, a code inside the ODN range) and has no PLL ladder on the T210:
    `switch-no-dfll` keeps the CPU at hekate's clock. 1224 MHz held on the test console (landed 1198 MHz at 931 mV,
    SoC 21 C, 9 minutes); the cap is now 1785 MHz (1225 mV in the table), Horizon's boost clock. `switch-cpu-khz`
-   raises it to 1887, 1989 or 2091 MHz (1225, 1227.5 and 1256.25 mV; 2091 is L4T's own top), none of them run on a v1
-   yet. SOC_THERM's die sensors take the T210 sampling (tsample 120, pdiv 8) in `SwitchSensors.cpp`. The first boot of
+   raises it to 1887, 1989 or 2091 MHz (1225, 1227.5 and 1256.25 mV; 2091 is L4T's own top). 1887 MHz has run on a v1. SOC_THERM's die sensors take the T210 sampling (tsample 120, pdiv 8) in `SwitchSensors.cpp`. The first boot of
    the merged tree ran them with the T210B01's; none of them answered, and thermalmonitord's failed health check ended
    in a watchdog panic at 226 s.
 7. **DRAM 1600 MHz.** hekate's L4T launch (`minerva_prep_boot_l4t`) trains every rate it keeps (204, 408, 800 MHz,

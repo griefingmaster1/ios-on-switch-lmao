@@ -59,7 +59,7 @@ Everything is on by default. The few args below exist only to turn something off
 
 On the Switch v1, `switch-sc7` turns deep sleep on; `switch-no-sleep` overrides it. `switch-sd-ddr200` runs a card that
 supports DDR200 in that mode; `switch-no-sd-ddr200` overrides it. `switch-cpu-khz=` raises the CPU's top speed from 1785 MHz
-to `1887000`, `1989000` or `2091000`. Try them in that order. No v1 has run them yet, and an unstable one can crash or
+to `1887000`, `1989000` or `2091000`. Try them in that order. One v1 has run the first. An unstable speed can crash or
 switch the console off.
 
 One more sets a value. `switch-ui-scale=` is how many pixels make a point on the 720x1280 panel. It takes effect on

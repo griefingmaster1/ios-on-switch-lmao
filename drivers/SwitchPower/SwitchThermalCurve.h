@@ -17,8 +17,9 @@ struct Profile {
 };
 
 // The fan's lowest drive while the battery is warm. iOS 27's model of the case is 0.88 of the battery's temperature
-// (CONTRACT.md 10) and it slows down from 43 C of it, long before the SoC's curve asks for more air.
-constexpr unsigned kBatterySteps = 2;
+// (CONTRACT.md 10) and it slows down from 43 C of it, long before the SoC's curve asks for more air. WebKit turns
+// its thermal mitigation on there, so the last step is the fan's full speed: a v1 at 153/256 still reached 45 C.
+constexpr unsigned kBatterySteps = 3;
 
 struct BatteryFan {
     int32_t trip[kBatterySteps];  // m C, 0 = unused
@@ -51,7 +52,7 @@ constexpr Board kAula = {
       {0, 2000, 3900, 2900, 0, 0, 1000, 0, 0, 0},
       {0, 0, 51, 51, 76, 128, 255, 255, 255, 255},
       46000}},
-    {{0, 0}, {0, 0}, 0},
+    {{0, 0, 0}, {0, 0, 0}, 0},
     {0xf3, 0x80},
     99,
 };
@@ -73,7 +74,7 @@ constexpr Board kIcosa = {
       {0, 2000, 3900, 2900, 2000, 4900, 0, 0, 0, 0},
       {0, 0, 51, 51, 102, 153, 204, 255, 255, 255},
       58000}},
-    {{38000, 41000}, {102, 153}, 1500},
+    {{37000, 39500, 42000}, {102, 178, 255}, 1500},
     {0, 0},
     96,
 };
