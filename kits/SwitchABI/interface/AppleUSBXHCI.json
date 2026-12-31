@@ -7,7 +7,8 @@
   "structors": "default",
   "includes": [
     "IOKit/IOService.h",
-    "IOKit/IOBufferMemoryDescriptor.h"
+    "IOKit/IOBufferMemoryDescriptor.h",
+    "IOKit/IOInterruptEventSource.h"
   ],
   "methods": {
     "free": {
@@ -176,6 +177,16 @@
       "decl": "virtual IOBufferMemoryDescriptor *createIOBuffer(IOOptionBits options, uint64_t capacity)",
       "mangled": "__ZN12AppleUSBXHCI14createIOBufferEjy",
       "doc": "Allocates a client buffer with the original capacity rounding, tag and requested cache mode. On 21H461 this returns a plain IOBufferMemoryDescriptor, prepared and completed per transfer."
+    },
+    "primaryInterrupt": {
+      "decl": "virtual void primaryInterrupt(IOInterruptEventSource *source, int count)",
+      "mangled": "__ZN12AppleUSBXHCI16primaryInterruptEP22IOInterruptEventSourcei",
+      "doc": "Interrupter 0's action, on the controller's work loop: drains its event ring. A transfer event for an isochronous endpoint updates its request there, which only isochronousInterrupt completes."
+    },
+    "isochronousInterrupt": {
+      "decl": "virtual void isochronousInterrupt(IOInterruptEventSource *source, int count)",
+      "mangled": "__ZN12AppleUSBXHCI20isochronousInterruptEP22IOInterruptEventSourcei",
+      "doc": "Interrupter 2's action, on the same work loop: with bit 0 of isochronousEvents set, clears it and completes the finished requests of every ring on isochronousRings. The source is used only with bit 1 set."
     }
   },
   "fields": {
@@ -188,6 +199,16 @@
       "type": "uint32_t",
       "access": "get set",
       "doc": "The cache mode (kIOMapCacheMask bits) of every buffer the controller allocates for transfers: client buffers, the request pool's and the DMA command's bounces, and the buffers IOUSBHostInterface hands class drivers and dexts. Read at each allocation; with cache bits set they replace the direction's, else they are or-ed in. 0 after AppleUSBHostController::init; Apple's non-coherent controllers store 0x100 or 0x400 from their \"buffer-options\" property. The rings and contexts take ringBufferOptions instead."
+    },
+    "isochronousEvents": {
+      "type": "uint32_t",
+      "access": "or",
+      "doc": "What interrupter 2's filter leaves isochronousInterrupt: bit 0, requests to complete; bit 1, events it could not take."
+    },
+    "isochronousRings": {
+      "type": "void *",
+      "access": "get",
+      "doc": "The first open isochronous transfer ring, or NULL."
     }
   },
   "functions": {

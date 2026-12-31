@@ -284,6 +284,7 @@ switch_abi_bindings(
         "free",
         "powerStateDidChangeTo",
         "powerStateWillChangeTo",
+        "primaryInterrupt",
         "regRead32",
         "regRead64",
         "regWrite32",

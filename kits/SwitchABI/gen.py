@@ -37,6 +37,10 @@ template <typename T> static inline void switch_abi_store(void *object, unsigned
 {
     __builtin_memcpy(static_cast<unsigned char *>(object) + offset, &value, sizeof(value));
 }
+template <typename T> static inline void switch_abi_or(void *object, unsigned long offset, T bits)
+{
+    __atomic_fetch_or(reinterpret_cast<T *>(static_cast<unsigned char *>(object) + offset), bits, __ATOMIC_ACQ_REL);
+}
 #endif
 """
 
@@ -149,6 +153,11 @@ def accessors(interface: JsonObject, table: JsonObject, *, public: bool) -> list
         if 'set' in access:
             lines.append(
                 f'    void {setter}({kind} value) {{ switch_abi_store<{stored}>(this, {number(offset):#x}, value); }}'
+            )
+        if 'or' in access:
+            lines.append(
+                f'    void or{key[0].upper()}{key[1:]}({kind} bits) '
+                f'{{ switch_abi_or<{stored}>(this, {number(offset):#x}, bits); }}'
             )
     return lines
 

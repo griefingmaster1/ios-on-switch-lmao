@@ -33,6 +33,8 @@
     "231": "createIOBuffer",
     "240": "copyMapper",
     "259": "hardwareException",
+    "287": "isochronousInterrupt",
+    "291": "primaryInterrupt",
     "295": "createPort",
     "313": "regRead16",
     "314": "regRead32",
@@ -42,6 +44,8 @@
   },
   "fields": {
     "clientBufferOptions": "0x5b0",
+    "isochronousEvents": "0xf40",
+    "isochronousRings": "0xf68",
     "ringBufferOptions": "0x5ac"
   },
   "addresses": {
@@ -183,11 +187,11 @@
     "opaque257": "0xfffffff009d3cad0",
     "opaque258": "0xfffffff009d3cbd0",
     "opaque286": "0xfffffff009d3ce4c",
-    "opaque287": "0xfffffff009d3d1b4",
+    "isochronousInterrupt": "0xfffffff009d3d1b4",
     "opaque288": "0xfffffff009d3d6bc",
     "opaque289": "0xfffffff009d3d73c",
     "opaque290": "0xfffffff009d3dfb8",
-    "opaque291": "0xfffffff009d3dff4",
+    "primaryInterrupt": "0xfffffff009d3dff4",
     "opaque292": "0xfffffff009d3f458",
     "opaque293": "0xfffffff009d3f9e8",
     "opaque294": "0xfffffff009d3fa94",
@@ -254,12 +258,16 @@
     "hardwareException": "slot 259 by hint",
     "init": "slot 21 by PAC of _ZN15IORegistryEntry4initEP12OSDictionary",
     "initialPowerStateForDomainState": "slot 157 by PAC of _ZN9IOService31initialPowerStateForDomainStateEm",
+    "isochronousEvents": "offset shown by b94f4268 at 0xfffffff009d3d1fc",
+    "isochronousInterrupt": "slot 287 by hint",
+    "isochronousRings": "offset shown by f947b673 at 0xfffffff009d3d674",
     "matchPropertyTable": "slot 101 by PAC of _ZN9IOService18matchPropertyTableEP12OSDictionaryPi",
     "maxCapabilityForDomainState": "slot 156 by PAC of _ZN9IOService27maxCapabilityForDomainStateEm",
     "message": "slot 132 by PAC of _ZN9IOService7messageEjPS_Pv",
     "open": "slot 88 by PAC of _ZN9IOService4openEPS_jPv",
     "powerStateDidChangeTo": "slot 160 by PAC of _ZN9IOService21powerStateDidChangeToEmmPS_",
     "powerStateWillChangeTo": "slot 159 by PAC of _ZN9IOService22powerStateWillChangeToEmmPS_",
+    "primaryInterrupt": "slot 291 by hint",
     "regRead16": "slot 313 by PAC of _ZN12AppleUSBXHCI9regRead16Eyj",
     "regRead32": "slot 314 by PAC of _ZN12AppleUSBXHCI9regRead32Eyj",
     "regRead64": "slot 315 by PAC of _ZN12AppleUSBXHCI9regRead64Eyj",
@@ -291,6 +299,16 @@
         "offset": "0x5b0",
         "at": "0xfffffff009c1d338",
         "word": "b945b008"
+      },
+      "isochronousEvents": {
+        "offset": "0xf40",
+        "at": "0xfffffff009d3d1fc",
+        "word": "b94f4268"
+      },
+      "isochronousRings": {
+        "offset": "0xf68",
+        "at": "0xfffffff009d3d674",
+        "word": "f947b673"
       }
     },
     "evidence": {
@@ -300,12 +318,16 @@
       "regRead32": "AppleUSBXHCI reads and writes its registers through slots 313-317 (120 calls through +0x9d0); ml_io_read32 is called directly only from regRead16 and regRead32",
       "createPort": "createPorts (slot 256, 0xfffffff009d3ff2c) calls slot 295 (vtable +0x938, PAC 0x847a) with x1 its copy of the Supported Protocol capability, x2 the port number, x3 the port's place in the protocol, and stores x0 at +0x548[port - 1]; no mangled name gives 0x847a, the function's log lines name it createPort",
       "hardwareException": "slot 259 (vtable +0x818, PAC 0xa179): its log lines name it hardwareException; x1 the exception code, 0x80 returned early (cmp w19, #0x80 at 0xfffffff009d469c8)",
-      "createIOBuffer": "slot 231: x0 controller, w1 options, x2 capacity; the factory rounds capacity to the controller alignment, allocates IOBufferMemoryDescriptor, sets its tag and restores requested length"
+      "createIOBuffer": "slot 231: x0 controller, w1 options, x2 capacity; the factory rounds capacity to the controller alignment, allocates IOBufferMemoryDescriptor, sets its tag and restores requested length",
+      "primaryInterrupt": "slot 291: start takes interrupter 0's action from vtable +0x918 (0xfffffff009d33844); the function hands transfer events to the device at +0xd8 (0xfffffff009d3ead4), ignores the result and never reaches the completion pass",
+      "isochronousInterrupt": "slot 287: its log lines name it isochronousInterrupt (\"scavenge isochronous\"); interrupter 2's action (vtable +0x8f8). Clears bit 0 of +0xf40 and calls +0xb0 on every ring from +0xf68, linked at +0x10"
     },
     "layout": {
       "259": "hardwareException",
       "295": "createPort",
-      "231": "createIOBuffer"
+      "231": "createIOBuffer",
+      "287": "isochronousInterrupt",
+      "291": "primaryInterrupt"
     },
     "functions": {
       "switch_original_xhci_port_properties": {

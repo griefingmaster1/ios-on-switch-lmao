@@ -31,6 +31,8 @@
     "229": "createIOBuffer",
     "249": "hardwareException",
     "253": "copyMapper",
+    "266": "isochronousInterrupt",
+    "270": "primaryInterrupt",
     "273": "createPort",
     "289": "regRead16",
     "290": "regRead32",
@@ -40,7 +42,9 @@
   },
   "fields": {
     "ringBufferOptions": "0x494",
-    "clientBufferOptions": "0x498"
+    "clientBufferOptions": "0x498",
+    "isochronousEvents": "0xdf0",
+    "isochronousRings": "0xe28"
   },
   "addresses": {
     "gMetaClass": "0xfffffff007af5468",
@@ -155,11 +159,11 @@
     "opaque263": "0xfffffff005ec2734",
     "opaque264": "0xfffffff005ec27f0",
     "opaque265": "0xfffffff005ec5e54",
-    "opaque266": "0xfffffff005ec60f0",
+    "isochronousInterrupt": "0xfffffff005ec60f0",
     "opaque267": "0xfffffff005ec64dc",
     "opaque268": "0xfffffff005ec6500",
     "opaque269": "0xfffffff005ec6b48",
-    "opaque270": "0xfffffff005ec6b6c",
+    "primaryInterrupt": "0xfffffff005ec6b6c",
     "opaque271": "0xfffffff005ec7dc4",
     "opaque272": "0xfffffff005ec7e14",
     "opaque274": "0xfffffff005ecc7c0",
@@ -217,10 +221,14 @@
     "evidence": {
       "createPort": "createPorts (slot 246, 0xfffffff005ec81e4) calls slot 273 with x1 the protocol copy, x2 the port number (0xfffffff005ec8794); the function logs \"%s@%s: %s::%s: port %d USB 2.%x with %d speed IDs\" under the name createPort",
       "hardwareException": "slot 249: its log lines name it hardwareException (\"XHCI.USBCommand = 0x%08x\"), 21H461's exception code table as 24B119's (0x100 lost power)",
-      "createIOBuffer": "slot 229: x0 controller, w1 options, x2 capacity; the factory rounds capacity to the controller alignment, allocates IOBufferMemoryDescriptor, sets its tag and restores requested length"
+      "createIOBuffer": "slot 229: x0 controller, w1 options, x2 capacity; the factory rounds capacity to the controller alignment, allocates IOBufferMemoryDescriptor, sets its tag and restores requested length",
+      "primaryInterrupt": "slot 270: the shared-interrupt action (slot 248, 0xfffffff005ec5ca0) ends in it through vtable +0x870",
+      "isochronousInterrupt": "slot 266: the shared-interrupt action calls it through vtable +0x850. Clears bit 0 of +0xdf0 and calls +0xb0 on every ring from +0xe28 (0xfffffff005ec64a4), linked at +0x10"
     },
     "layout": {
-      "229": "createIOBuffer"
+      "229": "createIOBuffer",
+      "266": "isochronousInterrupt",
+      "270": "primaryInterrupt"
     }
   }
 }

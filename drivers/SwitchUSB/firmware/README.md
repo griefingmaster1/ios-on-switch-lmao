@@ -1,8 +1,7 @@
 # XUSB host controller firmware
 
 The falcon firmware of the Tegra X1's USB host controller, loaded by `XusbHost.cpp` (`Controller::loadFirmware`) and
-embedded by `../firmware.S`. The two Tegra X1 revisions need different images. T210B01's starts on a T210 and finds
-devices, but on a v1 no isochronous transfer (USB audio) completed with it.
+embedded by `../firmware.S`. NVIDIA ships a different image for each Tegra X1 revision.
 
 ## tegra210_xusb_firmware
 

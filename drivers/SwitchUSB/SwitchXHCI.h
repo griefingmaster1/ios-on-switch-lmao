@@ -125,6 +125,7 @@ public:
     void regWrite32(uint64_t base, uint32_t offset, uint32_t value) override;
     void regWrite64(uint64_t base, uint32_t offset, uint64_t value) override;
     IOService *createPort(void *protocol, uint32_t port, uint32_t protocolPort) override;
+    void primaryInterrupt(IOInterruptEventSource *source, int count) override;
 #if !XNU_12377_121_6
     IOBufferMemoryDescriptor *createIOBuffer(IOOptionBits options, uint64_t capacity) override;
 #endif

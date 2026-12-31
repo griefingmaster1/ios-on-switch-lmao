@@ -26,6 +26,7 @@ using xhost::gHost;
 
 namespace {
 constexpr uint32_t kUnclaimedLimit = 1000;  // mailbox interrupts in a row with no SMI to take: a line we cannot clear
+constexpr uint32_t kIsochronousCompletionDue = 1u << 0;  // isochronousEvents
 bool gRemoteWake;  // the PMC's sleepwalk holds pad 0 for this SC7 (switchxhci_sleep's thread only)
 }  // namespace
 
@@ -130,6 +131,17 @@ IOReturn SwitchXHCI::powerStateDidChangeTo(IOPMPowerFlags capabilities, unsigned
 // Primary interrupt context. INTID 72 with no SMI to acknowledge is ignored a few times (a spurious level); a line
 // that keeps firing with nothing to take would storm CPU0, so after kUnclaimedLimit in a row it goes to the action
 // (returning true masks the level source until then), which panics with the path.
+// The falcon has one interrupter, so isochronous transfer events arrive here, and Apple's handler only records them:
+// it leaves completing the requests to interrupter 2's interrupt, which never comes.
+void SwitchXHCI::primaryInterrupt(IOInterruptEventSource *source, int count)
+{
+    AppleUSBXHCI::primaryInterrupt(source, count);
+    if (!isochronousRings())
+        return;
+    orIsochronousEvents(kIsochronousCompletionDue);
+    isochronousInterrupt(source, count);
+}
+
 bool SwitchXHCI::mailboxFilter(OSObject *owner, IOFilterInterruptEventSource *)
 {
     auto *self = static_cast<SwitchXHCI *>(owner);

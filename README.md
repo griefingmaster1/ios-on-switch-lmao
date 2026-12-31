@@ -78,6 +78,7 @@ differently. [ERISTA.md](ERISTA.md) has the technical details and every boot arg
 - The Home Screen, widgets, App Library, touch and rotation
 - Graphics on the Switch's GPU
 - Wi-Fi, including from a cold boot
+- Auto-brightness
 - Sound from the speakers, wired headphones and Bluetooth headphones
 - Safari, with YouTube playback
 - Hardware video decoding up to 1080p
@@ -85,6 +86,7 @@ differently. [ERISTA.md](ERISTA.md) has the technical details and every boot arg
 - Sleep and wake, with `switch-sc7`
 - Memory at up to 2131 MHz, with `switch-emc-khz`. The stable limit depends on the console's memory chips.
 - Shut Down, which returns to hekate
+- Installing IPAs that have Siri support in both the app and its Apple Watch app
 
 ### Works with problems
 
@@ -107,10 +109,8 @@ The v1 has no built-in microphone. Headset microphones and docked video haven't 
 
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
-- USB-C headphones. They froze audio in the last test, and the USB firmware has been changed since.
+- USB-C headphones. In the last test nothing played while they were plugged in, and the cause has been fixed since.
 - Other USB accessories
-- Auto-brightness dimming when the room gets darker
-- Installing IPAs that have Siri support in both the app and its Apple Watch app
 - Dock video settings that match the v1 instead of the OLED
 - A fix for a crash in the Joy-Con driver
 

@@ -38,7 +38,10 @@ INTERFACE = {
         'stop': {'decl': 'void stop(IOService *provider) override', 'mangled': '__ZN4Base4stopEP9IOService'},
         'kick': {'decl': 'virtual void kick() = 0'},
     },
-    'fields': {'armed': {'type': 'bool', 'access': 'get set'}},
+    'fields': {
+        'armed': {'type': 'bool', 'access': 'get set'},
+        'pending': {'type': 'uint32_t', 'access': 'or'},
+    },
     'functions': {
         'switch_base_check': {'decl': 'void switch_base_check(Base *base)'},
         'helperReset': {'symbols': ['_ZN6Helper5resetEv']},
@@ -52,7 +55,7 @@ TABLE = {
     'slots': 171,
     'slide': '-0x1000',
     'layout': {'87': 'stop', '169': 'kick'},
-    'fields': {'armed': '0x90'},
+    'fields': {'armed': '0x90', 'pending': '0x94'},
     'addresses': {
         'gMetaClass': '0xfffffff007000000',
         'stop': '0xfffffff006000000',

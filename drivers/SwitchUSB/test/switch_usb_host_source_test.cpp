@@ -443,6 +443,19 @@ TEST(SwitchUsbHostSource, OneInterrupterAsTheFalconReportsIt)
     EXPECT_THAT(shadow27, Not(HasSubstr("shadow[")));
 }
 
+// Every transfer event lands on interrupter 0, whose Apple handler never completes isochronous requests: USB audio hung
+// every app that played sound until the override ran the completion pass after it.
+TEST(SwitchUsbHostSource, IsochronousRequestsCompleteOnTheOneInterrupter)
+{
+    const std::string body = Body(SourceText("../SwitchXHCIEvents.cpp"), "void SwitchXHCI::primaryInterrupt(");
+    EXPECT_LT(at(body, "AppleUSBXHCI::primaryInterrupt(source, count);"), at(body, "if (!isochronousRings())"));
+    EXPECT_LT(at(body, "if (!isochronousRings())"), at(body, "orIsochronousEvents(kIsochronousCompletionDue);"));
+    EXPECT_LT(at(body, "orIsochronousEvents(kIsochronousCompletionDue);"),
+              at(body, "isochronousInterrupt(source, count);"));
+    EXPECT_THAT(SourceText("../SwitchXHCI.h"),
+                HasSubstr("void primaryInterrupt(IOInterruptEventSource *source, int count) override;"));
+}
+
 // The USB-C port never presents as the donor iPad's Lightning port: the controller's provider carries no "port-type"
 // or "port-number", and the only pair SwitchXHCI writes is the USB-C port's (2, 1), the IOPort adt_edit.py publishes.
 TEST(SwitchUsbHostSource, OnlyTheUsbCPortIdentity)
@@ -709,7 +722,7 @@ TEST(SwitchUsbHostSource, PadctlLockDroppedAcrossDelaysAndSleep)
     EXPECT_LT(at(ss, "const SwitchPadctlLocked locked;"), at(ss, "IODelay(steps[i].delay_us);"));
 }
 
-// T210B01's falcon firmware boots on a T210 and enumerates devices, but no isochronous transfer completed there.
+// Each revision runs the falcon firmware NVIDIA ships for it.
 TEST(SwitchUsbHostSource, FirmwareFollowsTheSoc)
 {
     const std::string firmware = SourceText("../firmware.S");
