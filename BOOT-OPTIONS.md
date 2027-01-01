@@ -72,6 +72,7 @@ An overclock that is too high can crash the console, switch it off or damage fil
 |---|---|---|
 | `switch-cde` | Shows compressed frames directly | **Don't use.** It crashed at startup. A later fix is untested. |
 | `switch-gpu-vm-tlb` | Clears less of the GPU's address cache at a time | Starts, no clear benefit |
+| `switch-acm` | iOS 27: lets Photos, Passwords and apps learn that no passcode is set. May affect USB-C charging, headphones and accessories. | Untested |
 
 ## For developers
 

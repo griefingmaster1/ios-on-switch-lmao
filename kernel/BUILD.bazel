@@ -369,6 +369,7 @@ kernel_archive(
         "//drivers/NativeMobileDisplay:NativeLegacyDisplay",
         "//kits/qemu:QemuProbes",
         "//drivers/NativeKeyStoreEvents:NativeKeyStoreEvents",
+        "//drivers/NativeKeyStoreEvents:SwitchCredentialManager",
         "//kits/SwitchABI:IOHIDDeviceBindings",
         "//drivers/NativeMobileDisplay:NativeGOPPresenter",
         "//drivers/SwitchTouch:SwitchTouch",

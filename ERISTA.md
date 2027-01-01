@@ -121,6 +121,12 @@ others without saying why, then tried each again after every restart: 26 s of CP
 list of the apps it cannot translate, which starts over when switch-aotd itself changes, and logs the reason once; not
 booted yet.
 
+iOS asks a service called AppleCredentialManager for a context before it answers any passcode question, and nothing
+published one, so Photos, Passwords, ctkd and HW Test's crypto.local_authentication got "Authentication failure" in
+place of "no passcode is set". `switch-acm` publishes one on iOS 27. It hands out contexts and refuses every command that
+would check a credential. It is off by default because Apple's USB-C and USB host drivers look for the same service, and
+may turn accessories away once they find it. Not booted yet: test charging and USB-C headphones with it.
+
 Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped
 read-only, and the GPU writes into it. The ring is writable now, and a conversion that fails turns the path off and

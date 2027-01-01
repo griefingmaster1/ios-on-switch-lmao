@@ -28,6 +28,15 @@ host_test(
 )
 
 host_test(
+    name = "acm_contexts_test",
+    srcs = [
+        "acm_contexts_test.cpp",
+        "//drivers/NativeKeyStoreEvents:ACMContexts.h",
+    ],
+    data = ["//drivers/NativeKeyStoreEvents:SwitchCredentialManagerPublish.cpp"],
+)
+
+host_test(
     name = "platform_identity_test",
     srcs = [
         "platform_identity_test.cpp",

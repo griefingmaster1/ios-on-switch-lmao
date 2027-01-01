@@ -37,6 +37,16 @@ kernel_driver(
     late = ["NativeKeyStoreEvents.cpp"],
 )
 
+# AppleCredentialManager's contexts for LocalAuthentication (switch-acm, iOS 27), published from the board thread.
+kernel_driver(
+    name = "SwitchCredentialManager",
+    srcs = [
+        "SwitchCredentialManager.cpp",
+        "SwitchCredentialManagerPublish.cpp",
+    ],
+    late = ["SwitchCredentialManager.cpp"],
+)
+
 # AppleKeyStore stand-in's device key: RFC 3394 wrap under a key derived from the fuse chip ID; the Security Engine probe.
 kernel_driver(
     name = "AKSDeviceKey",
