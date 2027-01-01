@@ -112,6 +112,11 @@ iOS shuts down at once when the battery driver reports the critical level, and o
 Geekbench 7 pulled the pack to 3286 mV at 59 % and the console went back to hekate. The level now follows the gauge's
 averaged voltage, with 3100 mV as the floor for a single reading; not booted yet.
 
+The PMIC also cuts the power by itself when the battery falls to 2.8 V (hekate sets that cutoff). On 1 January a v1 went
+black playing video at 42%, and the next boot read `main battery low (MBLSD)` from NVERC. The cell sags about 0.12 ohm
+times the load: 3138 mV at 51% under Geekbench. `SwitchPowerBudget.h` now caps the CPU by charge and by the gauge's
+voltage alert, not booted yet.
+
 An access point can drop the console while it sleeps, and the firmware raises no event for that at the wake. Wi-Fi stayed
 "connected" with no traffic for two hours. The driver now asks the firmware for the access point after each wake and
 reports the link lost when it is gone, so iOS joins again; not booted yet.

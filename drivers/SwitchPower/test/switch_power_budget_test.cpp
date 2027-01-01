@@ -21,6 +21,7 @@ switch_power_budget_input coolHandheld()
         .game_mode = false,
         .low_power_mode = false,
         .fan_stalled = false,
+        .battery_tier = 0,
         .cpu_top_khz = 1785000,
     };
 }
@@ -42,6 +43,40 @@ TEST(SwitchPowerBudget, AnOverclockedTopHoldsOnlyWhileCool)
     in.low_power_mode = true;
     switch_power_budget_step(0, &in, &out);
     EXPECT_EQ(out.cpu_max_khz, SWITCH_BUDGET_CPU_LPM_KHZ);
+}
+
+TEST(SwitchPowerBudget, ABatteryThatSagsIsAskedForLess)
+{
+    EXPECT_EQ(switch_power_battery_tier(0, false, 90, 3830, 3850), 0u);
+    EXPECT_EQ(switch_power_battery_tier(0, false, 60, 3650, 3650), 1u);
+    EXPECT_EQ(switch_power_battery_tier(0, false, 30, 3650, 3650), 2u);
+    EXPECT_EQ(switch_power_battery_tier(2, true, 30, 3800, 3750), 0u);
+
+    EXPECT_EQ(switch_power_battery_tier(0, false, 89, 3400, 3550), 1u);
+    EXPECT_EQ(switch_power_battery_tier(1, false, 89, 3600, 3650), 1u) << "held until the average recovers";
+    EXPECT_EQ(switch_power_battery_tier(1, false, 89, 3250, 3400), 2u);
+    EXPECT_EQ(switch_power_battery_tier(1, false, 89, 3800, 3700), 0u);
+    EXPECT_EQ(switch_power_battery_tier(0, true, 20, 3390, 3500), 1u) << "a weak charger leaves the battery to sag";
+    EXPECT_EQ(switch_power_battery_tier(0, false, 90, 0, 0), 0u) << "no reading yet";
+
+    EXPECT_EQ(switch_power_battery_valrt(0, 3800), 0xff00u | 170u);
+    EXPECT_EQ(switch_power_battery_valrt(0, 3440), 0xff00u);
+    EXPECT_EQ(switch_power_battery_valrt(1, 3390), 0xff00u | 162u);
+    EXPECT_EQ(switch_power_battery_valrt(2, 3390), 0xff00u);
+
+    switch_power_budget_input in = coolHandheld();
+    in.cpu_top_khz = 1989000;
+    in.docked = true;
+    switch_power_budget out = {};
+    in.battery_tier = 1;
+    switch_power_budget_step(0, &in, &out);
+    EXPECT_EQ(out.cpu_max_khz, 1581000u);
+    EXPECT_EQ(out.gpu_max_khz, SWITCH_BUDGET_GPU_STOCK_KHZ);
+    in.battery_tier = 2;
+    switch_power_budget_step(0, &in, &out);
+    EXPECT_EQ(out.cpu_max_khz, 1224000u);
+    EXPECT_EQ(out.gpu_max_khz, 460800u);
+    EXPECT_FALSE(out.gpu_boost_allowed);
 }
 
 TEST(SwitchPowerBudget, StockHandheldAllowsFullStockGpuAndCpuAt1785)

@@ -28,6 +28,7 @@
 #include "../SwitchPower/SwitchEMC.h"
 #include "../SwitchPower/SwitchEMCGovernor.h"
 #include "../SwitchPower/SwitchPower.h"
+#include "../SwitchPower/SwitchPowerBudget.h"
 #include "../../kits/SwitchTime/SwitchTime.h"
 #include "../SwitchPower/SwitchSensors.h"
 #include "../SwitchSuspend/SwitchWake.h"
@@ -552,6 +553,17 @@ void decodeReading(const uint8_t gaugeBuf[kGaugeReads][2], Reading *r)
 static int gBatteryAvgMa = INT32_MIN;
 static bool gBatteryExternal;
 static bool gPowerIn;
+static uint8_t gPowerTier;
+
+static void publishPower(bool powerIn, const Reading &r)
+{
+    const uint8_t old = __atomic_load_n(&gPowerTier, __ATOMIC_RELAXED);
+    const uint8_t tier = switch_power_battery_tier(old, powerIn, r.percent, r.millivolts, r.avgMillivolts);
+    __atomic_store_n(&gPowerTier, tier, __ATOMIC_RELEASE);
+    if (__atomic_exchange_n(&gPowerIn, powerIn, __ATOMIC_RELEASE) != powerIn || tier != old)
+        switch_thermal_dock_changed();
+}
+
 static bool gWakeCriticalPending;
 
 extern "C" bool native_aks_device_digest(const char *label, uint8_t out[32]);
@@ -1701,8 +1713,7 @@ void SwitchBattery::publishRampUpdate()
     const bool charging = r.charging && !inflowOff;
     const bool powerIn = r.external && !inflowOff;
     setExternalConnected(powerIn);
-    if (__atomic_exchange_n(&gPowerIn, powerIn, __ATOMIC_RELEASE) != powerIn)
-        switch_thermal_dock_changed();
+    publishPower(powerIn, r);
     setExternalChargeCapable(powerIn);
     setIsCharging(charging);
     const bool rawExternal =
@@ -1735,9 +1746,7 @@ void SwitchBattery::publishRefresh()
     const bool charging = r.charging && !inflowOff;
     setBatteryInstalled(true);
     setExternalConnected(r.external && !inflowOff);
-    const bool powerIn = r.external && !inflowOff;
-    if (__atomic_exchange_n(&gPowerIn, powerIn, __ATOMIC_RELEASE) != powerIn)
-        switch_thermal_dock_changed();
+    publishPower(r.external && !inflowOff, r);
     setExternalChargeCapable(r.external && !inflowOff);
     setIsCharging(charging);
     setAtCriticalLevel(charge::batteryCritical(r.external, r.percent, r.millivolts, r.avgMillivolts));
@@ -1817,7 +1826,7 @@ void SwitchBattery::startArmGauge()
     const unsigned pct = curReading.rawPercent;
     resetSteps();
     queueGaugeWrite(SAlrtTh, static_cast<uint16_t>((pct + 1) << 8 | (pct > 1 ? pct - 1 : 0)));
-    queueGaugeWrite(VAlrtTh, 0xff00);
+    queueGaugeWrite(VAlrtTh, switch_power_battery_valrt(switch_battery_power_tier(), curReading.millivolts));
     queueGaugeWrite(TAlrtTh, window);
     I2cStep alertsOn = {};
     alertsOn.kind = StepKind::GaugeAlertsOn;
@@ -2775,6 +2784,11 @@ extern "C" int switch_battery_avg_ma(bool *external)
 extern "C" bool switch_battery_power_in(void)
 {
     return __atomic_load_n(&gPowerIn, __ATOMIC_ACQUIRE);
+}
+
+extern "C" uint8_t switch_battery_power_tier(void)
+{
+    return __atomic_load_n(&gPowerTier, __ATOMIC_ACQUIRE);
 }
 
 extern "C" bool switch_battery_wake_critical(void)

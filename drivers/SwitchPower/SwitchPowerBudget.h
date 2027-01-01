@@ -19,6 +19,39 @@ extern "C" {
 
 #define SWITCH_BUDGET_TIER_MAX 3u
 
+// What the battery can feed without the cell falling to the MAX77620's 2.8 V low-battery cutoff, which takes the power
+// away with no warning. A v1's pack read 3138 mV at 51 % under a four-core benchmark at 1989 MHz and was cut off at 42 %
+// and 45 %. Tier 1 caps the CPU at 1581 MHz (1131 mV, two thirds of 1989's power), tier 2 at 1224 MHz (under half) and
+// the GPU at 460.8 MHz. Charge sets the tier ahead of the load, as the cutoff comes faster than any reading; a low
+// reading raises it, charger or not, and holds it until the average recovers.
+#define SWITCH_BATTERY_TIER_MAX     2u
+#define SWITCH_BATTERY_RECOVERED_MV 3700u
+
+static inline uint32_t switch_power_battery_low_mv(uint8_t tier)
+{
+    return tier == 0 ? 3400u : tier == 1 ? 3250u : 0u;
+}
+
+static inline uint8_t switch_power_battery_tier(uint8_t prev, bool power_in, uint32_t percent, uint32_t mv,
+                                                uint32_t avg_mv)
+{
+    uint8_t tier = prev <= SWITCH_BATTERY_TIER_MAX ? prev : SWITCH_BATTERY_TIER_MAX;
+    if (avg_mv >= SWITCH_BATTERY_RECOVERED_MV)
+        tier = 0;
+    if (mv && tier < SWITCH_BATTERY_TIER_MAX && mv <= switch_power_battery_low_mv(tier))
+        ++tier;
+    const uint8_t charge = power_in || percent > 60 ? 0 : percent > 30 ? 1 : 2;
+    return tier > charge ? tier : charge;
+}
+
+// The MAX17050's VALRT_Th (20 mV steps, maximum off): an alert at the reading that raises the tier, none while the cell
+// is already there.
+static inline uint16_t switch_power_battery_valrt(uint8_t tier, uint32_t mv)
+{
+    const uint32_t low = switch_power_battery_low_mv(tier);
+    return (uint16_t)(0xff00u | (low && mv > low + 40u ? low / 20u : 0u));
+}
+
 struct switch_power_budget_input {
     int32_t soc_mc;
     int32_t pcb_mc;
@@ -29,6 +62,7 @@ struct switch_power_budget_input {
     bool game_mode;
     bool low_power_mode;
     bool fan_stalled;
+    uint8_t battery_tier;  // switch_power_battery_tier
     uint32_t cpu_top_khz;  // the rate tier 0 allows (SwitchCpuTop.h), never below stock
 };
 
@@ -89,6 +123,17 @@ static inline void switch_power_budget_step(uint8_t prev_tier, const struct swit
                in->gpu_mc < 72000 && in->skin_mc < in->skin_limit_mc - 2000) {
         gpu = SWITCH_BUDGET_GPU_BOOST_KHZ;
         boost = true;
+    }
+
+    if (in->battery_tier) {
+        const uint32_t batteryCpu = in->battery_tier == 1 ? 1581000u : 1224000u;
+        if (cpu > batteryCpu)
+            cpu = batteryCpu;
+        if (in->battery_tier > 1) {
+            if (gpu > 460800u)
+                gpu = 460800u;
+            boost = false;
+        }
     }
 
     if (in->low_power_mode) {

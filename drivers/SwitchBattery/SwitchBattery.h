@@ -42,6 +42,8 @@ int switch_battery_avg_ma(bool *external);
 // External power comes in as of the last reading: not our boost's, its input not off (Hi-Z, powerd's DisableInflow).
 // A change calls switch_thermal_dock_changed. Any context.
 bool switch_battery_power_in(void);
+// SwitchPowerBudget.h's battery tier as of the last reading. A change calls switch_thermal_dock_changed. Any context.
+uint8_t switch_battery_power_tier(void);
 
 // The battery temperature (MAX17050 TEMP, the pack's thermistor) in m C and when it was read (mach absolute time), for
 // thermalmonitord's battery sensors (drivers/SwitchPower/SwitchSensors.cpp). Kept current by the gauge's temperature

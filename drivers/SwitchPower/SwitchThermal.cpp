@@ -1638,6 +1638,11 @@ void SwitchThermal::applyBudget(int soc, int pcb, int estimate)
         .game_mode = switch_perf_game_mode(),
         .low_power_mode = switch_perf_low_power_mode(),
         .fan_stalled = fanStalled,
+#if SWITCH_BOARD_ICOSA
+        .battery_tier = switch_battery_power_tier(),
+#else
+        .battery_tier = 0,
+#endif
         .cpu_top_khz = static_cast<uint32_t>(dfllTopHz / 1000),
     };
     switch_power_budget budget = {};
