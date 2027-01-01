@@ -72,9 +72,11 @@ from you. I work on this in my free time around a job and everything else, so a 
 
 <br />
 
-<img src="docs/assets/switch-ios.jpg" alt="A Switch OLED showing the iPadOS Home Screen" width="720">
+<img src=".github/switch-v1-home.jpg" alt="An original Switch showing the iPadOS Home Screen" width="720">
 
-*The photo shows the original project on a Switch OLED.*
+<img src=".github/switch-v1-geekbench.jpg" alt="An original Switch with Settings and Geekbench 7 side by side" width="720">
+
+*An original Switch (v1) running iPadOS 27.2.*
 
 iPadOS running directly on the Switch. The kernel is Apple's XNU, built from the source published by Apple, with drivers
 for the Switch's hardware. Everything else is generated from the iPadOS IPSW downloaded during the installation process.
@@ -136,7 +138,8 @@ The v1 has no built-in microphone. Headset microphones and docked video haven't 
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
 - Wi-Fi reconnecting by itself when the router dropped the console during a long sleep
-- `switch-acm`, which lets Photos, Passwords and other apps see that no passcode is set
+- `switch-acm`, which lets Photos, Passwords and other apps see that no passcode is set. Charging and USB-C headphones
+  work with it on.
 - The CPU at 2091 MHz
 - Other USB accessories
 - Dock video settings that match the v1 instead of the OLED
@@ -213,6 +216,7 @@ The project's own code is licensed under GPL-2.0-only (see [LICENSE](LICENSE)). 
 Questions, problems and ideas about the v1 are welcome here:
 
 - [Open an issue](https://github.com/griefingmaster1/ios-on-switch-lmao/issues) on GitHub
+- Message **griefyboi** on Discord
 - [Open a pull request](https://github.com/griefingmaster1/ios-on-switch-lmao/pulls) if you have a fix
 
 Please don't contact Bruno or Justin for help with this version. Don't attach logs to a public issue, because they

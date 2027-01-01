@@ -73,7 +73,7 @@ console, switch it off, damage files on the card or damage the hardware.
 |---|---|---|
 | `switch-cde` | Shows compressed frames directly | **Don't use.** It crashed at startup. A later fix is untested. |
 | `switch-gpu-vm-tlb` | Clears less of the GPU's address cache at a time | Starts, no clear benefit |
-| `switch-acm` | iOS 27: lets Photos, Passwords and apps learn that no passcode is set. May affect USB-C charging, headphones and accessories. | Untested |
+| `switch-acm` | iOS 27: lets Photos, Passwords and apps learn that no passcode is set. May affect other USB-C accessories. | Tested once. Charging and USB-C headphones worked. |
 
 ## For developers
 
