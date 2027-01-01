@@ -108,6 +108,14 @@ On iOS 27 a rail Joy-Con becomes a game controller when used and stops being one
 touching the screen did that five times in ten minutes, starting gamecontrollerd each time. Within 1.5 s of a touch an
 input now has to last 250 ms; not booted yet.
 
+iOS shuts down at once when the battery driver reports the critical level, and one reading at 3300 mV or less reported it.
+Geekbench 7 pulled the pack to 3286 mV at 59 % and the console went back to hekate. The level now follows the gauge's
+averaged voltage, with 3100 mV as the floor for a single reading; not booted yet.
+
+An access point can drop the console while it sleeps, and the firmware raises no event for that at the wake. Wi-Fi stayed
+"connected" with no traffic for two hours. The driver now asks the firmware for the access point after each wake and
+reports the link lost when it is gone, so iOS joins again; not booted yet.
+
 Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped
 read-only, and the GPU writes into it. The ring is writable now, and a conversion that fails turns the path off and
