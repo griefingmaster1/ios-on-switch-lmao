@@ -138,8 +138,8 @@ The v1 has no built-in microphone. Headset microphones and docked video haven't 
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
 - Wi-Fi reconnecting by itself when the router dropped the console during a long sleep
-- `switch-acm`, which lets Photos, Passwords and other apps see that no passcode is set. Charging and USB-C headphones
-  work with it on.
+- `switch-acm`, which lets Photos, Passwords and other apps see that no passcode is set. Charging, USB-C headphones
+  and Photos work with it on. The Unlock button in Passwords still does nothing.
 - The CPU at 2091 MHz
 - Other USB accessories
 - Dock video settings that match the v1 instead of the OLED
