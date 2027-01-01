@@ -38,10 +38,10 @@ This erases any iOS already on the card.
    least 35 GB for the normal partition. It has to be Android: the installer can't use the layout hekate makes for Linux
    alone. Don't install Android onto it.
 
-2. Download the source. The v1 work is on this branch, not on `main`:
+2. Download the source:
 
    ```bash
-   cd ~/Downloads && git clone -b claude/compassionate-wozniak-7f7kxp https://github.com/griefingmaster1/ios-on-switch-lmao.git
+   cd ~/Downloads && git clone https://github.com/griefingmaster1/ios-on-switch-lmao.git
    ```
 
    ```bash

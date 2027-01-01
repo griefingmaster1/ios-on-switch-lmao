@@ -103,7 +103,7 @@ lists every boot option, and [ERISTA.md](ERISTA.md) has the technical details.
 
 - The Home Screen, widgets, App Library, touch and rotation
 - Graphics on the Switch's GPU
-- Wi-Fi, including from a cold boot
+- Wi-Fi, including from a cold boot and after a long sleep
 - Auto-brightness
 - Sound from the speakers, the headphone jack, USB-C headphones and Bluetooth headphones
 - Safari, with YouTube playback
@@ -114,6 +114,8 @@ lists every boot option, and [ERISTA.md](ERISTA.md) has the technical details.
 - Memory at up to 2131 MHz, with `switch-emc-khz`. The stable limit depends on the console's memory chips.
 - The CPU at up to 1989 MHz, with `switch-cpu-khz`. Geekbench 7 finished with 275 single-core and 827 multi-core on
   battery.
+- Playing video on battery down to 30%. The CPU slows down at 60% and again at 30%, because a low battery used to cut
+  the power under load.
 - Shut Down, which returns to hekate
 - Installing IPAs that have Siri support in both the app and its Apple Watch app
 
@@ -137,9 +139,6 @@ The v1 has no built-in microphone. Headset microphones and docked video haven't 
 
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
-- The CPU slowing down as the battery runs low, so a weak battery does not cut the power under load. YouTube has played
-  down to 34% without a shutdown.
-- Wi-Fi reconnecting by itself when the router dropped the console during a long sleep
 - `switch-acm`, which lets Photos, Passwords and other apps see that no passcode is set. Charging, USB-C headphones
   and Photos work with it on. The Unlock button in Passwords still does nothing.
 - The CPU at 2091 MHz

@@ -115,11 +115,13 @@ averaged voltage, with 3100 mV as the floor for a single reading; not booted yet
 The PMIC also cuts the power by itself when the battery falls to 2.8 V (hekate sets that cutoff). On 1 January a v1 went
 black playing video at 42%, and the next boot read `main battery low (MBLSD)` from NVERC. The cell sags about 0.12 ohm
 times the load: 3138 mV at 51% under Geekbench. `SwitchPowerBudget.h` now caps the CPU by charge and by the gauge's
-voltage alert; YouTube then played down to 34% without a cut.
+voltage alert; the same v1 then ran from 48% to 30% without a cut.
 
 An access point can drop the console while it sleeps, and the firmware raises no event for that at the wake. Wi-Fi stayed
 "connected" with no traffic for two hours. The driver now asks the firmware for the access point after each wake and
-reports the link lost when it is gone, so iOS joins again; not booted yet.
+reports the link lost when it is gone, so iOS joins again. The firmware can also come back hearing no network at all, so
+the driver then takes the radio down and up. On 1 January a v1 whose joins had failed with status 3 found the network
+after that restart and was back on it 2 s into the next wake.
 
 switch-aotd saves an app's translated code so the next start can skip the work. It saved one app and gave up on the
 others without saying why, then tried each again after every restart: 26 s of CPU and 196 MB in one boot. It now keeps a
