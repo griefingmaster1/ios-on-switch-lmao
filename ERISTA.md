@@ -127,6 +127,8 @@ place of "no passcode is set". `switch-acm` publishes one on iOS 27. It hands ou
 would check a credential. It is off by default because Apple's USB-C and USB host drivers look for the same service, and
 may turn accessories away once they find it. On a v1, charging, USB-C headphones and Photos worked with it on 1
 January. Passwords opens, but its Unlock button does nothing.
+Passwords' Unlock fails on two of the refused commands (hardware log, 24B119): coreauthd's context pool query, without
+which every new context evicts the one before, and the verify (0x03) of DeviceOwnerAuthentication.
 
 Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped

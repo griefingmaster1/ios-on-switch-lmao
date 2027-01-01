@@ -1032,6 +1032,34 @@ void SwitchWLAN::startPowerAsync(bool on)
     });
 }
 
+// After a wake without its access point the BCM4356 hears nothing: every scan ends empty and every join finds no such
+// network until the radio goes down and up. The request stands until the pause is granted, so a sleep in between keeps it.
+void SwitchWLAN::startRadioCycleAsync()
+{
+    powerInProgress_ = true;
+    enterStationPause([](SwitchWLAN *s, int err) {
+        s->radioCycleRequested_ = false;
+        if (s->scanStationHeld_) {
+            s->abortScanAsync(false);
+            s->finishScan();
+        }
+        switch_wlan_a3_radio_power(false);
+        if (!err)
+            s->leaveStationPause();
+        else
+            s->resetStationPause();
+        s->cmdIntAsync(WLC_DOWN, 1);
+        s->cmdIntAsync(
+            WLC_UP, 1, [](SwitchWLAN *w, bool ok, int16_t, const uint8_t *, size_t, uint64_t, uint64_t, void *) {
+                if (ok)
+                    switch_wlan_a3_radio_power(true);
+                IOLog("SwitchWLAN: radio restarted after a wake without its access point%s\n", ok ? "" : ": refused");
+                w->powerInProgress_ = false;
+                w->triggerDispatch();
+            });
+    });
+}
+
 void SwitchWLAN::linkDown(const FwEvent &e)
 {
     const char *what = linkDownCause(e.type);
@@ -1074,6 +1102,8 @@ void SwitchWLAN::confirmAssociationAsync()
                    FwEvent e = {};
                    e.type = E_LINK;
                    s->linkDown(e);
+                   s->radioCycleRequested_ = true;
+                   s->triggerDispatch();
                });
 }
 

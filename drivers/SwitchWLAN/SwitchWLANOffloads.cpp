@@ -1646,6 +1646,15 @@ void SwitchWLAN::cancelStationOpsForSleep()
     if (a3PausePending_) {
         a3PausePending_ = false;
         a3PauseCb_ = nullptr;
+        // The callback that would have ended these is gone: ask for them again at the wake.
+        if (powerInProgress_) {
+            powerInProgress_ = false;
+            powerRequested_ |= !radioCycleRequested_;
+        }
+        if (leaveInProgress_) {
+            leaveInProgress_ = false;
+            leaveRequested_ = true;
+        }
     }
 }
 
@@ -2131,6 +2140,7 @@ void SwitchWLAN::resumeWowFinishIovars()
                             });
                         });
                 }
+                s->radioCycleRequested_ = s->status_.state != SWLAN_STA_UP;
                 s->coexModeAsync();
             }
             s->wowArmed_ = false;

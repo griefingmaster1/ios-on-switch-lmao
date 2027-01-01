@@ -493,6 +493,7 @@ public:
     void teardownLinkLocked(bool clearOffloads, bool sendDisassoc);
     void startLeaveAsync();
     void startPowerAsync(bool on);
+    void startRadioCycleAsync();
     void clearSecuritySessionAsync();
     void clearPmksaAsync();
     void linkDown(const FwEvent &e);
@@ -623,7 +624,7 @@ public:
 
     // Station requests & state.
     bool scanRequested_ = false, joinRequested_ = false, leaveRequested_ = false, powerRequested_ = false;
-    bool clearPmksaRequested_ = false, macRequested_ = false;
+    bool clearPmksaRequested_ = false, macRequested_ = false, radioCycleRequested_ = false;
     bool leaveInProgress_ = false, powerInProgress_ = false, macOpStandalone_ = false;
     bool pendingPowerOn_ = true;
     uint8_t requestedMac_[6] = {};

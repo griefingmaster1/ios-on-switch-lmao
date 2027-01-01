@@ -1504,6 +1504,7 @@ void SwitchWLAN::lost(const char *why)
     macOpStandalone_ = false;
     leaveInProgress_ = false;
     powerInProgress_ = false;
+    radioCycleRequested_ = false;
 
     if (wasUp && events_ && events_->link_lost)
         events_->link_lost(-1);
@@ -1616,6 +1617,10 @@ void SwitchWLAN::dispatch()
     }
     if (!powerOn_)
         return;
+    if (radioCycleRequested_) {
+        startRadioCycleAsync();
+        return;
+    }
     if (leaveRequested_) {
         leaveRequested_ = false;
         startLeaveAsync();
