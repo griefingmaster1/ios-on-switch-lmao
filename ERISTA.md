@@ -116,6 +116,11 @@ An access point can drop the console while it sleeps, and the firmware raises no
 "connected" with no traffic for two hours. The driver now asks the firmware for the access point after each wake and
 reports the link lost when it is gone, so iOS joins again; not booted yet.
 
+switch-aotd saves an app's translated code so the next start can skip the work. It saved one app and gave up on the
+others without saying why, then tried each again after every restart: 26 s of CPU and 196 MB in one boot. It now keeps a
+list of the apps it cannot translate, which starts over when switch-aotd itself changes, and logs the reason once; not
+booted yet.
+
 Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped
 read-only, and the GPU writes into it. The ring is writable now, and a conversion that fails turns the path off and

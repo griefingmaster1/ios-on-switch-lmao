@@ -194,3 +194,23 @@ int switch_aot_index_save(const struct switch_aot_index *idx, const char *path)
     }
     return 0;
 }
+
+bool switch_aot_refused_has(const struct switch_aot_index *refused, const uint8_t cdhash[SWITCH_AOT_CDHASH_LEN])
+{
+    return index_find(refused, cdhash) >= 0;
+}
+
+bool switch_aot_refused_add(struct switch_aot_index *refused, const uint8_t cdhash[SWITCH_AOT_CDHASH_LEN])
+{
+    return switch_aot_index_upsert(refused, cdhash, 1, 1, 0);
+}
+
+void switch_aot_refused_load(struct switch_aot_index *refused, const char *path,
+                             const uint8_t translator[SWITCH_AOT_CDHASH_LEN])
+{
+    (void)switch_aot_index_load(refused, path);
+    if (!switch_aot_refused_has(refused, translator)) {
+        switch_aot_index_init(refused);
+        (void)switch_aot_refused_add(refused, translator);
+    }
+}

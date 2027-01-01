@@ -37,6 +37,28 @@ TEST(SwitchAotIndex, HexRoundTrip)
     EXPECT_FALSE(switch_aot_parse_cdhash_hex(hex, parsed));
 }
 
+TEST(SwitchAotIndex, RefusalsLastUntilTheTranslatorChanges)
+{
+    const std::string path = std::string(testing::TempDir()) + "/aot_refused_test.idx";
+    std::remove(path.c_str());
+    const auto old_translator = MakeHash(1);
+    const auto new_translator = MakeHash(2);
+    const auto app = MakeHash(3);
+
+    struct switch_aot_index refused;
+    switch_aot_refused_load(&refused, path.c_str(), old_translator.data());
+    EXPECT_FALSE(switch_aot_refused_has(&refused, app.data()));
+    EXPECT_TRUE(switch_aot_refused_add(&refused, app.data()));
+    EXPECT_EQ(switch_aot_index_save(&refused, path.c_str()), 0);
+
+    switch_aot_refused_load(&refused, path.c_str(), old_translator.data());
+    EXPECT_TRUE(switch_aot_refused_has(&refused, app.data()));
+    switch_aot_refused_load(&refused, path.c_str(), new_translator.data());
+    EXPECT_FALSE(switch_aot_refused_has(&refused, app.data()));
+    EXPECT_TRUE(switch_aot_refused_has(&refused, new_translator.data()));
+    std::remove(path.c_str());
+}
+
 TEST(SwitchAotIndex, PersistenceAndLruEviction)
 {
     struct switch_aot_index idx;

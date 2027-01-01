@@ -27,6 +27,7 @@ enum a64x_pt_status {
 struct a64x_pt_result {
     enum a64x_pt_status status;
     char why[128];
+    bool out_of_memory; /* with A64X_PT_FALLBACK: a later attempt may succeed */
     struct a64x_stats stats; /* rewrite1 by class; stubs = sites placed; left = words not translated (A13+) */
     uint64_t sites, inline_sites, shared_sites, shared_copies, stub_words, spill_sites;
     uint64_t dead_checks, hole_words, tail_words, island_words, changed;

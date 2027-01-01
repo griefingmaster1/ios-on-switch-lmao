@@ -1463,6 +1463,7 @@ static int pretranslate_impl(const struct a64x_macho *m, uint8_t *out, const str
         rc = translate(&p, map_flags, false, r->why, sizeof(r->why));
     }
     if (rc) {
+        r->out_of_memory = p.oom || !p.walk_buf || !p.entries;
         free_pt(&p);
         memcpy(out, m->base, m->size);
         if (nedits)

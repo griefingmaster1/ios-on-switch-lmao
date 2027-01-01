@@ -30,12 +30,17 @@
 _Static_assert(CPU_STATE_MAX == SWITCH_AOT_CPU_STATE_COUNT, "CPU_STATE_MAX mismatch");
 _Static_assert(CPU_STATE_IDLE == SWITCH_AOT_CPU_STATE_IDLE, "CPU_STATE_IDLE mismatch");
 
-#define AOT_ROOT_DIR    "/private/var/Switch"
-#define AOT_CACHE_DIR   "/private/var/Switch/aot-cache"
-#define AOT_INDEX_PATH  "/private/var/Switch/aot-cache/.index"
-#define AOT_DISK_CAP    (512ull * 1024ull * 1024ull)
-#define AOT_MAX_FILE_SZ (256ull * 1024ull * 1024ull)
-#define AOT_WRITE_CHUNK (256u * 1024u)
+#define AOT_ROOT_DIR     "/private/var/Switch"
+#define AOT_CACHE_DIR    "/private/var/Switch/aot-cache"
+#define AOT_INDEX_PATH   "/private/var/Switch/aot-cache/.index"
+#define AOT_REFUSED_PATH "/private/var/Switch/aot-cache/.refused"
+#define AOT_DISK_CAP     (512ull * 1024ull * 1024ull)
+#define AOT_MAX_FILE_SZ  (256ull * 1024ull * 1024ull)
+#define AOT_WRITE_CHUNK  (256u * 1024u)
+
+// <sys/codesign.h> is private.
+#define CS_OPS_CDHASH 5
+extern int csops(pid_t pid, unsigned int ops, void *useraddr, size_t usersize);
 
 static volatile sig_atomic_t g_stop;
 
@@ -300,12 +305,19 @@ static size_t bootstrap_index(struct switch_aot_index *idx)
     return registered;
 }
 
-static void process_miss(struct switch_aot_index *idx, const struct a64x_aot_miss *miss, os_log_t log)
+enum miss_outcome {
+    MISS_DONE,
+    MISS_RETRY_LATER,
+    MISS_REFUSED
+};
+
+static enum miss_outcome process_miss(struct switch_aot_index *idx, const struct a64x_aot_miss *miss, os_log_t log)
 {
+    enum miss_outcome outcome = MISS_RETRY_LATER;
     size_t file_sz = 0;
     uint8_t *file_buf = map_binary_file(miss->path, &file_sz);
     if (file_buf == NULL) {
-        return;
+        return outcome;
     }
 
     uint8_t *out_buf = MAP_FAILED;
@@ -328,6 +340,7 @@ static void process_miss(struct switch_aot_index *idx, const struct a64x_aot_mis
     char err[256] = {0};
     if (a64x_macho_parse(file_buf + miss->slice_off, (size_t)slice_size, &m, err, sizeof(err)) != 0 ||
         m.exec_filesize == 0 || m.exec_fileoff + m.exec_filesize > m.size) {
+        outcome = MISS_REFUSED;
         goto out;
     }
 
@@ -337,13 +350,21 @@ static void process_miss(struct switch_aot_index *idx, const struct a64x_aot_mis
         goto out;
     }
     struct a64x_pt_result res;
-    if (a64x_pretranslate_aot(&m, out_buf, &res, err, sizeof(err)) != 0 || res.status != A64X_PT_TRANSLATED) {
+    if (a64x_pretranslate_aot(&m, out_buf, &res, err, sizeof(err)) != 0) {
+        goto out;
+    }
+    if (res.status != A64X_PT_TRANSLATED) {
+        if (!res.out_of_memory) {
+            outcome = MISS_REFUSED;
+            os_log_error(log, "%{public}s stays translated at load: %{public}s", miss->path, res.why);
+        }
         goto out;
     }
 
     struct a64x_pt_check chk;
     if (a64x_pt_verify_aot(&m, out_buf, &chk, err, sizeof(err)) < 0) {
         os_log_error(log, "verify failed for %{public}s: %{public}s", miss->path, err);
+        outcome = strstr(err, "out of memory") == NULL ? MISS_REFUSED : MISS_RETRY_LATER;
         goto out;
     }
 
@@ -355,6 +376,7 @@ static void process_miss(struct switch_aot_index *idx, const struct a64x_aot_mis
             (void)switch_aot_index_upsert(idx, miss->orig_cdhash, file_id, m.exec_filesize, (uint64_t)time(NULL));
             enforce_disk_cap(idx);
             (void)switch_aot_index_save(idx, AOT_INDEX_PATH);
+            outcome = MISS_DONE;
         } else {
             unlink(dst_path);
         }
@@ -365,6 +387,7 @@ out:
         munmap(out_buf, m.size);
     }
     munmap(file_buf, file_sz);
+    return outcome;
 }
 
 int main(void)
@@ -388,8 +411,14 @@ int main(void)
     }
 
     struct switch_aot_index *idx = calloc(1, sizeof(*idx));
-    if (idx == NULL) {
+    struct switch_aot_index *refused = calloc(1, sizeof(*refused));
+    if (idx == NULL || refused == NULL) {
         return 1;
+    }
+    uint8_t translator[SWITCH_AOT_CDHASH_LEN];
+    bool remember = csops(getpid(), CS_OPS_CDHASH, translator, sizeof(translator)) == 0;
+    if (remember) {
+        switch_aot_refused_load(refused, AOT_REFUSED_PATH, translator);
     }
     size_t primed = bootstrap_index(idx);
     os_log(log, "ready: primed %zu cached AOT images (%llu bytes)", primed, (unsigned long long)idx->total_bytes);
@@ -413,11 +442,14 @@ int main(void)
         }
         uint64_t wait_end_ms = now_uptime_ms();
         uint64_t dequeue_wait_ms = wait_end_ms >= wait_start_ms ? wait_end_ms - wait_start_ms : 0;
-        if (sz == sizeof(miss)) {
+        if (sz == sizeof(miss) && !switch_aot_refused_has(refused, miss.orig_cdhash)) {
             if (!wait_for_quiet_window(host, &policy, dequeue_wait_ms)) {
                 break;
             }
-            process_miss(idx, &miss, log);
+            if (process_miss(idx, &miss, log) == MISS_REFUSED && remember &&
+                switch_aot_refused_add(refused, miss.orig_cdhash)) {
+                (void)switch_aot_index_save(refused, AOT_REFUSED_PATH);
+            }
             (void)malloc_zone_pressure_relief(NULL, 0);
         }
     }
@@ -425,6 +457,7 @@ int main(void)
     if (host != MACH_PORT_NULL) {
         mach_port_deallocate(mach_task_self(), host);
     }
+    free(refused);
     free(idx);
     return 0;
 }

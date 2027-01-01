@@ -115,9 +115,10 @@ TEST(SwitchAotDaemonSource, BackgroundPriorityQuietWindowAndZeroCopyGuards)
     EXPECT_FALSE(main_body.has("setpriority(PRIO_DARWIN_BG,"));
     EXPECT_TRUE(main_body.has("setpriority(PRIO_PROCESS, 0, PRIO_MAX)"));
     EXPECT_TRUE(main_body.before("wait_for_quiet_window(", "process_miss("));
+    EXPECT_TRUE(main_body.before("switch_aot_refused_has(", "wait_for_quiet_window("));
     EXPECT_TRUE(main_body.before("process_miss(", "malloc_zone_pressure_relief("));
 
-    const auto miss_body = switch_ios::test::Block(aotd, "static void process_miss(");
+    const auto miss_body = switch_ios::test::Block(aotd, "static enum miss_outcome process_miss(");
     EXPECT_TRUE(miss_body.has("map_binary_file("));
     EXPECT_TRUE(miss_body.has("MAP_PRIVATE | MAP_ANON"));
     EXPECT_FALSE(miss_body.has("malloc("));
