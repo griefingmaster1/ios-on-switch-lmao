@@ -243,7 +243,7 @@ public:
     std::map<std::string, std::string> strings;
     OSDictionary adapter;
     std::map<std::string, OSDictionary> dicts;  // every dictionary property by key (AdapterDetails, ChargerData)
-    bool charging = false, external = false;
+    bool charging = false, external = false, critical = false;
     unsigned capacity = 0, updates = 0;
 
     bool start(IOService *) override
@@ -267,8 +267,10 @@ public:
         charging = v;
     }
 
-    void setAtCriticalLevel(bool)
-    {}
+    void setAtCriticalLevel(bool v)
+    {
+        critical = v;
+    }
 
     void setCurrentCapacity(unsigned v)
     {

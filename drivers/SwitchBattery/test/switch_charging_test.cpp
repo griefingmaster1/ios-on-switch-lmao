@@ -134,6 +134,7 @@ struct Gauge {
         reg[0x05] = 2586 * 2;  // RepCap 2586 mAh
         reg[0x06] = 60 << 8;   // RepSOC 60 %
         reg[0x09] = (uint16_t)((3900 * 1000 / 625) << 3);
+        reg[0x19] = reg[0x09];
         reg[0x0a] = (uint16_t)(1800 * 100000 / 15625);  // Current 1800 mA
         reg[0x0b] = reg[0x0a];
         reg[0x10] = 4310 * 2;
@@ -2241,6 +2242,13 @@ static void policy()
           "near-critical sleep steps VAlrt down instead of disabling");
     check(sleepVoltageAlertThreshold(false, 3150) == (0xff00u | (3100u / 20u)), "VAlrt clamps at 3100 mV hard floor");
     check(sleepVoltageAlertThreshold(false, 3140) == 0xff00u, "below hard floor margin disables VAlrt");
+
+    check(!batteryCritical(false, 59, 3286, 3620), "a sag under load is not an empty battery");
+    check(batteryCritical(false, 20, 3290, 3300), "a low average is");
+    check(batteryCritical(false, 59, 3100, 3620), "so is the hard floor");
+    check(batteryCritical(false, 2, 3700, 3700), "so is 2 %");
+    check(!batteryCritical(true, 1, 3000, 3000), "never on external power");
+    check(!batteryCritical(false, 59, 3286, 0), "an average not read yet says nothing");
 }
 
 // iPadOS 27 reads the battery as an AppleSmartBattery with an AppleSmartBatteryPack under it and an

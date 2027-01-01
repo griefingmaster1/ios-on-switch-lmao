@@ -460,6 +460,17 @@ constexpr unsigned kSleepCriticalPercent = 2;
 constexpr unsigned kSleepCriticalMilliVolts = 3300;
 constexpr unsigned kSleepHardFloorMilliVolts = 3100;
 
+// iOS shuts down at once when this is true. A cell sags by its resistance times the load (a v1's pack: 3286 mV at 59 %
+// under a four-core benchmark), so only the gauge's average (AvgVCELL, 45 s by default) says the charge is gone.
+constexpr bool batteryCritical(bool external, unsigned percent, unsigned millivolts, unsigned avgMillivolts)
+{
+    if (external)
+        return false;
+    if (percent <= kSleepCriticalPercent || (millivolts > 0 && millivolts <= kSleepHardFloorMilliVolts))
+        return true;
+    return avgMillivolts > 0 && avgMillivolts <= kSleepCriticalMilliVolts;
+}
+
 constexpr uint16_t sleepSocAlertThreshold(bool external, unsigned percent)
 {
     if (external)

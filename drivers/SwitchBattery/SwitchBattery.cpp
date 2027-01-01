@@ -65,6 +65,7 @@ enum : uint8_t {
     VCell = 0x09,
     Current = 0x0a,
     AvgCurrent = 0x0b,
+    AvgVCell = 0x19,
     QH = 0x4d,
     FullCap = 0x10,
     Cycles = 0x17,
@@ -72,9 +73,10 @@ enum : uint8_t {
     DevName = 0x21,
 };
 
-constexpr uint8_t kGaugeReadRegs[10] = {
-    RepCap, RepSOC, Temp, VCell, Current, AvgCurrent, FullCap, Cycles, DesignCap, QH,
+constexpr uint8_t kGaugeReadRegs[] = {
+    RepCap, RepSOC, Temp, VCell, Current, AvgCurrent, FullCap, Cycles, DesignCap, QH, AvgVCell,
 };
+constexpr unsigned kGaugeReads = sizeof(kGaugeReadRegs);
 
 constexpr unsigned kStatusKeep = (1u << 1) | (1u << 3);  // POR, BST; the rest are alert flags
 constexpr unsigned kStatusVmn = 1u << 8, kStatusSmn = 1u << 10;
@@ -134,7 +136,7 @@ PdSnapshot unpackPd(uint64_t w)
 }
 
 struct Reading {
-    unsigned percent, rawPercent, millivolts, cycles;
+    unsigned percent, rawPercent, millivolts, avgMillivolts, cycles;
     uint16_t qh;
     int rawCapacity, fullCapacity, designCapacity, milliamps, avgMilliamps, centiCelsius, milliCelsius, chargeAccum;
     bool external, charging, full;
@@ -512,7 +514,7 @@ uint16_t le16(const uint8_t b[2])
     return switch_le16(b);
 }
 
-void decodeReading(const uint8_t gaugeBuf[10][2], Reading *r)
+void decodeReading(const uint8_t gaugeBuf[kGaugeReads][2], Reading *r)
 {
     const uint16_t repCap = le16(gaugeBuf[0]);
     const uint16_t repSoc = le16(gaugeBuf[1]);
@@ -539,6 +541,7 @@ void decodeReading(const uint8_t gaugeBuf[10][2], Reading *r)
     r->designCapacity = designCap / 2;
     r->cycles = cycles / 100u;
     r->millivolts = (vcell >> 3) * 625u / 1000;
+    r->avgMillivolts = (le16(gaugeBuf[10]) >> 3) * 625u / 1000;
     r->milliamps = static_cast<int16_t>(current) * 15625 / 100000;
     r->avgMilliamps = static_cast<int16_t>(avgCurrent) * 15625 / 100000;
     r->centiCelsius = static_cast<int16_t>(temp) * 100 / 256;
@@ -550,9 +553,6 @@ static int gBatteryAvgMa = INT32_MIN;
 static bool gBatteryExternal;
 static bool gPowerIn;
 static bool gWakeCriticalPending;
-
-constexpr unsigned kCriticalPercent = charge::kSleepCriticalPercent;
-constexpr unsigned kCriticalMilliVolts = charge::kSleepCriticalMilliVolts;
 
 extern "C" bool native_aks_device_digest(const char *label, uint8_t out[32]);
 
@@ -675,7 +675,7 @@ class SwitchBattery : public SWITCH_BATTERY_SUPER {
     char idCelsius[16] = "";
 
     // Refresh & ramp scratch.
-    uint8_t gaugeBuf[10][2] = {};
+    uint8_t gaugeBuf[kGaugeReads][2] = {};
     uint8_t refreshFaults[2] = {};
     Reading curReading = {};
     PdSnapshot curPd = {};
@@ -1396,7 +1396,7 @@ void SwitchBattery::startRefreshRead()
     phase = FsmPhase::RefreshRead;
     curReading = {};
     resetSteps();
-    for (unsigned i = 0; i < 10; ++i)
+    for (unsigned i = 0; i < kGaugeReads; ++i)
         queueRead(kGauge, kGaugeReadRegs[i], gaugeBuf[i], 2);
     queueRead(kCharger, bq::InputSource, curReading.charger, 9);
     queueRead(kCharger, bq::Fault, &refreshFaults[0], 1, true);
@@ -1740,9 +1740,7 @@ void SwitchBattery::publishRefresh()
         switch_thermal_dock_changed();
     setExternalChargeCapable(r.external && !inflowOff);
     setIsCharging(charging);
-    const bool critical =
-        !r.external && (r.percent <= kCriticalPercent || (r.millivolts > 0 && r.millivolts <= kCriticalMilliVolts));
-    setAtCriticalLevel(critical);
+    setAtCriticalLevel(charge::batteryCritical(r.external, r.percent, r.millivolts, r.avgMillivolts));
     const bool emcBoostOk = switch_emc_battery_boost_safe(emcBoostAllowed, r.external, r.percent, r.millivolts);
     if (!emcBoostPublished || emcBoostOk != emcBoostAllowed) {
         emcBoostAllowed = emcBoostOk;
