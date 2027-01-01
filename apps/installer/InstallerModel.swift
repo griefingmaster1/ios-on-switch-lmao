@@ -192,7 +192,14 @@ final class SwitchInstallerModel: ObservableObject {
 
     func openInstalledApp() {
         guard let package, phase == .installed else { return }
-        if !SwitchInstallation.openApplication(package.info.identifier) {
+        let identifier = package.info.identifier
+        let token = generation
+        // Answers only once the app has started, which takes seconds for a large one.
+        Task {
+            let opened = await Task.detached(priority: .userInitiated) {
+                SwitchInstallation.openApplication(identifier)
+            }.value
+            guard !opened, generation == token else { return }
             notice = "The app was installed, but could not be opened. Try opening it from the Home Screen."
         }
     }
