@@ -100,6 +100,14 @@ chronod, the widget daemon, aborted once on nearly every start: QuartzCore gives
 doesn't answer within 5 s, and it took 1.8 to 11.5 s to come up. launchd restarts chronod at once. `boot_band.c` now
 holds eight more daemons that start in those seconds at background priority; not booted yet.
 
+The kernel scans a third-party app's whole executable before its first start after a boot, and read one over 32 MB twice:
+Geekbench 7, 103 MB, took 4.2 s to spawn. Pages with nothing to translate now skip the second pass, which halves the scan
+on a host with the same result; not booted yet.
+
+On iOS 27 a rail Joy-Con becomes a game controller when used and stops being one at the next touch. Brushing a stick while
+touching the screen did that five times in ten minutes, starting gamecontrollerd each time. Within 1.5 s of a touch an
+input now has to last 250 ms; not booted yet.
+
 Two GPU paths wait behind a boot arg. `switch-cde` lets window A scan the compositor's compressed frames; without it
 every such frame is copied first. It panicked at the first frame on a v1 on 29 December: the converter's ring was mapped
 read-only, and the GPU writes into it. The ring is writable now, and a conversion that fails turns the path off and
