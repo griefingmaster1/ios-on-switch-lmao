@@ -137,7 +137,8 @@ The v1 has no built-in microphone. Headset microphones and docked video haven't 
 
 These changes are in the code, but nobody has confirmed them on a v1 yet:
 
-- The CPU slowing down as the battery runs low, so a weak battery does not cut the power under load
+- The CPU slowing down as the battery runs low, so a weak battery does not cut the power under load. YouTube has played
+  down to 34% without a shutdown.
 - Wi-Fi reconnecting by itself when the router dropped the console during a long sleep
 - `switch-acm`, which lets Photos, Passwords and other apps see that no passcode is set. Charging, USB-C headphones
   and Photos work with it on. The Unlock button in Passwords still does nothing.

@@ -54,18 +54,19 @@ This erases any iOS already on the card.
    caffeinate -i bazelisk run //:image --config=icosa --config=ios27 --config=release --config=hwtest
    ```
 
-4. Put the card in the Mac and find its name, such as `disk4`:
+4. Put the card in the Mac and find its name, such as `disk4` or `disk6`:
 
    ```bash
    diskutil list external
    ```
 
-   Every command below says `disk4`. **Use your card's name instead**, and check it each time, because it can change.
+   Every command below says `diskN`. **Put your card's name there instead**, and check it each time, because it can
+   change.
 
 5. Copy the installer to the card:
 
    ```bash
-   caffeinate -i bazelisk run //:image_to_card --config=icosa --config=ios27 --config=release --config=hwtest -- disk4 --image IOS27 --yes
+   caffeinate -i bazelisk run //:image_to_card --config=icosa --config=ios27 --config=release --config=hwtest -- diskN --image IOS27 --yes
    ```
 
 6. Create `switchroot/ios/bootargs.txt` on the card with this line in it. In TextEdit, choose **Format**, then **Make
@@ -80,8 +81,11 @@ This erases any iOS already on the card.
    partition. When it's done, press POWER to go back to hekate. If the screen stays black
    instead, the console is in RCM, so start hekate the way you usually do.
 
-8. In hekate, open **More Configs**, then **iOS**. The first start takes several minutes. Later ones take 65 to 90
-   seconds. iOS is slow for a while after the first start, because it is still setting itself up.
+8. In hekate, open **More Configs**, then **iOS**. The first start can take 30 to 45 minutes, depending on your SD
+   card's speed. Later ones take 65 to 90 seconds. iOS is slow for a while after the first start, because it is still
+   setting itself up.
+
+   The fan gets loud, and that's normal. iOS is very demanding for an ARM CPU this old.
 
 [BOOT-OPTIONS.md](BOOT-OPTIONS.md) lists what else you can put in `bootargs.txt`. Memory speed makes the biggest
 difference.
@@ -101,10 +105,11 @@ This is the quick way. It keeps your apps, settings and data, and you don't run 
 3. Build it and write it to the card, with your card's name in both places:
 
    ```bash
-   caffeinate -i bazelisk run //deploy:sd --config=icosa --config=ios27 --config=release --config=hwtest -- disk4 --yes --confirm=disk4
+   caffeinate -i bazelisk run //deploy:sd --config=icosa --config=ios27 --config=release --config=hwtest -- diskN --yes --confirm=diskN
    ```
 
-4. Wait for `deployed`. Then put the card back and start iOS from hekate.
+4. Wait for `deployed`. Then put the card back and start iOS from hekate. The first start after an update
+   can take 15 to 20 minutes.
 
 `install-ios.bin` on the card still holds the build you first installed. Running it erases iOS and goes back to that
 build.
@@ -129,7 +134,7 @@ stays as it is.
 3. Copy it to the card, with your card's name:
 
    ```bash
-   caffeinate -i bazelisk run //:image_to_card --config=icosa --config=ios27 --config=release --config=hwtest -- disk4 --image IOS27 --yes
+   caffeinate -i bazelisk run //:image_to_card --config=icosa --config=ios27 --config=release --config=hwtest -- diskN --image IOS27 --yes
    ```
 
    If it says there isn't enough space, delete the old `IOS27.SII` files from `switchroot/ios` on the card, empty the
@@ -138,7 +143,7 @@ stays as it is.
 4. Put the card in the Switch. In hekate, open **Payloads**, then **install-ios.bin**. Pick the image and the iOS
    partition, and confirm with POWER.
 
-5. Open **More Configs**, then **iOS**. The first start takes several minutes again.
+5. Open **More Configs**, then **iOS**. The first start can take 30 to 45 minutes again.
 
 ## Send logs
 
@@ -149,7 +154,7 @@ Write down the time shown on the Switch when something goes wrong. It makes the 
 2. Put the card in the Mac, find its name, and run:
 
    ```bash
-   cd ~/Downloads/ios-on-switch-lmao && bazelisk run //deploy:pull_logs --config=icosa --config=ios27 --config=release --config=hwtest -- disk4 --out ~/Desktop/switch-logs
+   cd ~/Downloads/ios-on-switch-lmao && bazelisk run //deploy:pull_logs --config=icosa --config=ios27 --config=release --config=hwtest -- diskN --out ~/Desktop/switch-logs
    ```
 
    Use a new folder name each time. The folder has the system log, crash reports, HW Test results and screenshots.
@@ -185,7 +190,8 @@ With the logs, send:
 ## If it won't start
 
 - **It stopped after you added a boot option.** Remove the option from `bootargs.txt`.
-- **The Apple logo stays for more than 10 minutes.** Hold POWER until the screen goes black, then start it again. If
-  that happens twice, send the logs.
+- **The Apple logo stays for more than 10 minutes on a normal start.** Hold POWER until the screen goes black, then
+  start it again. If that happens twice, send the logs. This doesn't apply to the first start after an install or an
+  update. Give an update 15 to 20 minutes, and an install 30 to 45, depending on your SD card's speed.
 - **`WRONG_BOARD` on screen.** The build is for the other Switch model. Check that the command had `--config=icosa`.
 - **A crash screen.** Take a photo of it, then send the logs.
