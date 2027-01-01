@@ -1,16 +1,20 @@
 # Installing and testing on a Switch v1
 
 For an original Switch (HAC-001) that can start hekate, with iOS 27. This is the way that has worked on the console used
-for testing. [What works](README.md#switch-v1-status) lists the current state.
+for testing. [What works](README.md#switch-v1-status) lists the current state. For a Switch OLED, use
+[brunostjohn's project](https://github.com/brunostjohn/ios-on-switch-lmao).
 
-> [!WARNING]
-> Partitioning the SD card can erase it. Copy everything on it to a computer first.
+> [!CAUTION]
+> **You do this at your own risk.** It controls the console's voltages, clock speeds, memory timings and charging, and
+> could permanently damage it. Partitioning can erase the SD card, so copy everything on it to a computer first.
 
 ## What you need
 
 - An original Switch that can start hekate. Testing so far was on one unpatched console, started through RCM.
-- A 128 GB microSD card, or larger. DDR200 cards are the fastest, and SDR104 cards work. iOS needs a partition of at
-  least 33.7 GiB, and the install files need about 30 GB on the card's normal partition.
+- A 128 GB microSD card, or larger. **The faster the card, the better iOS runs.** DDR200 cards are the fastest, and
+  SDR104 cards work.
+- **At least 35 GB on the card's normal (FAT32) partition** for the installer files, and an Android partition of 40 GB
+  or more for iOS.
 - An Apple silicon Mac with plenty of free space. The install files alone take about 30 GB, and the build stops and says
   how much is missing if it runs out.
 - Xcode 27.2 (build 27B52), opened once so that it finishes installing. The build refuses other versions.
@@ -82,9 +86,9 @@ This erases any iOS already on the card.
 [BOOT-OPTIONS.md](BOOT-OPTIONS.md) lists what else you can put in `bootargs.txt`. Memory speed makes the biggest
 difference.
 
-## Update
+## Update and keep your data
 
-An update keeps your apps, settings and data. You don't run `install-ios.bin`.
+This is the quick way. It keeps your apps, settings and data, and you don't run `install-ios.bin`.
 
 1. Shut down iOS and put the card in the Mac. Find its name with `diskutil list external`.
 
@@ -103,7 +107,38 @@ An update keeps your apps, settings and data. You don't run `install-ios.bin`.
 4. Wait for `deployed`. Then put the card back and start iOS from hekate.
 
 `install-ios.bin` on the card still holds the build you first installed. Running it erases iOS and goes back to that
-build. For a clean install of the newest one, repeat steps 3 to 7 of the install.
+build.
+
+## Update with a full wipe
+
+This erases iOS, with all its apps, settings and data, and installs the newest build from scratch. Your `bootargs.txt`
+stays as it is.
+
+1. Shut down iOS, put the card in the Mac, and find its name with `diskutil list external`.
+
+2. Get the new source and build the image:
+
+   ```bash
+   cd ~/Downloads/ios-on-switch-lmao && git pull
+   ```
+
+   ```bash
+   caffeinate -i bazelisk run //:image --config=icosa --config=ios27 --config=release --config=hwtest
+   ```
+
+3. Copy it to the card, with your card's name:
+
+   ```bash
+   caffeinate -i bazelisk run //:image_to_card --config=icosa --config=ios27 --config=release --config=hwtest -- disk4 --image IOS27 --yes
+   ```
+
+   If it says there isn't enough space, delete the old `IOS27.SII` files from `switchroot/ios` on the card, empty the
+   Trash and run it again.
+
+4. Put the card in the Switch. In hekate, open **Payloads**, then **install-ios.bin**. Pick the image and the iOS
+   partition, and confirm with POWER.
+
+5. Open **More Configs**, then **iOS**. The first start takes several minutes again.
 
 ## Send logs
 

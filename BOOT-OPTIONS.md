@@ -16,7 +16,8 @@ starting, put the card in a computer and remove the last one you added.
 
 ## Speed
 
-An overclock that is too high can crash the console, switch it off or damage files on the card.
+**These change clock speeds and voltages, so use them at your own risk.** An overclock that is too high can crash the
+console, switch it off, damage files on the card or damage the hardware.
 
 | Option | What it does | Status |
 |---|---|---|
@@ -28,7 +29,7 @@ An overclock that is too high can crash the console, switch it off or damage fil
 | `switch-emc-khz=2064000` | Memory overclock | Untested |
 | `switch-emc-khz=2131200` | Memory overclock, the highest available | Tested for over 30 minutes at a time. The console switched off when the GPU was overclocked too. |
 | `switch-cpu-khz=1887000` | CPU top speed. Without the option it is 1785 MHz. | Tested, no crashes so far |
-| `switch-cpu-khz=1989000` | CPU top speed, at a slightly higher voltage | Tested for 6 hours, mostly idle, no crashes |
+| `switch-cpu-khz=1989000` | CPU top speed, at a slightly higher voltage | Tested, in daily use. Geekbench 7 finished plugged in and on battery. |
 | `switch-cpu-khz=2091000` | CPU top speed, at a higher voltage again | Untested |
 | `switch-gpu-khz=921600` | GPU at 921 MHz. Without the option it is 768 MHz. | **Don't use.** The console switched itself off. |
 | `switch-sd-ddr200` | DDR200 mode, on cards that support it | Tested with one Samsung 128 GB card. Back up the card first. |
