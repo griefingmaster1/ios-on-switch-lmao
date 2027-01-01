@@ -18,6 +18,8 @@ extern "C" {
 
 #define SWITCH_JOYCON_USE_IDLE_MS              180000u
 #define SWITCH_JOYCON_USE_TOUCH_GRACE_MS       300u
+#define SWITCH_JOYCON_USE_TOUCH_RECENT_MS      1500u
+#define SWITCH_JOYCON_USE_TOUCH_HOLD_MS        250u
 #define SWITCH_JOYCON_USE_BUTTON_PUBLISH_TICKS 2u
 #define SWITCH_JOYCON_USE_STICK_PUBLISH_TICKS  3u
 #define SWITCH_JOYCON_USE_STRONG_PUBLISH_TICKS 2u
@@ -34,6 +36,7 @@ struct switch_joycon_use {
     uint8_t btn_ticks;
     uint8_t stk_ticks;
     uint16_t pushed_at[2];
+    uint64_t since_ms;  // the first report of the button hold or push being counted
 };
 
 static inline void switch_joycon_use_reset(struct switch_joycon_use *u)
@@ -42,6 +45,15 @@ static inline void switch_joycon_use_reset(struct switch_joycon_use *u)
     u->armed = false;
     u->btn_ticks = 0;
     u->stk_ticks = 0;
+    u->since_ms = 0;
+}
+
+// Hands on the touchscreen brush the sticks and buttons, so an input then must last before it is a game controller's.
+static inline uint32_t switch_joycon_use_hold_ms(uint64_t last_touch_ms, uint64_t now_ms)
+{
+    return last_touch_ms != 0u && now_ms < last_touch_ms + SWITCH_JOYCON_USE_TOUCH_RECENT_MS
+               ? SWITCH_JOYCON_USE_TOUCH_HOLD_MS
+               : 0u;
 }
 
 static inline bool switch_joycon_use_buttons(const uint8_t *report)
@@ -52,9 +64,10 @@ static inline bool switch_joycon_use_buttons(const uint8_t *report)
 
 // Evaluates a standard report (0x21, 0x30 or 0x31). While `published` is false, requires sustained deliberate
 // engagement (button held across 2 polls, strong stick push > 2x dead zone across 2 polls, or stick push across
-// 3 polls) so accidental grip brushes do not publish gamepads.
+// 3 polls, each for at least hold_ms) so accidental grip brushes do not publish gamepads.
 static inline bool switch_joycon_use_observe(struct switch_joycon_use *u, const struct switch_joycon_stick *s,
-                                             const uint8_t *report, size_t length, bool published)
+                                             const uint8_t *report, size_t length, bool published, uint64_t now_ms,
+                                             uint32_t hold_ms)
 {
     if (length < 12u || (report[0] != 0x21u && report[0] != 0x30u && report[0] != 0x31u))
         return false;
@@ -62,9 +75,11 @@ static inline bool switch_joycon_use_observe(struct switch_joycon_use *u, const 
         u->stk_ticks = 0;
         if (published)
             return true;
+        if (u->btn_ticks == 0u)
+            u->since_ms = now_ms;
         if (u->btn_ticks < 255u)
             ++u->btn_ticks;
-        if (u->btn_ticks >= SWITCH_JOYCON_USE_BUTTON_PUBLISH_TICKS) {
+        if (u->btn_ticks >= SWITCH_JOYCON_USE_BUTTON_PUBLISH_TICKS && now_ms - u->since_ms >= hold_ms) {
             u->btn_ticks = 0;
             return true;
         }
@@ -103,11 +118,13 @@ static inline bool switch_joycon_use_observe(struct switch_joycon_use *u, const 
             return false;
         }
     }
+    if (u->stk_ticks == 0u)
+        u->since_ms = now_ms;
     if (u->stk_ticks < 255u)
         ++u->stk_ticks;
     const bool strong = !switch_joycon_stick_within(s, report, s->centre, (unsigned)s->dead_zone * 2u);
     const uint8_t need = strong ? SWITCH_JOYCON_USE_STRONG_PUBLISH_TICKS : SWITCH_JOYCON_USE_STICK_PUBLISH_TICKS;
-    if (u->stk_ticks >= need) {
+    if (u->stk_ticks >= need && now_ms - u->since_ms >= hold_ms) {
         u->pushed_at[0] = now[0];
         u->pushed_at[1] = now[1];
         u->seen = true;
@@ -121,7 +138,7 @@ static inline bool switch_joycon_use_observe(struct switch_joycon_use *u, const 
 static inline bool switch_joycon_use_report(struct switch_joycon_use *u, const struct switch_joycon_stick *s,
                                             const uint8_t *report, size_t length)
 {
-    return switch_joycon_use_observe(u, s, report, length, true);
+    return switch_joycon_use_observe(u, s, report, length, true, 0u, 0u);
 }
 
 static inline bool switch_joycon_use_idle(uint64_t last_use_ms, uint64_t now_ms)

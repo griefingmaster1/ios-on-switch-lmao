@@ -29,9 +29,9 @@ protected:
         return switch_joycon_use_report(&u, &stick, r.data(), r.size());
     }
 
-    bool wake(const Report &r)
+    bool wake(const Report &r, uint64_t now = 0, uint32_t hold = 0)
     {
-        return switch_joycon_use_observe(&u, &stick, r.data(), r.size(), false);
+        return switch_joycon_use_observe(&u, &stick, r.data(), r.size(), false, now, hold);
     }
 
     unsigned uses(const std::vector<Report> &reports)
@@ -140,6 +140,32 @@ TEST_F(Use, BrushResistantPublishRejectsTransientGlitchesAndAcceptsSustainedInpu
     EXPECT_FALSE(wake(report(true, 1841, 2088)));
     EXPECT_FALSE(wake(strong));
     EXPECT_TRUE(wake(strong));
+}
+
+TEST_F(Use, AnInputDuringTouchesPublishesOnlyOnceHeld)
+{
+    const Report rest = report(true, 1841, 2088);
+    Report button = rest;
+    button[3] = 0x08;
+    const Report push = report(true, 0x75c + 0xae * 2 + 50, 0x83b);
+    for (const Report &input : {button, push}) {
+        switch_joycon_use_reset(&u);
+        const uint32_t hold = switch_joycon_use_hold_ms(1000, 1100);
+        EXPECT_FALSE(wake(rest, 1100, hold));
+        for (uint64_t t = 1115; t < 1115 + SWITCH_JOYCON_USE_TOUCH_HOLD_MS; t += 15)
+            EXPECT_FALSE(wake(input, t, hold)) << t;
+        EXPECT_FALSE(wake(rest, 1370, hold));
+        EXPECT_FALSE(wake(input, 1400, hold));
+        EXPECT_FALSE(wake(input, 1400 + SWITCH_JOYCON_USE_TOUCH_HOLD_MS - 1, hold));
+        EXPECT_TRUE(wake(input, 1400 + SWITCH_JOYCON_USE_TOUCH_HOLD_MS, hold));
+    }
+}
+
+TEST_F(Use, OnlyARecentTouchAsksForAHold)
+{
+    EXPECT_EQ(switch_joycon_use_hold_ms(0, 100), 0u);
+    EXPECT_EQ(switch_joycon_use_hold_ms(5000, 5000), SWITCH_JOYCON_USE_TOUCH_HOLD_MS);
+    EXPECT_EQ(switch_joycon_use_hold_ms(5000, 5000 + SWITCH_JOYCON_USE_TOUCH_RECENT_MS), 0u);
 }
 
 TEST_F(Use, BrushResistantPublishIgnoresWornStickRestingOutsideDeadZone)

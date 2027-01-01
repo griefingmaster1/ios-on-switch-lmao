@@ -2739,7 +2739,8 @@ void SwitchJoyConRail::runningReport(Side &s, const uint8_t *report, size_t leng
     }
 #if XNU_12377_121_6
     const bool published = __atomic_load_n(&gamepads, __ATOMIC_ACQUIRE) != 0u;
-    if (switch_joycon_use_observe(&s.use, &s.stick, report, length, published))
+    const uint32_t hold = switch_joycon_use_hold_ms(__atomic_load_n(&gLastTouchMs, __ATOMIC_RELAXED), now);
+    if (switch_joycon_use_observe(&s.use, &s.stick, report, length, published, now, hold))
         noteUse(s, now);
 #endif
     if (s.hid && !ownReplyTaken(s, report, length)) {
@@ -3287,9 +3288,8 @@ void SwitchJoyConRail::suspend()
                     return kIOReturnSuccess;
                 const Phase phase = loadPhase(*side);
                 *static_cast<bool *>(seatedArg) =
-                    !side->cfg->left &&
-                    (phase == kRunning || phase == kPairing || phase == kCalibrating ||
-                     tegra_gpio_read(side->cfg->detectPin) == 0);
+                    !side->cfg->left && (phase == kRunning || phase == kPairing || phase == kCalibrating ||
+                                         tegra_gpio_read(side->cfg->detectPin) == 0);
                 *static_cast<bool *>(dmaArg) = SwitchJoyConRail::quiesce(*side);
                 side->suspended = true;
                 return kIOReturnSuccess;
