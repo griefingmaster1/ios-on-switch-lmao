@@ -57,6 +57,7 @@ constexpr uint32_t kStatsTrickleFrames = 100;
 #endif
 
 constexpr uint32_t WLC_GET_VERSION = 1, WLC_UP = 2, WLC_DOWN = 3, WLC_GET_RATE = 12, WLC_SET_INFRA = 20, WLC_SCAN = 50;
+constexpr uint32_t WLC_GET_BSSID = 23;
 constexpr uint32_t WLC_DISASSOC = 52, WLC_GET_PM = 85, WLC_SET_PM = 86;
 constexpr uint32_t WLC_GET_RSSI = 127, WLC_GET_BSS_INFO = 136, WLC_GET_VAR = 262, WLC_SET_VAR = 263;
 
@@ -495,6 +496,8 @@ public:
     void clearSecuritySessionAsync();
     void clearPmksaAsync();
     void linkDown(const FwEvent &e);
+    void checkAssociationAsync();
+    void confirmAssociationAsync();
     void applyJoinedBssStatus(const swlan_bss &bss, bool notifyLqm);
     void readJoinedBssAsync(IoctlDoneFn done);
     void startRoamReadBss();

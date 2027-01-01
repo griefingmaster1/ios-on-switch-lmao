@@ -234,6 +234,27 @@ bool switch_wlan_suspend(void);
 void switch_wlan_resume(void);
 void switch_wlan_shutdown(void);
 
+// bcmutils' BCME_NOTASSOCIATED and BCME_BADADDR: how sta_info of the access point answers once the firmware has let it
+// go. A link lost while the host slept raises no event at the wake.
+static inline bool swlan_sta_forgotten(int fw)
+{
+    return fw == -17 || fw == -21;
+}
+
+// WLC_GET_BSSID's answer after swlan_sta_forgotten: another access point means a roam whose event is still on its way.
+static inline bool swlan_sta_roamed(bool ok, const uint8_t *reply, size_t length, const uint8_t known[6])
+{
+    if (!ok || !reply || length < 6)
+        return false;
+    bool any = false;
+    bool differs = false;
+    for (unsigned i = 0; i < 6; ++i) {
+        any |= reply[i] != 0;
+        differs |= reply[i] != known[i];
+    }
+    return any && differs;
+}
+
 #ifdef __cplusplus
 }
 #endif

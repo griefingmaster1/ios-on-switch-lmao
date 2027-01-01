@@ -76,6 +76,10 @@ void applyLinkRate(SwitchWLAN *s, bool ok, const uint8_t *r, size_t n, uint32_t 
 bool applyStaInfoReply(SwitchWLAN *s, bool ok, int16_t fw, const uint8_t *r, size_t n, bool checkFwZero, swlan_sta &sta)
 {
     if (!ok || !r) {
+        if (swlan_sta_forgotten(fw)) {
+            s->confirmAssociationAsync();
+            return false;
+        }
         if (!checkFwZero || fw != 0) {
             s->staRefused_ = true;
             os_log(OS_LOG_DEFAULT, "SwitchWLAN: coex: sta_info not available: %s", s->why_);
@@ -1388,6 +1392,15 @@ void SwitchWLAN::startStatsTick()
 #endif
 }
 
+void SwitchWLAN::checkAssociationAsync()
+{
+    getVarWithAsync("sta_info", status_.bssid, 6, 256,
+                    [](SwitchWLAN *s, bool ok, int16_t fw, const uint8_t *, size_t, uint64_t, uint64_t, void *) {
+                        if (!ok && swlan_sta_forgotten(fw))
+                            s->confirmAssociationAsync();
+                    });
+}
+
 void SwitchWLAN::clearAwdlWake()
 {
     if (awdlWakeArmed_) {
@@ -2106,6 +2119,7 @@ void SwitchWLAN::resumeWowFinishIovars()
                 }
                 s->offloadsResumeFromWowAsync();
                 if (s->status_.state == SWLAN_STA_UP) {
+                    s->checkAssociationAsync();
                     s->readJoinedBssAsync(
                         [](SwitchWLAN *w, bool okB, int16_t, const uint8_t *r, size_t n, uint64_t, uint64_t, void *) {
                             w->onReadJoinedBssDone(okB, r, n, [](SwitchWLAN *x, bool parsed, const swlan_bss &joined) {

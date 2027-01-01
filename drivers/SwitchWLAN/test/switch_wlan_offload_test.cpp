@@ -1103,3 +1103,20 @@ TEST(SwitchWLANOffload, SleepKeepaliveStackSnapshotBoundsStayCompact)
     EXPECT_EQ(switch_le32(pkt + 4u), SWLAN_MKEEP_ALIVE_WOW_PERIOD_MS);
     EXPECT_EQ(pkt[10], SWLAN_MKEEP_ALIVE_SLOT);
 }
+
+TEST(SwitchWLANOffload, ALostAccessPointIsToldFromARoamAndFromARefusal)
+{
+    EXPECT_TRUE(swlan_sta_forgotten(-17));
+    EXPECT_TRUE(swlan_sta_forgotten(-21));
+    EXPECT_FALSE(swlan_sta_forgotten(0));
+    EXPECT_FALSE(swlan_sta_forgotten(-23));
+
+    const uint8_t known[6] = {2, 1, 2, 3, 4, 5};
+    const uint8_t other[6] = {2, 1, 2, 3, 4, 6};
+    const uint8_t none[6] = {};
+    EXPECT_TRUE(swlan_sta_roamed(true, other, 6, known));
+    EXPECT_FALSE(swlan_sta_roamed(true, known, 6, known));
+    EXPECT_FALSE(swlan_sta_roamed(true, none, 6, known));
+    EXPECT_FALSE(swlan_sta_roamed(true, other, 4, known));
+    EXPECT_FALSE(swlan_sta_roamed(false, nullptr, 0, known));
+}

@@ -322,6 +322,9 @@ TEST(SwitchWlanSource, ShutdownEarlySleepNonWowAndWowResumeInvariants)
     EXPECT_THAT(stepWow, HasSubstr("fallbackWowResume("));
     EXPECT_THAT(finishWow, HasSubstr("fallbackWowResume("));
     EXPECT_THAT(finishWow, Not(HasSubstr("en0OffloadApplyAsync()")));
+    EXPECT_THAT(finishWow, HasSubstr("checkAssociationAsync();"));
+    const std::string station = SourceText("../SwitchWLANStationFsm.cpp");
+    EXPECT_THAT(Body(station, "void SwitchWLAN::confirmAssociationAsync()"), HasSubstr("s->linkDown(e);"));
 
     // Every switch_wlan_awdl_set_wake(false, 0, 0) site must sit inside SleepIoctlScope at an allowed sleepPhase_.
     size_t pos = 0;

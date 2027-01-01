@@ -1060,6 +1060,23 @@ void SwitchWLAN::linkDown(const FwEvent &e)
     armWatchdog();
 }
 
+void SwitchWLAN::confirmAssociationAsync()
+{
+    ioctlAsync(0, WLC_GET_BSSID, nullptr, 0, 6,
+               [](SwitchWLAN *s, bool ok, int16_t fw, const uint8_t *r, size_t n, uint64_t, uint64_t, void *) {
+                   if (s->sleepPhase_ != SleepPhase::kAwake || s->status_.state != SWLAN_STA_UP ||
+                       s->joinFsm_->phase != JoinFsm::Phase::kIdle || (!ok && fw == 0))
+                       return;
+                   if (swlan_sta_roamed(ok, r, n, s->status_.bssid)) {
+                       s->startRoamReadBss();
+                       return;
+                   }
+                   FwEvent e = {};
+                   e.type = E_LINK;
+                   s->linkDown(e);
+               });
+}
+
 void SwitchWLAN::startRoamReadBss()
 {
     readJoinedBssAsync([](SwitchWLAN *s, bool ok, int16_t, const uint8_t *reply, size_t n, uint64_t, uint64_t, void *) {
