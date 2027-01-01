@@ -582,6 +582,9 @@ static int a64x_scan_page_words(struct a64x_image *im, uint32_t p, const uint32_
     uint64_t stub_base = im->text_off + (uint64_t)im->stub_delta;
     im->page_hash[p] = a64x_page_digest(page);
     im->patch_off[p] = im->npatch;
+    if (!a64x_page_has_work(page, A64X_WORDS, im->map_flags)) {
+        return 0;
+    }
 
     (void)a64x_translate_page(page, out, A64X_WORDS, p_off, sc->cm, NULL, 0, NULL);
     if (!(im->map_flags & A64X_MAP_NO_PAC)) {
@@ -699,6 +702,17 @@ static int a64x_scan_page_words(struct a64x_image *im, uint32_t p, const uint32_
         }
     }
     return 0;
+}
+
+/* A page all in one code range needs no lookup per word; only valid while im->data is NULL. */
+static bool a64x_page_all_code(const struct a64x_image *im, uint64_t off)
+{
+    for (uint32_t r = 0; r < im->nranges && im->ranges[r].lo <= off; r++) {
+        if (off + A64X_PAGE <= im->ranges[r].hi) {
+            return true;
+        }
+    }
+    return false;
 }
 
 static int a64x_read_text_chunk(vnode_t vp, uint64_t off, uint32_t *dst, uint32_t bytes)
@@ -943,8 +957,9 @@ static int a64x_build_image(struct a64x_image *im, vnode_t vp, const struct a64x
             uint8_t *dic_only = im->data;
             im->data = NULL;
             for (uint32_t p = 0; p < im->npages; p++) {
-                a64x_islands_page(&is, text_buf + (size_t)p * A64X_WORDS, A64X_WORDS, (uint64_t)p * A64X_WORDS,
-                                  im->text_off + (uint64_t)p * A64X_PAGE, &cm);
+                const uint64_t off = im->text_off + (uint64_t)p * A64X_PAGE;
+                a64x_islands_page(&is, text_buf + (size_t)p * A64X_WORDS, A64X_WORDS, (uint64_t)p * A64X_WORDS, off,
+                                  a64x_page_all_code(im, off) ? NULL : &cm);
             }
             a64x_islands_end(&is, nbits);
             im->data = dic_only;
@@ -964,6 +979,9 @@ static int a64x_build_image(struct a64x_image *im, vnode_t vp, const struct a64x
         size_t cluster_pages = MIN((size_t)im->npages, (size_t)(A64X_READ_CLUSTER / A64X_PAGE));
         size_t cluster_bytes = cluster_pages * A64X_PAGE;
         uint32_t *cluster = kalloc_data(cluster_bytes, Z_WAITOK);
+        /* 1 bit per page the first pass read and found to be its own translation; without it every page is scanned. */
+        const size_t clean_bytes = ((size_t)im->npages + 7) / 8;
+        uint8_t *clean = kalloc_data(clean_bytes, Z_WAITOK | Z_ZERO);
         if (!cluster) {
             error = ENOMEM;
         } else {
@@ -977,8 +995,14 @@ static int a64x_build_image(struct a64x_image *im, vnode_t vp, const struct a64x
                 }
                 for (uint32_t j = 0; j < np; j++) {
                     uint32_t p = pg + j;
-                    a64x_islands_page(&is, cluster + (size_t)j * A64X_WORDS, A64X_WORDS, (uint64_t)p * A64X_WORDS,
-                                      im->text_off + (uint64_t)p * A64X_PAGE, &cm);
+                    const uint32_t *page = cluster + (size_t)j * A64X_WORDS;
+                    const uint64_t off = im->text_off + (uint64_t)p * A64X_PAGE;
+                    a64x_islands_page(&is, page, A64X_WORDS, (uint64_t)p * A64X_WORDS, off,
+                                      a64x_page_all_code(im, off) ? NULL : &cm);
+                    if (clean && !a64x_page_has_work(page, A64X_WORDS, im->map_flags)) {
+                        im->page_hash[p] = a64x_page_digest(page);
+                        clean[p >> 3] |= (uint8_t)(1u << (p & 7));
+                    }
                 }
                 pg += np;
             }
@@ -989,13 +1013,28 @@ static int a64x_build_image(struct a64x_image *im, vnode_t vp, const struct a64x
             }
             for (uint32_t pg = 0; pg < im->npages && !error;) {
                 uint32_t np = (uint32_t)MIN((size_t)(im->npages - pg), cluster_pages);
-                error = a64x_read_text_chunk(vp, im->text_off + (uint64_t)pg * A64X_PAGE, cluster, np * A64X_PAGE);
+                bool loaded = false;
                 for (uint32_t j = 0; j < np && !error; j++) {
-                    error = a64x_scan_page_words(im, pg + j, cluster + (size_t)j * A64X_WORDS, out, &sc);
+                    uint32_t p = pg + j;
+                    if (clean && (clean[p >> 3] & (1u << (p & 7)))) {
+                        im->patch_off[p] = im->npatch;
+                        continue;
+                    }
+                    if (!loaded) {
+                        error =
+                            a64x_read_text_chunk(vp, im->text_off + (uint64_t)pg * A64X_PAGE, cluster, np * A64X_PAGE);
+                        loaded = true;
+                    }
+                    if (!error) {
+                        error = a64x_scan_page_words(im, p, cluster + (size_t)j * A64X_WORDS, out, &sc);
+                    }
                 }
                 pg += np;
             }
             kfree_data(cluster, cluster_bytes);
+        }
+        if (clean) {
+            kfree_data(clean, clean_bytes);
         }
     }
     if (fstarts) {

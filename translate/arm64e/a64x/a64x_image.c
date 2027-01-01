@@ -89,6 +89,21 @@ static bool is_check_brk(uint32_t w)
     return (w & 0xFFE0001Fu) == 0xD4200000u && ((w >> 5) & 0xFFFCu) == 0xC470u;
 }
 
+bool a64x_page_has_work(const uint32_t *w, uint32_t n, uint32_t flags)
+{
+    if (flags & A64X_MAP_KERNEL) {
+        return true;
+    }
+    const bool pac = !(flags & A64X_MAP_NO_PAC);
+    for (uint32_t i = 0; i < n; i++) {
+        enum a64x_class c = a64x_classify(w[i]);
+        if (c != A64X_OK ? (pac || !a64x_class_is_pac(c)) : (pac && is_check_brk(w[i]))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool a64x_hoist_terminator(uint32_t orig_head, uint32_t orig_term, uint64_t term_va, uint64_t head_va,
                            uint32_t *hoisted)
 {
@@ -240,6 +255,13 @@ static void islands_close(struct a64x_islands *is, uint64_t end, bool padded)
     is->sticky = false;
 }
 
+/* Every word terminator() and a64x_ends_code() accept is a B, a BL, or in the exception and branch-register groups. */
+static inline bool may_end_piece(uint32_t w)
+{
+    const uint32_t top = w >> 24;
+    return (w & 0x7C000000u) == 0x14000000u || top == 0xD4u || top == 0xD6u || top == 0xD7u;
+}
+
 static bool terminator(uint32_t w)
 {
     uint32_t one;
@@ -276,6 +298,9 @@ void a64x_islands_page(struct a64x_islands *is, const uint32_t *w, uint32_t n, u
         }
         is->pnun += a64x_unallocated(w[i]);
         is->last = w[i];
+        if (!may_end_piece(w[i])) {
+            continue;
+        }
         if (a64x_ends_code(w[i])) {
             is->tail = k + 1;
         }

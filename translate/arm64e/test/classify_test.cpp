@@ -77,6 +77,28 @@ TEST(Classify, KnownEncodings)
     }
 }
 
+// The kernel loads an app's page without translating it when a64x_page_has_work says no.
+TEST(PageHasWork, IsTrueForEveryWordTranslationWouldChange)
+{
+    for (const Case &c : kCases) {
+        std::vector<uint32_t> page(1024, 0x8B020020);
+        page[1023] = c.word;
+        const bool pac = a64x_class_is_pac(c.cls);
+        EXPECT_EQ(a64x_page_has_work(page.data(), 1024, 0), c.cls != A64X_OK) << c.what;
+        EXPECT_EQ(a64x_page_has_work(page.data(), 1024, A64X_MAP_NO_PAC), c.cls != A64X_OK && !pac) << c.what;
+        EXPECT_TRUE(a64x_page_has_work(page.data(), 1024, A64X_MAP_KERNEL));
+    }
+}
+
+TEST(PageHasWork, SeesADeadCheckBuiltFromHintsOnlyWithPointerAuthentication)
+{
+    const uint32_t check[] = {0xD50323FF, 0xCA1E07D0, 0xB6F00050, 0xD4388E20};
+    uint32_t out[4] = {check[0], check[1], check[2], check[3]};
+    ASSERT_EQ(a64x_dead_checks(check, out, 4, 0, nullptr, nullptr, nullptr), 1u);
+    EXPECT_TRUE(a64x_page_has_work(check, 4, 0));
+    EXPECT_FALSE(a64x_page_has_work(check, 4, A64X_MAP_NO_PAC));
+}
+
 TEST(Classify, HintSpacePacIsLeftAlone)
 {
     EXPECT_TRUE(a64x_is_pac_hint(0xD503237F));  // pacibsp

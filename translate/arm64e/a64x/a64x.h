@@ -255,6 +255,12 @@ uint32_t a64x_translate_page(const uint32_t *in, uint32_t *out, uint32_t nwords,
                              struct a64x_stats *st);
 
 /*
+ * Whether a64x_translate_page, a64x_dead_checks or a stub could change any of these words, whatever the code map says.
+ * false: the page is its own translation.
+ */
+bool a64x_page_has_work(const uint32_t *w, uint32_t n, uint32_t flags);
+
+/*
  * Dead PAC failure checks -> `b ok` (see a64x_image.c). Returns how many; hole() gets each freed run (word index in
  * the page, length) that nothing enters (code->is_target). The kernel and the cache planner use this same function on
  * the same 4 KB pages.
