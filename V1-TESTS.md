@@ -43,7 +43,40 @@ don't have will fail or time out. Note which ones those were.
 
 The v1 has no camera, GPS, built-in microphone or Touch ID, so apps that need them won't work.
 
-## 4. Options worth another try
+## 4. Apps and multitasking
+
+These are the usual checks for iPadOS on new hardware. Use apps you already have.
+
+| Test | Try this | It works if |
+|---|---|---|
+| Cold start | Restart iOS, wait 5 minutes, then open Settings, Safari, Notes and Spotify. Time each one. | Write down the times. The goal is under 3 seconds. |
+| Cold start, again | Restart and repeat | Each one is faster than the first time |
+| Warm start | Go to the Home Screen and open the same app again | It opens in about a second, where you left it |
+| Background | Open five apps, then go back to the first | It hasn't started over |
+| Safari tabs | Open six pages, use another app for 5 minutes and come back | The pages don't reload |
+| Music in the background | Play Spotify, lock the screen, then browse in Safari | The music doesn't stop or skip |
+| Two apps at once | Open two windows side by side and resize them | Both keep up with your finger |
+| Picture in Picture | Start a video in Safari and go to the Home Screen | The video keeps playing in a small window |
+| Typing | Type a paragraph quickly in Notes, in both rotations | No letters are missing and no pause is over a second |
+| Files | Download a file, rename it, zip it and open it | Each step works |
+| Notifications | Set a timer for 2 minutes and lock the screen | It wakes the screen and makes a sound |
+| Camera and microphone prompts | Open an app that asks for one | The app says it isn't there and doesn't crash |
+| Installing | Install an IPA, use it, then delete it | The icon and its storage are gone |
+| Storage | Copy a 2 GB file, restart, and open it | It opens, and iOS starts as usual |
+| Long run | Play video for 2 hours on the charger | No crash, and the console doesn't slow down |
+| Restarts | Restart ten times over a few days | It starts every time |
+
+### If apps feel slow
+
+Try these one at a time. They are normal iPad settings and easy to undo. None has been measured on a v1.
+
+- **Settings > Accessibility > Display & Text Size > Reduce Transparency** removes the blur the GPU redraws on every
+  frame.
+- **Settings > Accessibility > Motion > Reduce Motion** replaces zooms with fades.
+- **Settings > General > Background App Refresh > Off** stops apps waking up in the background.
+- Remove widgets you don't use. Each one runs its own process.
+
+## 5. Options worth another try
 
 These failed or were never finished, and something else may have been to blame. Back up the card first. **The GPU and
 memory options change clocks and voltages, and a power cut can damage files on the card.**
@@ -60,3 +93,40 @@ with memory at `switch-emc-khz=1600000`. If one fails, put the old options back 
    that Photos still scrolls cleanly.
 4. `switch-emc-khz=1728000`, then `1862400`. Give each a day. 1996.8 MHz ran for days and had one crash nobody has
    explained.
+
+## 6. Not confirmed yet
+
+Nobody has reported a result on a v1 for these. Changes marked with a date need a build from that day or later.
+
+### Changes in the newest builds
+
+| Change | How to check it |
+|---|---|
+| Files survive a power cut better (2 January) | Use it normally for a week. Report any `fsck` or mount error before repairing anything. |
+| Apps read their files ahead on a cold start (2 January) | The two cold start tests above |
+| Big apps are checked once per update, and no longer after every restart (2 January) | Same tests. Spotify should open 2 to 3 seconds sooner from the second restart on. |
+| Slow apps get 30 seconds to leave the screen before iOS closes them (2 January) | Leave a heavy app while it is still loading |
+| Widgets get 20 seconds to start (2 January) | After a restart, every widget fills in |
+| The overclocked GPU slows down at 60% battery (2 January) | Only with `switch-gpu-khz=921600` |
+| The second CPU step is at 20% battery (2 January) | Use it from 30% down to the shutdown at about 2% |
+| A frame that waits too long is dropped (2 January) | No crash screen during video or after waking |
+
+### Features
+
+- Joy-Cons, on the rails and off them, and other controllers
+- A headset microphone, over the jack and USB-C
+- USB drives, keyboards and mice, and USB hubs
+- A TV through the dock, with sound
+- Receiving a file with AirDrop
+- Sleeping overnight, and waking up with Wi-Fi connected every time
+- Picture in Picture and two apps side by side
+- A full charge from empty, and the percentage staying accurate
+- Unlock in the Passwords app, which does nothing today
+
+### Boot options
+
+- `vm_compressor=32`, which keeps background apps on the SD card. Try it once the plain options have been stable for a
+  day, and repeat the Background and Safari tabs tests.
+- `switch-cpu-khz=2091000`
+- `switch-emc-khz=1862400`, `1932800` and `2064000`
+- The ones marked untested in [BOOT-OPTIONS.md](BOOT-OPTIONS.md)

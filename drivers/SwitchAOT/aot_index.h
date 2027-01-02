@@ -39,7 +39,8 @@ bool switch_aot_index_remove(struct switch_aot_index *idx, const uint8_t cdhash[
 size_t switch_aot_index_evict_lru(struct switch_aot_index *idx, uint64_t max_bytes, struct switch_aot_item *evicted_out,
                                   size_t max_evict);
 
-// Images this translator cannot translate. The list holds the translator's own cdhash and starts over under another.
+// Verdicts that hold for one translator: the images it cannot translate, and those with nothing to translate. Each
+// list holds its translator's key and starts over under another.
 void switch_aot_refused_load(struct switch_aot_index *refused, const char *path,
                              const uint8_t translator[SWITCH_AOT_CDHASH_LEN]);
 bool switch_aot_refused_has(const struct switch_aot_index *refused, const uint8_t cdhash[SWITCH_AOT_CDHASH_LEN]);

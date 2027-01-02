@@ -2076,7 +2076,10 @@ xnu_test(
 
 xnu_test(
     name = "xnu_a64x_aot_test",
-    switch_data = ["translate/a64x_aot.c"],
+    switch_data = [
+        "translate/a64x_aot.c",
+        "translate/a64x_xnu.c",
+    ],
     switch_hdrs = ["switch/a64x_aot.h"],
     xnu27_data = ["osfmk:vm/vm_map.c"],
 )

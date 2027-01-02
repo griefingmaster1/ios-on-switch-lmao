@@ -15,10 +15,12 @@
 #define A64X_AOT_MAX_TEXT_BYTES (256ull * 1024ull * 1024ull)
 
 #define A64X_AOT_REG_UNREGISTER 1u
+/* The image has nothing to translate (a64x_aot_miss.flags and a64x_aot_reg_req.flags): mapped as it is, unread. */
+#define A64X_AOT_NATIVE 2u
 
 struct a64x_aot_miss {
     uint8_t orig_cdhash[A64X_AOT_CDHASH_LEN];
-    uint32_t reserved;
+    uint32_t flags;
     uint64_t slice_off;
     char path[A64X_AOT_PATH_MAX];
 };
@@ -40,7 +42,7 @@ struct a64x_aot_stats {
 
 struct a64x_aot_entry {
     uint8_t orig_cdhash[A64X_AOT_CDHASH_LEN];
-    uint32_t pad;
+    uint32_t flags;
     uint64_t data_file_id;
     uint64_t text_size;
     int64_t mtime_sec;
@@ -101,11 +103,21 @@ static inline struct a64x_aot_entry *a64x_aot_state_lookup(struct a64x_aot_state
                                                            uint64_t expected_text_size)
 {
     struct a64x_aot_entry *e = a64x_aot_state_find(st, orig_cdhash);
-    if (e == NULL || e->text_size != expected_text_size) {
+    if (e == NULL || (e->flags & A64X_AOT_NATIVE) != 0 || e->text_size != expected_text_size) {
         return NULL;
     }
     e->gen = ++st->gen_clock;
     return e;
+}
+
+static inline bool a64x_aot_state_is_native(struct a64x_aot_state *st, const uint8_t orig_cdhash[A64X_AOT_CDHASH_LEN])
+{
+    struct a64x_aot_entry *e = a64x_aot_state_find(st, orig_cdhash);
+    if (e == NULL || (e->flags & A64X_AOT_NATIVE) == 0) {
+        return false;
+    }
+    e->gen = ++st->gen_clock;
+    return true;
 }
 
 static inline void a64x_aot_state_clear_recent(struct a64x_aot_state *st,
@@ -146,6 +158,7 @@ static inline bool a64x_aot_state_register(struct a64x_aot_state *st, const uint
         }
     }
     memcpy(slot->orig_cdhash, orig_cdhash, A64X_AOT_CDHASH_LEN);
+    slot->flags = 0;
     slot->data_file_id = data_file_id;
     slot->text_size = text_size;
     slot->mtime_sec = mtime_sec;
@@ -154,6 +167,16 @@ static inline bool a64x_aot_state_register(struct a64x_aot_state *st, const uint
     slot->used = true;
     st->stats.registered = st->entry_count;
     a64x_aot_state_clear_recent(st, orig_cdhash);
+    return true;
+}
+
+static inline bool a64x_aot_state_register_native(struct a64x_aot_state *st,
+                                                  const uint8_t orig_cdhash[A64X_AOT_CDHASH_LEN])
+{
+    if (!a64x_aot_state_register(st, orig_cdhash, 1, 1, 0, 0)) {
+        return false;
+    }
+    a64x_aot_state_find(st, orig_cdhash)->flags = A64X_AOT_NATIVE;
     return true;
 }
 
@@ -173,7 +196,7 @@ static inline bool a64x_aot_state_unregister(struct a64x_aot_state *st, const ui
 }
 
 static inline bool a64x_aot_state_enqueue(struct a64x_aot_state *st, const uint8_t orig_cdhash[A64X_AOT_CDHASH_LEN],
-                                          uint64_t slice_off, const char *path)
+                                          uint64_t slice_off, uint32_t flags, const char *path)
 {
     if (path == NULL || path[0] != '/') {
         return false;
@@ -195,7 +218,7 @@ static inline bool a64x_aot_state_enqueue(struct a64x_aot_state *st, const uint8
     }
     struct a64x_aot_miss *dst = &st->queue[st->q_tail];
     memcpy(dst->orig_cdhash, orig_cdhash, A64X_AOT_CDHASH_LEN);
-    dst->reserved = 0;
+    dst->flags = flags;
     dst->slice_off = slice_off;
     memcpy(dst->path, path, len + 1u);
     st->q_tail = (st->q_tail + 1u) & (A64X_AOT_QUEUE_CAP - 1u);

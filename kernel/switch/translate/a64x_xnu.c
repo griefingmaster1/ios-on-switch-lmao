@@ -1326,6 +1326,13 @@ static int a64x_map_image(vm_map_t map, struct vnode *vp, off_t slice_off, const
             return error;
         }
     }
+    if (kind == A64X_IMAGE_ARM64) {
+        const struct cs_blob *blob = ubc_cs_blob_get(vp, CPU_TYPE_ANY, CPU_SUBTYPE_ANY, slice_off);
+        if (blob != NULL && a64x_aot_is_native(blob->csb_cdhash)) {
+            A64X_INC(a64x_images_native);
+            return 0;
+        }
+    }
     /* stubs go right after the image (same distance in every process) */
     uint64_t image_span = lay->vm_end - lay->exec_vmaddr;
     vm_map_offset_t image_end = 0;
@@ -1348,11 +1355,12 @@ static int a64x_map_image(vm_map_t map, struct vnode *vp, off_t slice_off, const
     if (kind == A64X_IMAGE_ARM64 && im->changed == 0) {
         /* plain arm64 with nothing the A57 lacks: keep the file's own mapping (byte-identical, no pager) */
         a64x_image_release(im);
+        a64x_aot_note_miss(vp, slice_off, A64X_AOT_NATIVE);
         A64X_INC(a64x_images_native);
         return 0;
     }
     if (lay->cs_size && lay->exec_filesize > 0) {
-        a64x_aot_note_miss(vp, slice_off);
+        a64x_aot_note_miss(vp, slice_off, 0);
     }
 
     int error = 0;

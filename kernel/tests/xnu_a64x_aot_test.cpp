@@ -58,6 +58,26 @@ TEST(XnuA64xAot, RegisterLookupUnregisterAndValidation)
     EXPECT_EQ(a64x_aot_state_lookup(st.get(), h1.data(), 16384), nullptr);
 }
 
+TEST(XnuA64xAot, NativeImagesAreNeverTakenForTranslatedOnes)
+{
+    auto st = std::make_unique<struct a64x_aot_state>();
+    auto h = MakeCdhash(7);
+    EXPECT_FALSE(a64x_aot_state_is_native(st.get(), h.data()));
+    EXPECT_TRUE(a64x_aot_state_enqueue(st.get(), h.data(), 0, A64X_AOT_NATIVE, "/var/containers/App/bin"));
+    struct a64x_aot_miss m = {};
+    ASSERT_TRUE(a64x_aot_state_dequeue(st.get(), &m));
+    EXPECT_EQ(m.flags, A64X_AOT_NATIVE);
+
+    ASSERT_TRUE(a64x_aot_state_register_native(st.get(), h.data()));
+    EXPECT_TRUE(a64x_aot_state_is_native(st.get(), h.data()));
+    EXPECT_EQ(a64x_aot_state_lookup(st.get(), h.data(), 1), nullptr);
+    EXPECT_FALSE(a64x_aot_state_enqueue(st.get(), h.data(), 0, 0, "/var/containers/App/bin"));
+
+    ASSERT_TRUE(a64x_aot_state_register(st.get(), h.data(), 100, 8192, 1, 0));
+    EXPECT_FALSE(a64x_aot_state_is_native(st.get(), h.data()));
+    EXPECT_NE(a64x_aot_state_lookup(st.get(), h.data(), 8192), nullptr);
+}
+
 TEST(XnuA64xAot, TableEvictsLeastRecentlyUsed)
 {
     auto st = std::make_unique<struct a64x_aot_state>();
@@ -86,11 +106,11 @@ TEST(XnuA64xAot, QueueDedupAndFifo)
     auto h1 = MakeCdhash(10);
     auto h2 = MakeCdhash(11);
 
-    EXPECT_FALSE(a64x_aot_state_enqueue(st.get(), h1.data(), 0, "relative/path"));
-    EXPECT_TRUE(a64x_aot_state_enqueue(st.get(), h1.data(), 0x4000, "/var/containers/App/bin1"));
+    EXPECT_FALSE(a64x_aot_state_enqueue(st.get(), h1.data(), 0, 0, "relative/path"));
+    EXPECT_TRUE(a64x_aot_state_enqueue(st.get(), h1.data(), 0x4000, 0, "/var/containers/App/bin1"));
     // Duplicate miss for same cdhash is suppressed.
-    EXPECT_FALSE(a64x_aot_state_enqueue(st.get(), h1.data(), 0x4000, "/var/containers/App/bin1"));
-    EXPECT_TRUE(a64x_aot_state_enqueue(st.get(), h2.data(), 0, "/var/containers/App/bin2"));
+    EXPECT_FALSE(a64x_aot_state_enqueue(st.get(), h1.data(), 0x4000, 0, "/var/containers/App/bin1"));
+    EXPECT_TRUE(a64x_aot_state_enqueue(st.get(), h2.data(), 0, 0, "/var/containers/App/bin2"));
     EXPECT_EQ(st->q_count, 2u);
 
     struct a64x_aot_miss m = {};
@@ -105,9 +125,9 @@ TEST(XnuA64xAot, QueueDedupAndFifo)
 
     // Once registered, enqueue stays suppressed; once unregistered, a fresh miss enqueues again.
     ASSERT_TRUE(a64x_aot_state_register(st.get(), h1.data(), 555, 8192, 10, 0));
-    EXPECT_FALSE(a64x_aot_state_enqueue(st.get(), h1.data(), 0x4000, "/var/containers/App/bin1"));
+    EXPECT_FALSE(a64x_aot_state_enqueue(st.get(), h1.data(), 0x4000, 0, "/var/containers/App/bin1"));
     ASSERT_TRUE(a64x_aot_state_unregister(st.get(), h1.data()));
-    EXPECT_TRUE(a64x_aot_state_enqueue(st.get(), h1.data(), 0x4000, "/var/containers/App/bin1"));
+    EXPECT_TRUE(a64x_aot_state_enqueue(st.get(), h1.data(), 0x4000, 0, "/var/containers/App/bin1"));
 }
 
 TEST(XnuA64xAotSource, KernelInvariantsHold)
@@ -126,6 +146,14 @@ TEST(XnuA64xAotSource, KernelInvariantsHold)
                 HasSubstr("kauth_cred_getuid(kauth_cred_get()) != 0"));
     EXPECT_THAT(aot, HasSubstr("va.va_uid != 0"));
     EXPECT_THAT(aot, HasSubstr("S_IWGRP | S_IWOTH"));
+
+    // An image with nothing to translate is known by its cdhash before anything reads its text.
+    const std::string xnu = switch_ios::test::SourceText("../switch/translate/a64x_xnu.c");
+    const std::string map_image = switch_ios::test::Body(xnu, "static int a64x_map_image(");
+    const size_t known = map_image.find("a64x_aot_is_native(blob->csb_cdhash)");
+    ASSERT_NE(known, std::string::npos);
+    EXPECT_LT(known, map_image.find("a64x_get_or_build_image("));
+    EXPECT_THAT(map_image, HasSubstr("a64x_aot_note_miss(vp, slice_off, A64X_AOT_NATIVE)"));
 
     const std::string enter_fn = switch_ios::test::Body(vm_map, "a64x_vm_map_enter_aot_text(");
     ASSERT_FALSE(enter_fn.empty());

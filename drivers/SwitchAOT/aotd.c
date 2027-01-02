@@ -22,6 +22,7 @@
 #include <sys/sysctl.h>
 #include <time.h>
 #include <unistd.h>
+#include <uuid/uuid.h>
 
 #include "macho.h"
 #include "pretranslate.h"
@@ -34,6 +35,7 @@ _Static_assert(CPU_STATE_IDLE == SWITCH_AOT_CPU_STATE_IDLE, "CPU_STATE_IDLE mism
 #define AOT_CACHE_DIR    "/private/var/Switch/aot-cache"
 #define AOT_INDEX_PATH   "/private/var/Switch/aot-cache/.index"
 #define AOT_REFUSED_PATH "/private/var/Switch/aot-cache/.refused"
+#define AOT_NATIVE_PATH  "/private/var/Switch/aot-cache/.native"
 #define AOT_DISK_CAP     (512ull * 1024ull * 1024ull)
 #define AOT_MAX_FILE_SZ  (256ull * 1024ull * 1024ull)
 #define AOT_WRITE_CHUNK  (256u * 1024u)
@@ -305,6 +307,29 @@ static size_t bootstrap_index(struct switch_aot_index *idx)
     return registered;
 }
 
+// The kernel's own scan gives this verdict, so a list from another kernel build does not count.
+static bool native_list_key(const uint8_t translator[SWITCH_AOT_CDHASH_LEN], uint8_t key[SWITCH_AOT_CDHASH_LEN])
+{
+    char text[64];
+    size_t len = sizeof(text);
+    uuid_t kernel;
+    if (sysctlbyname("kern.uuid", text, &len, NULL, 0) != 0 || uuid_parse(text, kernel) != 0) {
+        return false;
+    }
+    memcpy(key, translator, SWITCH_AOT_CDHASH_LEN);
+    for (size_t i = 0; i < sizeof(kernel); i++) {
+        key[i] ^= kernel[i];
+    }
+    return true;
+}
+
+static void register_native(const struct switch_aot_index *native)
+{
+    for (size_t i = 0; i < native->count; i++) {
+        (void)kernel_register(native->items[i].orig_cdhash, 0, 0, A64X_AOT_NATIVE);
+    }
+}
+
 enum miss_outcome {
     MISS_DONE,
     MISS_RETRY_LATER,
@@ -412,13 +437,20 @@ int main(void)
 
     struct switch_aot_index *idx = calloc(1, sizeof(*idx));
     struct switch_aot_index *refused = calloc(1, sizeof(*refused));
-    if (idx == NULL || refused == NULL) {
+    struct switch_aot_index *native = calloc(1, sizeof(*native));
+    if (idx == NULL || refused == NULL || native == NULL) {
         return 1;
     }
     uint8_t translator[SWITCH_AOT_CDHASH_LEN];
     bool remember = csops(getpid(), CS_OPS_CDHASH, translator, sizeof(translator)) == 0;
     if (remember) {
         switch_aot_refused_load(refused, AOT_REFUSED_PATH, translator);
+    }
+    uint8_t native_key[SWITCH_AOT_CDHASH_LEN];
+    bool remember_native = remember && native_list_key(translator, native_key);
+    if (remember_native) {
+        switch_aot_refused_load(native, AOT_NATIVE_PATH, native_key);
+        register_native(native);
     }
     size_t primed = bootstrap_index(idx);
     os_log(log, "ready: primed %zu cached AOT images (%llu bytes)", primed, (unsigned long long)idx->total_bytes);
@@ -440,6 +472,14 @@ int main(void)
             os_log_error(log, "aot_dequeue failed (errno %d)", errno);
             break;
         }
+        if (sz == sizeof(miss) && miss.flags == A64X_AOT_NATIVE) {
+            if (remember_native && !switch_aot_refused_has(native, miss.orig_cdhash) &&
+                switch_aot_refused_add(native, miss.orig_cdhash)) {
+                (void)kernel_register(miss.orig_cdhash, 0, 0, A64X_AOT_NATIVE);
+                (void)switch_aot_index_save(native, AOT_NATIVE_PATH);
+            }
+            continue;
+        }
         uint64_t wait_end_ms = now_uptime_ms();
         uint64_t dequeue_wait_ms = wait_end_ms >= wait_start_ms ? wait_end_ms - wait_start_ms : 0;
         if (sz == sizeof(miss) && !switch_aot_refused_has(refused, miss.orig_cdhash)) {
@@ -457,6 +497,7 @@ int main(void)
     if (host != MACH_PORT_NULL) {
         mach_port_deallocate(mach_task_self(), host);
     }
+    free(native);
     free(refused);
     free(idx);
     return 0;

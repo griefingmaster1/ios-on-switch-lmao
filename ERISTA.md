@@ -77,8 +77,8 @@ First boot args, in `switchroot/ios/bootargs.txt`:
 U-Boot prints each refusal on screen. `WRONG_BOARD` means U-Boot's `${t210b01}`/`${sku}` aren't `0`/`0`
 (`tools/package/boot_script.py` `BOARDS`).
 
-New since the hardware runs, and untested on a T210: GPU rail gating at idle, the A57 and MSELECT tuning, compressed
-display surfaces, and the DFLL's exit, which now parks the CPU on `pll_p_out4` (the occasional freeze may be that bug).
+GPU rail gating at idle, the A57 and MSELECT tuning, compressed display surfaces and the DFLL's exit, which parks the
+CPU on `pll_p_out4`, came after those runs. They are on by default and in daily use on the test console.
 If a boot that used to work fails, try `switch-no-a57-tune`, `switch-no-gpu-compression`, `switch-no-tiled-cache` and
 `switch-no-cde` before digging further. If part of an app stays black, `switch-no-planes` makes the GPU draw every layer.
 If Safari crashes on iOS 27, `switch-no-jit-patch` stops the kernel from patching its JavaScript code. Until 30 December
@@ -112,6 +112,11 @@ scale; not booted yet.
 The kernel scans a third-party app's whole executable before its first start after a boot, and read one over 32 MB twice:
 Geekbench 7, 103 MB, took 4.2 s to spawn. Pages with nothing to translate now skip the second pass, which halves the scan
 on a host with the same result; not booted yet.
+An app with nothing to translate was scanned again after every boot, because only translated apps reached `switch-aotd`.
+Spotify took 2.1 to 3.0 s to spawn on 1 and 2 January and left no line from the daemon, which fits that case. The daemon
+now keeps the cdhash of each such image in `/private/var/Switch/aot-cache/.native`, and the kernel maps it unread. The
+list starts over with a new kernel or translator. Geekbench and HW Test are still scanned: their stubs don't fit in the
+space their own files leave.
 
 On iOS 27 a rail Joy-Con becomes a game controller when used and stops being one at the next touch. Brushing a stick while
 touching the screen did that five times in ten minutes, starting gamecontrollerd each time. Within 1.5 s of a touch an
@@ -393,8 +398,10 @@ byte-identical.
    `vm_compressor=32` picks the mode an iPad uses (iOS 27 only). The kernel makes the folder, and swap files skip the
    data protection class on our Data volume, which has no per-file keys. Untested on a console.
    `SwitchAppPrefetch` now records the first 6 s of an app's start and up to 48 MiB, keeps the app's own files first
-   when it has to choose, and adds to an earlier record. One Spotify start took 5.5 s before this; the gain is not
-   measured.
+   when it has to choose, and adds to an earlier record. Its replay now stops only when memory is short; before, it
+   asked the resident set's policy, which refuses in everyday use. Over 1 and 2 January, Spotify opened in 0.9 to 1.6 s
+   with its files in memory and 4.8 to 10.3 s without, one start with 1092 separate page-ins. iOS's own launch
+   prefetcher discards what it records on the first start after a boot. The gain is not measured.
 
 ## Risk
 

@@ -109,7 +109,15 @@ invalidate:
     return NULLVP;
 }
 
-void a64x_aot_note_miss(struct vnode *vp, off_t slice_off)
+bool a64x_aot_is_native(const uint8_t orig_cdhash[A64X_AOT_CDHASH_LEN])
+{
+    lck_mtx_lock(&a64x_aot_lock);
+    const bool native = a64x_aot_st != NULL && a64x_aot_state_is_native(a64x_aot_st, orig_cdhash);
+    lck_mtx_unlock(&a64x_aot_lock);
+    return native;
+}
+
+void a64x_aot_note_miss(struct vnode *vp, off_t slice_off, uint32_t flags)
 {
     if (vp == NULLVP || slice_off < 0) {
         return;
@@ -140,7 +148,7 @@ void a64x_aot_note_miss(struct vnode *vp, off_t slice_off)
     struct a64x_aot_state *st = a64x_aot_state_ensure_locked();
     if (st != NULL) {
         st->stats.misses++;
-        wake = a64x_aot_state_enqueue(st, cdhash, (uint64_t)slice_off, path);
+        wake = a64x_aot_state_enqueue(st, cdhash, (uint64_t)slice_off, flags, path);
     }
     if (wake) {
         wakeup(&a64x_aot_waitq);
@@ -204,6 +212,13 @@ static int sysctl_a64x_aot_register(__unused struct sysctl_oid *oidp, __unused v
         return error;
     }
 
+    if (reg_req.flags == A64X_AOT_NATIVE) {
+        lck_mtx_lock(&a64x_aot_lock);
+        struct a64x_aot_state *native_st = a64x_aot_state_ensure_locked();
+        const bool registered = native_st != NULL && a64x_aot_state_register_native(native_st, reg_req.orig_cdhash);
+        lck_mtx_unlock(&a64x_aot_lock);
+        return registered ? 0 : ENOMEM;
+    }
     if ((reg_req.flags & A64X_AOT_REG_UNREGISTER) != 0 || reg_req.data_file_id == 0) {
         lck_mtx_lock(&a64x_aot_lock);
         if (a64x_aot_st != NULL) {
