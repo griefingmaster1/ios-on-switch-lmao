@@ -31,7 +31,7 @@ console, switch it off, damage files on the card or damage the hardware.
 | `switch-cpu-khz=1887000` | CPU top speed. Without the option it is 1785 MHz. | Tested, no crashes so far |
 | `switch-cpu-khz=1989000` | CPU top speed, at a slightly higher voltage | Tested, in daily use. Geekbench 7 finished plugged in and on battery. The power cut out three times on battery at about 45%, with memory at 1996800, so the CPU now slows to 1581 MHz at 60% and below and to 1224 MHz at 20% and below. With the second step at 30%, the console played video from 83% to 5% without a cut and iOS shut it down. |
 | `switch-cpu-khz=2091000` | CPU top speed, at a higher voltage again | Untested |
-| `switch-gpu-khz=921600` | GPU at 921 MHz. Without the option it is 768 MHz. | **Don't use.** The console switched itself off. |
+| `switch-gpu-khz=921600` | GPU at 921 MHz. Without the option it is 768 MHz. | **Don't use day to day.** The console switched itself off, with memory at 2131 MHz. [V1-TESTS.md](V1-TESTS.md) has a safer way to try it. At 60% battery and below it drops to 461 MHz. |
 | `switch-sd-ddr200` | DDR200 mode, on cards that support it | Tested with one Samsung 128 GB card. Back up the card first. |
 | `switch-rdonly-ra-kb=128` | Reads further ahead on the SD card. 64 without the option, 128 at most. | Tested |
 

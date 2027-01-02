@@ -339,7 +339,8 @@ byte-identical.
    `switch-gpu-khz=921600` (or `768000`) runs that rate at that voltage; a chip that would need more than 1150 mV, and
    any other value, keeps the default. By voltage squared times clock 921.6 MHz draws about 1.7 times the default's
    dynamic power. A v1 ran it on 28 December with the EMC at 2131 MHz and stopped twice, once going dark with no panic
-   until POWER was pressed; which of the two did it is open. The boot log's `SwitchReset` lines say why the PMIC last
+   until POWER was pressed; which of the two did it is open. Battery tier 1 (60% and below) now ends the overclock; that
+   PLL has no 768 MHz divider, so the GPU runs 460.8 MHz there. The boot log's `SwitchReset` lines say why the PMIC last
    turned off. The default stays 56 mV under the fixed table and has held on two consoles.
 9. **Wi-Fi, Bluetooth, audio, video engines.** Bluetooth needed nothing. Audio: PLLA_MISC0 takes the T210 default
    (0x12000020), not the B01's lock-enable value. After each power-on of the APE partition the driver runs the T210's

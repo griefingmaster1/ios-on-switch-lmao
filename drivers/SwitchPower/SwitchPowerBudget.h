@@ -16,15 +16,17 @@ extern "C" {
 #define SWITCH_BUDGET_GPU_STOCK_KHZ 921600u
 #define SWITCH_BUDGET_GPU_BOOST_KHZ 921600u
 #define SWITCH_BUDGET_GPU_LPM_KHZ   384000u
+// The v1's default rate. A v1 overclocked to 921.6 MHz has no divider for it and runs 460.8 MHz instead.
+#define SWITCH_BUDGET_GPU_BATTERY_KHZ 768000u
 
 #define SWITCH_BUDGET_TIER_MAX 3u
 
 // What the battery can feed without the cell falling to the MAX77620's 2.8 V low-battery cutoff, which takes the power
 // away with no warning. A v1's pack read 3138 mV at 51 % under a four-core benchmark at 1989 MHz and was cut off at 42
-// % and 45 % at 1989 MHz. Tier 1 caps the CPU at 1581 MHz (1131 mV, two thirds of 1989's power), tier 2 at 1224 MHz
-// (under half) and the GPU at 460.8 MHz. Under video that pack averaged 3440..3660 mV in tier 1. Charge sets the tier
-// ahead of the load, as the cutoff comes faster than any reading; a low reading raises it, charger or not, and holds it
-// until the average recovers.
+// % and 45 % at 1989 MHz. Tier 1 caps the CPU at 1581 MHz (1131 mV, two thirds of 1989's power) and ends a GPU
+// overclock, tier 2 caps the CPU at 1224 MHz (under half) and the GPU at 460.8 MHz. Under video that pack averaged
+// 3440..3660 mV in tier 1. Charge sets the tier ahead of the load, as the cutoff comes faster than any reading; a low
+// reading raises it, charger or not, and holds it until the average recovers.
 #define SWITCH_BATTERY_TIER_MAX     2u
 #define SWITCH_BATTERY_RECOVERED_MV 3700u
 
@@ -130,11 +132,10 @@ static inline void switch_power_budget_step(uint8_t prev_tier, const struct swit
         const uint32_t batteryCpu = in->battery_tier == 1 ? 1581000u : 1224000u;
         if (cpu > batteryCpu)
             cpu = batteryCpu;
-        if (in->battery_tier > 1) {
-            if (gpu > 460800u)
-                gpu = 460800u;
-            boost = false;
-        }
+        const uint32_t batteryGpu = in->battery_tier == 1 ? SWITCH_BUDGET_GPU_BATTERY_KHZ : 460800u;
+        if (gpu > batteryGpu)
+            gpu = batteryGpu;
+        boost = false;
     }
 
     if (in->low_power_mode) {

@@ -187,6 +187,8 @@ With the logs, send:
 6. Use it for 15 minutes and note whether it slows down as it gets warm.
 7. Open **HW Test**, tap **Start** and leave it alone until it finishes. It takes about 15 minutes.
 
+[V1-TESTS.md](V1-TESTS.md) checks every part of the console.
+
 ## If it won't start
 
 - **It stopped after you added a boot option.** Remove the option from `bootargs.txt`.

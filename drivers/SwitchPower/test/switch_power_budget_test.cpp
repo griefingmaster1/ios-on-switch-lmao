@@ -72,7 +72,8 @@ TEST(SwitchPowerBudget, ABatteryThatSagsIsAskedForLess)
     in.battery_tier = 1;
     switch_power_budget_step(0, &in, &out);
     EXPECT_EQ(out.cpu_max_khz, 1581000u);
-    EXPECT_EQ(out.gpu_max_khz, SWITCH_BUDGET_GPU_STOCK_KHZ);
+    EXPECT_EQ(out.gpu_max_khz, 768000u) << "the v1's default GPU rate stays, an overclock does not";
+    EXPECT_FALSE(out.gpu_boost_allowed);
     in.battery_tier = 2;
     switch_power_budget_step(0, &in, &out);
     EXPECT_EQ(out.cpu_max_khz, 1224000u);
