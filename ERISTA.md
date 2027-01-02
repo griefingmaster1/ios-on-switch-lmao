@@ -142,9 +142,11 @@ job and cannot be dropped, so the driver gives the unsubmitted command buffer up
 now prints ESR and the A57's cache error registers, and the record keeps the first CPU to panic. None of this has booted
 yet.
 
-YouTube at 30 fps shows one or two frames 16 ms late every 6 s. The decoder keeps up; drawing the screen takes about 17.1 ms
-on those frames and the panel's period is 16.7. A late frame in steady 30 Hz video now raises the CPU clock for a second,
-as one in a 60 Hz animation already did; not booted yet.
+YouTube at 30 fps shows one or two frames 16 ms late every 6 s. The decoder keeps up. Core Animation's own timings put
+drawing the screen at about 17.1 ms, 10 of them on the CPU before the GPU starts, and the frame still waits 16 ms for its
+turn on the panel. A late frame costs about the same but starts being drawn one 16.7 ms period late, and a release log
+does not say why. A late frame in steady 30 Hz video raises the CPU clock for a second, as one in a 60 Hz animation
+already did.
 
 An access point can drop the console while it sleeps, and the firmware raises no event for that at the wake. Wi-Fi stayed
 "connected" with no traffic for two hours. The driver now asks the firmware for the access point after each wake and
@@ -257,7 +259,8 @@ every frame for its whole 10 s on 28 December: a swap's memory admission and the
 other's grant every frame. Fixed in `SwitchDisplayBandwidthDisplay.h`, not booted yet. Shift and 123 on the
 keyboard stalled the app's main thread for 0.4 to 0.6 s. In a recording most of that was a split keyboard transition
 the 10.2-inch iPad's layout class starts at every change; fixed in `ui_scale_sites_24B119.h` (TextInputUI
-`supportsSplitStyle`), not booted yet. While charging, the battery passed 42 C with the fan at 51/256, and iOS throttled
+`supportsSplitStyle`). On a v1 a change went from about 450 ms to 180 ms, all of it the full layout iOS runs whenever
+the keyplane's name changes. While charging, the battery passed 42 C with the fan at 51/256, and iOS throttled
 itself for the rest of the session. A warm battery raises the fan (`SwitchThermalCurve.h`), but at 153/256 it still
 reached 45 C on 31 December, off the charger too, and iOS spent most of the session throttled. The fan now reaches full
 speed at 42 C of battery, not booted yet. NVDEC decoded every HW Test codec up to 4K in a debug build on 27 December, then
