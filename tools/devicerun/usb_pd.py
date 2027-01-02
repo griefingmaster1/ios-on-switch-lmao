@@ -109,10 +109,9 @@ USB_PD = [
         (
             'SwitchPD: BM92T36 settings ',
             'SwitchPD: leaving the BM92T36 as this boot set it',
-            'SwitchPD: no Shut Down notification',
         ),
         process=KERNEL,
-        regex=r'(?P<what>not all back|leaving the BM92T36|no Shut Down notification)',
+        regex=r'(?P<what>not all back|leaving the BM92T36)',
         show=('what',),
         source=SETTINGS,
         note='Shut Down and Restart put the BM92T36 back as the boot found it',
