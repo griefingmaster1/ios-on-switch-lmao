@@ -357,31 +357,6 @@ http_archive(
     urls = ["https://github.com/webmproject/libwebp/archive/refs/tags/v1.5.0.tar.gz"],
 )
 
-http_archive(
-    name = "libtiff_src",
-    build_file_content = _SOURCE_BUILD,
-    sha256 = "67160e3457365ab96c5b3286a0903aa6e78bdc44c4bc737d2e486bcecb6ba976",
-    strip_prefix = "tiff-4.7.0",
-    urls = ["https://download.osgeo.org/libtiff/tiff-4.7.0.tar.gz"],
-)
-
-http_archive(
-    name = "giflib_src",
-    build_file_content = _SOURCE_BUILD,
-    sha256 = "be7ffbd057cadebe2aa144542fd90c6838c6a083b5e8a9048b8ee3b66b29d5fb",
-    strip_prefix = "giflib-5.2.2",
-    type = "tar.gz",
-    urls = ["https://sourceforge.net/projects/giflib/files/giflib-5.2.2.tar.gz/download"],
-)
-
-http_archive(
-    name = "sqlite3_src",
-    build_file_content = _SOURCE_BUILD,
-    sha256 = "6e2a845a493026bdbad0618b2b5a0cf48584faab47384480ed9f592d912f23ec",
-    strip_prefix = "sqlite-amalgamation-3510200",
-    urls = ["https://www.sqlite.org/2026/sqlite-amalgamation-3510200.zip"],
-)
-
 # hekate v6.5.4 (CTCaer, GPL-2.0-only): the BDK and FatFs install-ios.bin is built on (boot/installer).
 http_archive(
     name = "hekate",
