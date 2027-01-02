@@ -27,7 +27,6 @@
 #include "util/hash_table.h"
 #include "util/u_dynarray.h"
 #include "util/u_math.h"
-#include "c99_alloca.h"
 
 /**
  * Analyzes a sequence of operations to determine some aspects of the range of
@@ -1678,7 +1677,7 @@ get_phi_query(struct analysis_state *state, struct scalar_query q, uint32_t *res
       scalar_insert(state->range_ht, get_scalar_key(&q.head), safe_value);
 
       struct set *visited = _mesa_pointer_set_create(NULL);
-      nir_scalar *defs = alloca(sizeof(nir_scalar) * 64);
+      nir_scalar defs[64];
       unsigned def_count = search_phi_bcsel(q.scalar, defs, 64, visited);
       _mesa_set_destroy(visited, NULL);
 
@@ -1967,6 +1966,38 @@ unsigned_upper_bound_alu_supported(nir_scalar scalar)
    }
 }
 
+static uint32_t uub_iadd(uint32_t max, uint32_t x, uint32_t y)
+{
+   return MIN2((uint64_t)x + y, max);
+}
+
+static uint32_t uub_shl_const(unsigned bit_size, uint32_t max, uint32_t x, uint32_t C)
+{
+   C &= (bit_size - 1);
+   if (util_last_bit(x) + C > bit_size)
+      return (max << C) & max;
+   return x << C;
+}
+
+static uint32_t uub_imul_const(unsigned bit_size, uint32_t max, uint32_t x, uint32_t C)
+{
+   /* TODO: This is just a conservative approximation. For example:
+    * x=2 and C=129 would have a uub of 130 instead of 129.
+    */
+   uint32_t res = 0;
+
+   while (C) {
+      unsigned b = util_last_bit(C) - 1;
+      C &= ~(1u << b);
+
+      res = uub_iadd(max, res, uub_shl_const(bit_size, max, x, b));
+      /* Because we're scanning the bits in reverse, we know what the low bits are. */
+      res &= ~bitmask(b);
+   }
+
+   return res;
+}
+
 static void
 get_alu_uub(struct analysis_state *state, struct scalar_query q, uint32_t *result, const uint32_t *src)
 {
@@ -2035,18 +2066,18 @@ get_alu_uub(struct analysis_state *state, struct scalar_query q, uint32_t *resul
       break;
    }
    case nir_op_imul: {
-      if (src[0] == 0 || (src[0] * src[1]) / src[0] == src[1]) /* check overflow */
-         *result = src[0] * src[1];
-      *result = MIN2(*result, max);
-
       nir_scalar src0_scalar = nir_scalar_chase_alu_src(q.scalar, 0);
       nir_scalar src1_scalar = nir_scalar_chase_alu_src(q.scalar, 1);
       if (nir_scalar_is_const(src0_scalar)) {
          uint32_t const_val = nir_scalar_as_uint(src0_scalar);
-         *result = const_val ? MIN2(*result, max / const_val * const_val) : 0;
+         *result = uub_imul_const(q.scalar.def->bit_size, max, src[1], const_val);
       } else if (nir_scalar_is_const(src1_scalar)) {
          uint32_t const_val = nir_scalar_as_uint(src1_scalar);
-         *result = const_val ? MIN2(*result, max / const_val * const_val) : 0;
+         *result = uub_imul_const(q.scalar.def->bit_size, max, src[0], const_val);
+      } else {
+         if (src[0] == 0 || (src[0] * src[1]) / src[0] == src[1]) /* check overflow */
+            *result = src[0] * src[1];
+         *result = MIN2(*result, max);
       }
       break;
    }
@@ -2062,10 +2093,19 @@ get_alu_uub(struct analysis_state *state, struct scalar_query q, uint32_t *resul
    case nir_op_ishr: {
       nir_scalar src1_scalar = nir_scalar_chase_alu_src(q.scalar, 1);
       uint32_t mask = q.scalar.def->bit_size - 1u;
-      if (src[0] <= 2147483647 && nir_scalar_is_const(src1_scalar))
-         *result = src[0] >> (nir_scalar_as_uint(src1_scalar) & mask);
-      else
-         *result = src[0];
+      if (src[0] <= bitmask(mask)) {
+         /* Non-negative sources behave the same as ushr. */
+         if (nir_scalar_is_const(src1_scalar))
+            *result = src[0] >> (nir_scalar_as_uint(src1_scalar) & mask);
+         else
+            *result = src[0];
+      } else {
+         /* Sign extension can increase the unsigned value
+          * (0xfc000000 >> 26 = 0xffffffff)
+          */
+         unsigned shift = MIN2(src[1],  mask);
+         *result = (uint32_t)(util_sign_extend(src[0], q.scalar.def->bit_size) >> shift) & max;
+      }
       break;
    }
    case nir_op_iadd:

@@ -15,6 +15,9 @@ its reason. The Bazel build (`BUILD.bazel` files beside the `meson.build` files 
 ios-on-switch-lmao's own and is not part of Mesa: one action per compile and per generator, meson's flags and orders exactly
 (bazel/defs.bzl explains the path conventions), so the dylibs are the ones meson makes, byte for byte.
 
+The commit "mesa: take 32 NIR and SPIR-V fixes" holds backports from Mesa's main branch, listed in its message. Drop it when
+moving to a commit that has them.
+
 Moving to a new Mesa commit: on a branch, replace the paths above with the new commit's (`git archive <commit>
 <paths> | tar -x -C third_party/mesa`), commit that as the import, rebase ios-on-switch-lmao's Mesa commits onto it, then
 update the BUILD files where Mesa's meson.build files changed (new sources, generators or flags). Compare against a
