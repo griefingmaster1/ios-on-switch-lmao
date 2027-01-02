@@ -227,7 +227,7 @@ console's first card did not. Both are fixed, and `sd_power_loss_test` fails wit
 console, and the crash itself is not explained.
 
 `switch-sd-ddr200` lets a card that lists DDR200 use it at the same 199.68 MHz clock. One v1
-has run it since 30 December. Its logs for 1 and 2 January show four reads that failed their CRC and were tried again. hekate's DDR200 tuning is written for the X1 but is compiled out of
+has run it since 30 December. Its logs show occasional reads that failed their CRC and were tried again. hekate's DDR200 tuning is written for the X1 but is compiled out of
 its releases, so other consoles may differ. A card with no sampling window at boot goes back to SDR104, and so does one
 whose transfers keep failing.
 
