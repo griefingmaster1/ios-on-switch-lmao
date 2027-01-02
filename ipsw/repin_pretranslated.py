@@ -27,7 +27,9 @@ def repin(text: str, kind: str, digests: dict[str, str]) -> str:
     for name, digest in digests.items():
         old = f'"{name}": "{pins[name]}"'
         if text.count(old) != 1:
-            raise SystemExit(f'ipsw/pins.bzl: {name} is pinned {text.count(old)} times with one digest; edit it by hand')
+            raise SystemExit(
+                f'ipsw/pins.bzl: {name} is pinned {text.count(old)} times with one digest; edit it by hand'
+            )
         text = text.replace(old, f'"{name}": "{digest}"')
     return text
 
