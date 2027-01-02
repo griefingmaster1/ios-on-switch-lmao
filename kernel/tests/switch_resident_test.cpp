@@ -85,6 +85,20 @@ TEST(SwitchResident, BudgetShrinksWithHeadroomBeforeAnyPressureLevel)
     }
 }
 
+TEST(SwitchResident, AnAppsStartIsReadAheadUntilMemoryIsShort)
+{
+    switch_resident_state s = Settled();
+    s.hot_pages = kCap + 1;
+    s.available_pages = (750ull << 20) / kPage;
+    EXPECT_NE(switch_resident_judge(&s), SWITCH_RESIDENT_KEEP);
+    EXPECT_TRUE(switch_resident_launch_room(&s));
+    s.free_pages = s.free_reserved - 1;
+    EXPECT_FALSE(switch_resident_launch_room(&s));
+    s = Settled();
+    s.headroom_pages = 0;
+    EXPECT_FALSE(switch_resident_launch_room(&s));
+}
+
 TEST(SwitchResident, NeverTurnsTheScanAwayBelowTheFreeReserve)
 {
     switch_resident_state s = Settled();

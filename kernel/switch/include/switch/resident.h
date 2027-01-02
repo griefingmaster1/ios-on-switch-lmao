@@ -93,6 +93,14 @@ static inline enum switch_resident_verdict switch_resident_judge(const struct sw
     return SWITCH_RESIDENT_KEEP;
 }
 
+/* Whether an app's start may be read ahead. The app faults the same pages itself, and a file page counts as available
+ * memory as a free one does, so only real shortage refuses. The policy above would refuse most starts: 700 to 800 MiB
+ * are available in everyday use on 4 GiB, and the set plus jetsam's threshold pass that at about 150 MiB of set. */
+static inline bool switch_resident_launch_room(const struct switch_resident_state *s)
+{
+    return s->headroom_pages != 0u && s->free_pages >= s->free_reserved;
+}
+
 /* The scan's own bound, whatever the policy says. Owned by the page-out scan thread, across its calls. */
 struct switch_resident_scan {
     uint32_t keep_run; /* keeps since the scan last stole a page */
@@ -128,6 +136,7 @@ extern bool switch_vm_resident_keep(void);
 extern void switch_vm_resident_stole(void);
 /* The policy's verdict for a reader about to add pages to the set; counts nothing. */
 extern bool switch_vm_resident_has_room(void);
+extern bool switch_vm_resident_launch_has_room(void);
 extern bool switch_vm_resident_replay_marks(void);
 extern void switch_vm_resident_set_replay_marks(bool on);
 /* osfmk/vm/vm_pageout.c, each tree: what jetsam counts as available, and its soft threshold. */

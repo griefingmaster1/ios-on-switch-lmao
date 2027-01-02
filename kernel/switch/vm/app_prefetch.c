@@ -179,7 +179,7 @@ static void app_replay_profile(const struct switch_app_profile *prof, uint64_t g
             APP_STAT_INC(replay_preempted);
             break;
         }
-        if (!switch_vm_resident_has_room()) {
+        if (!switch_vm_resident_launch_has_room()) {
             APP_STAT_INC(replay_yields_pressure);
             break;
         }

@@ -111,6 +111,13 @@ bool switch_vm_resident_has_room(void)
     return switch_resident_judge(&s) == SWITCH_RESIDENT_KEEP;
 }
 
+bool switch_vm_resident_launch_has_room(void)
+{
+    const struct switch_resident_state s = switch_vm_resident_state();
+
+    return switch_resident_launch_room(&s);
+}
+
 bool switch_vm_resident_replay_marks(void)
 {
     return os_atomic_load(&g_replay_marks, relaxed) != 0u;
