@@ -52,8 +52,9 @@ bool backdropEligibleOwner(__unsafe_unretained SwitchMetalTexture *tex, __unsafe
            tex->_raw.format == owner->_raw.format;
 }
 
-// Whether a stamp (backdropLiveStamp) sees every write of `owner`'s memory. It does not for an IOSurface: another process's
-// GPU writes move no count held here and leave the surface's seed, so an app's redrawn layer would match its old stamp.
+// Whether a stamp (backdropLiveStamp) sees every write of `owner`'s memory. It does not for an IOSurface: another
+// process's GPU writes move no count held here and leave the surface's seed, so an app's redrawn layer would match its
+// old stamp.
 bool backdropWritesTracked(__unsafe_unretained SwitchMetalTexture *owner)
 {
     return !owner->_surface && !owner->_surfaceWrites && !owner->_buffer &&

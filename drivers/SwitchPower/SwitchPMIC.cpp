@@ -51,8 +51,8 @@
 // switchroot ATF's tegra_soc_prepare_system_reset() runs r2p_reboot_to_payload() for any PSCI SYSTEM_RESET unless
 // PMC_SCRATCH0 asks for RCM (plat/nvidia/tegra/soc/t210/plat_psci_handlers.c, plat_sip_calls.c): hekate copied to
 // IRAM with the boot configuration TEGRA_SIP_R2P_SET_CFG left (zeroes here: no autoboot, so hekate shows its menu), a
-// warm reset, the boot ROM's SDRAM init patched to jump to it. That is how L4T Linux and Android go back to hekate on an
-// unpatched v1. Should SYSTEM_RESET
+// warm reset, the boot ROM's SDRAM init patched to jump to it. That is how L4T Linux and Android go back to hekate on
+// an unpatched v1. Should SYSTEM_RESET
 // return, the PMIC power-off below runs.
 //
 // Panics keep their screen: PE_halt_restart is also handed the panic callouts and, from halt_all_cpus(TRUE) at the
@@ -176,9 +176,9 @@ int moduleClockOn()
                cnfgOn, ame, ameOn);
     }
 #if SWITCH_BOARD_ICOSA && (DEVELOPMENT || DEBUG)
-    // Every MAX77620 register as this boot found them (0x00..0x5f; only the 32 kHz bits above are ours by now), for a diff
-    // against switchroot Linux's i2cdump: the v1's Wi-Fi came up after a Linux session but not from a cold boot after
-    // iOS (2 December). Logged every boot to power.log.
+    // Every MAX77620 register as this boot found them (0x00..0x5f; only the 32 kHz bits above are ours by now), for a
+    // diff against switchroot Linux's i2cdump: the v1's Wi-Fi came up after a Linux session but not from a cold boot
+    // after iOS (2 December). Logged every boot to power.log.
     for (uint8_t row = 0; row < 0x60; row += 0x10) {
         uint8_t v[16] = {};
         for (uint8_t i = 0; i < 16; ++i)

@@ -12,7 +12,7 @@ extern "C" {
 #endif
 
 #define SWITCH_APP_PROFILE_MAGIC        "SWCHAP01"
-#define SWITCH_APP_PROFILE_VERSION      1u
+#define SWITCH_APP_PROFILE_VERSION      2u
 #define SWITCH_APP_PROFILE_DIR          "/private/var/Switch/app-prefetch"
 #define SWITCH_APP_PROFILE_MAX_BYTES    16384u
 #define SWITCH_APP_PREFETCH_VOLUMES     4u

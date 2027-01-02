@@ -61,8 +61,8 @@ extern "C" {
 int switch_suspend_start(void);
 void switch_suspend_release_wake_hold(void);
 bool switch_suspend_sc7_aborted(void);
-// The firmware returned from SYSTEM_SUSPEND without suspending; isr is ISR_EL1 just before the call. Boot CPU, interrupts
-// off: the wake reports it.
+// The firmware returned from SYSTEM_SUSPEND without suspending; isr is ISR_EL1 just before the call. Boot CPU,
+// interrupts off: the wake reports it.
 void switch_suspend_sc7_refused(uint32_t isr);
 
 #ifdef __cplusplus

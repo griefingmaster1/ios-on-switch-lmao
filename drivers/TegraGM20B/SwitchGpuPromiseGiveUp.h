@@ -14,9 +14,9 @@
  * a keep after that is accepted, and its job writes the surface for the frames after. A keep under way ends the bound
  * (keeping) until the job is kept or refused (switch_gpu_giveup_rehold), and a release ends it.
  *
- * A present job cannot be taken back once kicked, and the display panics when a present takes 10 s. A promise it waits on
- * is given up SWITCH_GPU_GIVEUP_PRESENT_NS after it parked even where the holder armed a later bound; a keep before that
- * bound is then still accepted.
+ * A present job cannot be taken back once kicked, and the display panics when a present takes 10 s. A promise it waits
+ * on is given up SWITCH_GPU_GIVEUP_PRESENT_NS after it parked even where the holder armed a later bound; a keep before
+ * that bound is then still accepted.
  *
  * A kept promise is never given up by time. Its job's end releases the word (its fence interrupt's pass finds it
  * moved); a job that does not end is the hang rule's (tgm_chan_check_progress: TGM_HANG_NS without progress, then the
@@ -328,11 +328,11 @@ static inline int switch_gpu_giveup_recall(const struct switch_gpu_giveups *g,
 	return 1;
 }
 
-/* A reader parks on the promise at `now`: a GPU job (reader; `display`: a present job), or a waiter that leaves itself. Its caller gives a new
- * entry its due: the promise's bound (switch_gpu_giveup_bound), or the hang rule's look once kept. The entry, or -1 when
- * there is nothing to wait for (no promise slot's word, the word moved, or its page has another owner). A record an
- * earlier promise of the slot left is dropped: its word moved or its page changed hands, or the slot could not have been
- * made again. */
+/* A reader parks on the promise at `now`: a GPU job (reader; `display`: a present job), or a waiter that leaves itself.
+ * Its caller gives a new entry its due: the promise's bound (switch_gpu_giveup_bound), or the hang rule's look once
+ * kept. The entry, or -1 when there is nothing to wait for (no promise slot's word, the word moved, or its page has
+ * another owner). A record an earlier promise of the slot left is dropped: its word moved or its page changed hands, or
+ * the slot could not have been made again. */
 static inline int switch_gpu_giveup_park(struct switch_gpu_giveups *g,
 					 const struct switch_gpu_giveup_ops *ops, uint32_t offset,
 					 uint32_t value, const char *waiter, const char *who,

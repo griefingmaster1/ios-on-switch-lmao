@@ -59,8 +59,8 @@ TEST_P(GiveUp, AWithdrawBeforeTheDefaultBoundLetsItsReaderGo)
 	EXPECT_FALSE(fake::call.pending);
 }
 
-// An arm after the reader parked replaces the default bound with the holder's own, but a present job waits no longer than
-// its limit: the display panics at 10 s. The holder's command buffer has not failed then, so its keep is accepted.
+// An arm after the reader parked replaces the default bound with the holder's own, but a present job waits no longer
+// than its limit: the display panics at 10 s. The holder's command buffer has not failed then, so its keep is accepted.
 TEST_P(GiveUp, AnArmReplacesTheDefaultBoundUpToAPresentJobsLimit)
 {
 	const uint64_t bound = GetParam().present ? 7000 : 11000;

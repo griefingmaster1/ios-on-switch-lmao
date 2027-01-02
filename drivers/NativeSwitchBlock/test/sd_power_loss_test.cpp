@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // The host block cache over a card with a volatile write cache of its own, which keeps or loses each unflushed write as
-// it likes when power goes. APFS is only whole after that if no write reaches the card before every write older than the
-// barrier between them is in flash.
+// it likes when power goes. APFS is only whole after that if no write reaches the card before every write older than
+// the barrier between them is in flash.
 #include <gtest/gtest.h>
 
 #include <array>

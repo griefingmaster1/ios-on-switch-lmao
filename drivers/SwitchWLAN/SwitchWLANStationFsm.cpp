@@ -1033,7 +1033,8 @@ void SwitchWLAN::startPowerAsync(bool on)
 }
 
 // After a wake without its access point the BCM4356 hears nothing: every scan ends empty and every join finds no such
-// network until the radio goes down and up. The request stands until the pause is granted, so a sleep in between keeps it.
+// network until the radio goes down and up. The request stands until the pause is granted, so a sleep in between keeps
+// it.
 void SwitchWLAN::startRadioCycleAsync()
 {
     powerInProgress_ = true;

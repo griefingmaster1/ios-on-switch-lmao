@@ -1,6 +1,6 @@
 // SwitchMotionBias.h's gyroscope offset learning through SwitchMotionFusion on the host: an offset at rest is learned
-// perpendicular to gravity at once and along it from a second attitude or a long rest; shorter turns about the vertical,
-// at any rate, before or after a rest, and slow tilts are not.
+// perpendicular to gravity at once and along it from a second attitude or a long rest; shorter turns about the
+// vertical, at any rate, before or after a rest, and slow tilts are not.
 #include <gtest/gtest.h>
 
 #include <algorithm>

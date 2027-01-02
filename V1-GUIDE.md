@@ -41,7 +41,7 @@ This erases any iOS already on the card.
 2. Download the source:
 
    ```bash
-   cd ~/Downloads && git clone https://github.com/griefingmaster1/ios-on-switch-lmao.git
+   cd ~/Downloads && git clone https://github.com/griefingmaster1/ios-on-switchv1.git ios-on-switch-lmao
    ```
 
    ```bash

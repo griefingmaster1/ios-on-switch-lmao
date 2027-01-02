@@ -348,9 +348,9 @@ static inline uint32_t tgm_napll_select_rate_khz(uint32_t target_khz, int ceil_u
 
 
 /* The fixed PLL's pick as a frequency margin (the Switch v1: GM20B B1 has no NAPLL here, and its T210 NA table already
- * needs ~950 mV near the top, so tgm_napll_select_rate_khz's voltage margin would refuse every row): row k is taken when
- * the table's NA voltage of the first row at or above k * (100 + margin_pct) / 100 fits ceil_uv, i.e. the clock runs
- * margin_pct below what that voltage is rated for. A row whose margin lands past the table's last row does not fit. */
+ * needs ~950 mV near the top, so tgm_napll_select_rate_khz's voltage margin would refuse every row): row k is taken
+ * when the table's NA voltage of the first row at or above k * (100 + margin_pct) / 100 fits ceil_uv, i.e. the clock
+ * runs margin_pct below what that voltage is rated for. A row whose margin lands past the table's last row does not fit. */
 static inline uint32_t tgm_fixed_select_rate_khz(uint32_t target_khz, int ceil_uv, int margin_pct,
 						  uint32_t (*row_khz)(int),
 						  int (*row_na_uv)(uint32_t, int), int speedo,

@@ -206,8 +206,8 @@ TEST_F(ResourceSetTest, ReadmittedMemberInUnnamedTransferStillNamesSet)
     EXPECT_TRUE(used(chunk.handle, kWrite));
 }
 
-// An upload's job names no set (transfer.cpp), so when what it uses becomes a member between its view and its submission
-// the kernel refuses that use instead of answering that a generation ended
+// An upload's job names no set (transfer.cpp), so when what it uses becomes a member between its view and its
+// submission the kernel refuses that use instead of answering that a generation ended
 TEST_F(ResourceSetTest, AUseThatBecomesAMemberAsItsUnnamedJobArrivesIsSubmittedAgain)
 {
     static gm20b::Kernel *joinKernel;

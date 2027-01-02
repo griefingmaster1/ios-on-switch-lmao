@@ -280,7 +280,8 @@ TEST_F(ThermalDfll, ARefusedRateFailsThatRequestAloneWithOneLine)
 }
 
 // SwitchThermal.cpp's own steps: nothing settles the CPU for the boot but shutting down, a CVB that rules every rung
-// out, the perfSteps test stop, and a Switch v1 the DFLL does not fit (it has no ladder); no DFLL failure leaves the DFLL mode or waits.
+// out, the perfSteps test stop, and a Switch v1 the DFLL does not fit (it has no ladder); no DFLL failure leaves the
+// DFLL mode or waits.
 TEST(ThermalDfllSource, SwitchThermalFailsOneStepAndNeverLatches)
 {
     const std::string source = switch_ios::test::SourceText("../SwitchThermal.cpp");

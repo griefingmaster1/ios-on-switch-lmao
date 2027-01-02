@@ -40,7 +40,7 @@ def i32(value: bytes) -> int:
 
 class IcosaGpuTable(unittest.TestCase):
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         cls.rail = Path(sys.argv[1]).read_text()
         cls.l4t = Path(sys.argv[2]).read_text()
         cls.dt = dtb_nodes(Path(sys.argv[3]).read_bytes())

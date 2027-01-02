@@ -303,7 +303,8 @@ TEST(SdPipeline, CacheWritebackYieldsToEveryRead)
     EXPECT_TRUE(switchSdCacheFlushBatchEnds(true, 0));
 }
 
-// 27 MiB of dirty cache written back in 1 MiB commands at 12 MB/s, with a tier-2 thread that always has one read queued.
+// 27 MiB of dirty cache written back in 1 MiB commands at 12 MB/s, with a tier-2 thread that always has one read
+// queued.
 TEST(SdPipeline, ALowerTierReadIsNotHeldForAWholeCacheDrain)
 {
     constexpr uint64_t writeNs = 87000000ULL;

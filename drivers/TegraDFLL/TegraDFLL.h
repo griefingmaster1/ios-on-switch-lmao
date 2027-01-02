@@ -79,10 +79,10 @@ enum {
 #define TEGRA_DFLL_CPU_MAX_HZ 2091000000UL
 #else
 // The OLED: NVIDIA's own maximum for a speedo-0 T210B01, 1963.5 MHz (L4T r32.7.4 clk-tegra124-dfll-fcpu.c
-// tegra210b01_cpu_max_freq_table[0], max_millivolts 1120; switchroot's nx-common.dtsi max-safe-frequency). SwitchThermal
-// runs it only as the governor's interaction rung; sustained load stops at Horizon's boost-mode clock, 1785 MHz.
-// CTCaer's L4T tables go on to 2397 MHz (overclocks, "Overclocked from ...", max_millivolts raised to 1235 mV for them);
-// enable and set_rate refuse anything above this instead (-EINVAL).
+// tegra210b01_cpu_max_freq_table[0], max_millivolts 1120; switchroot's nx-common.dtsi max-safe-frequency).
+// SwitchThermal runs it only as the governor's interaction rung; sustained load stops at Horizon's boost-mode clock,
+// 1785 MHz. CTCaer's L4T tables go on to 2397 MHz (overclocks, "Overclocked from ...", max_millivolts raised to 1235 mV
+// for them); enable and set_rate refuse anything above this instead (-EINVAL).
 #define TEGRA_DFLL_CPU_MAX_HZ 1963500000UL
 #endif
 

@@ -226,8 +226,8 @@ TEST_F(AsyncDisplayBandwidth, AQueuedReservationAnswersPendingAndTheWorkerReport
     }
 }
 
-// A swap's admission wants the video on B or C, the change into landscape wants it on A, once a frame each: a grant that
-// replaced the other's would leave both pending forever, and every landscape frame dropped.
+// A swap's admission wants the video on B or C, the change into landscape wants it on A, once a frame each: a grant
+// that replaced the other's would leave both pending forever, and every landscape frame dropped.
 TEST_F(AsyncDisplayBandwidth, AlternatingDemandsAreGrantedTogether)
 {
     Display display;

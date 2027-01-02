@@ -9,7 +9,8 @@
 // still in the GPU's L2, so a job ends External when a CPU reader can see its completion without anything waiting for the
 // L2: an event signal's listener, or a write into memory its owner reads with no lock (an IOSurface over its creator's
 // own pages). So does a job that releases a writer promise: the display scans the promised surface out of DRAM once the
-// promise is released. Volatile-only host writes (TegraGM20BJobVolatileWrites) take WFI + FB_FLUSH without L2_FLUSH_DIRTY.
+// promise is released. Volatile-only host writes (TegraGM20BJobVolatileWrites) take WFI + FB_FLUSH without
+// L2_FLUSH_DIRTY.
 inline uint32_t switch_gpu_job_visibility(uint32_t job, bool signals, bool unlockedWrites,
 					  bool hostWritten, bool releasesPromise)
 {

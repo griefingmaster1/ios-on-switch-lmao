@@ -37,8 +37,8 @@ struct switch_pmc_mc_client {
 // REMOVE_CLAMPING_CMD's bit clears, 100 us), reset deasserted, the memory client's hot reset released (`client` NULL: the
 // partition has none, or its driver releases it), 10 us between steps, then the T210's MBIST workaround for the
 // SOR and XUSB partitions. Clock sources go first (the caller's), and an engine whose MBIST workaround needs its own
-// registers or clocks (APE, VIC, DISB, the media engines) runs it in its driver. False if the partition did not power on or its
-// clamps stayed (clamps stuck aborts and powers the partition down).
+// registers or clocks (APE, VIC, DISB, the media engines) runs it in its driver. False if the partition did not power
+// on or its clamps stayed (clamps stuck aborts and powers the partition down).
 bool switch_pmc_power_up(unsigned partition, unsigned clock_id, unsigned reset_id,
                          const struct switch_pmc_mc_client *client);
 // tegra_powergate_power_down: clock on, reset asserted, clock off, partition off.

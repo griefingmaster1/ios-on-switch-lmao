@@ -48,7 +48,8 @@ def find(tree: list, *path: str) -> list:
     return tree
 
 
-# The iPads the pinned IPSW kinds are for: model -> (platform-name, chip-id, board-id, soc-generation, model-number, regulatory).
+# The iPads the pinned IPSW kinds are for:
+# model -> (platform-name, chip-id, board-id, soc-generation, model-number, regulatory).
 SOCS = {
     b'iPad7,1\0': (b't8011\0', 0x8011, 0x0C, b'H9\0', b'MQDA2', b'A1670'),
     b'iPad12,1\0': (b't8030\0', 0x8030, 0x18, b'H12\0', b'MK2K3', b'A2602'),

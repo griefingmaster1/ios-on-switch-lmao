@@ -940,8 +940,8 @@ void SwitchJoyConRail::countLineStatus(Side &s, uint32_t lsr)
     s.frameLength = 0;
 }
 
-// A receive timeout can stay raised over an empty FIFO, where no byte is left whose read would clear it. The read is Linux
-// dw8250_handle_irq's; the IER pulse is the acknowledgement Tegra's own latched receive causes need.
+// A receive timeout can stay raised over an empty FIFO, where no byte is left whose read would clear it. The read is
+// Linux dw8250_handle_irq's; the IER pulse is the acknowledgement Tegra's own latched receive causes need.
 void SwitchJoyConRail::clearEmptyTimeout(Side &s)
 {
     if (readLsrLocked(s) & (LSR_DR | LSR_BI))

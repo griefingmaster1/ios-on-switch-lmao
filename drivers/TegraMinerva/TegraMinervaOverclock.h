@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // LPDDR4 rows for the T210 above 1600 MHz, which hekate's table does not have: the 1600 MHz row with its nanosecond
-// timings counted in the shorter clock, untrained, so the cell trains it at its own rate. Past the 3200 MT/s these parts
-// are sold for: a row runs only when boot-arg switch-emc-khz names it.
+// timings counted in the shorter clock, untrained, so the cell trains it at its own rate. Past the 3200 MT/s these
+// parts are sold for: a row runs only when boot-arg switch-emc-khz names it.
 //
 // Read and write latency (RL, WL) and the data-path delays counted from them stay the 1600 MHz row's, as in the
 // overclocks Horizon users run on this board, whose VDD_DDR these are: 1125 mV at 1731 MHz, 1150 at 1862, 1175 at 1997,
-// 1200 at 2131. A rate between two of them takes the higher one's. The list ends there: no v1 result or voltage is known
-// above it, and the fixed RL is already 13 ns, against 17.5 ns at 1600 MHz.
+// 1200 at 2131. A rate between two of them takes the higher one's. The list ends there: no v1 result or voltage is
+// known above it, and the fixed RL is already 13 ns, against 17.5 ns at 1600 MHz.
 #ifndef TEGRA_MINERVA_OVERCLOCK_H
 #define TEGRA_MINERVA_OVERCLOCK_H
 
@@ -47,8 +47,8 @@ static inline const struct tegra_minerva_oc_step *tegra_minerva_oc_named(uint32_
     return 0;
 }
 
-// Build the row for `khz` at `oc` from hekate's trained 1600 MHz row `base` (both TEGRA_MINERVA_ROW_BYTES). NULL, or why
-// not: a row whose layout or training steps are not the ones the untrained trimmers belong to.
+// Build the row for `khz` at `oc` from hekate's trained 1600 MHz row `base` (both TEGRA_MINERVA_ROW_BYTES). NULL, or
+// why not: a row whose layout or training steps are not the ones the untrained trimmers belong to.
 const char *tegra_minerva_oc_row(const void *base, uint32_t khz, void *oc);
 
 #ifdef __cplusplus

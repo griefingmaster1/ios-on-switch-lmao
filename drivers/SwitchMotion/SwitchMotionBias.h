@@ -6,11 +6,11 @@
 // for any length of time. It has no vibration, and its centripetal acceleration (0.13 mg at 0.05 rad/s half a metre from
 // the axis) is under the parts' 0.24 mg LSB. So a still window teaches only the offset perpendicular to its gravity: the
 // gyroscope's mean less the tilt the accelerometer saw over the window. The component along gravity is learned at
-// another attitude, where gravity lies elsewhere in the device frame, or from a long rest: a rate about the vertical that
-// holds within 2 mrad/s over 12 s of still windows (40 s once another attitude has taught it) is taken for offset; a
-// knock or the end of a session between them costs only its own window. Without that a console that only ever lies on a table drifts in yaw at
-// its offset, up to 10 dps on an LSM6DS3H, and the Home Screen's parallax drifts with it. A turntable that steady for
-// that long is learned too, until the next long rest.
+// another attitude, where gravity lies elsewhere in the device frame, or from a long rest: a rate about the vertical
+// that holds within 2 mrad/s over 12 s of still windows (40 s once another attitude has taught it) is taken for offset;
+// a knock or the end of a session between them costs only its own window. Without that a console that only ever lies on
+// a table drifts in yaw at its offset, up to 10 dps on an LSM6DS3H, and the Home Screen's parallax drifts with it. A
+// turntable that steady for that long is learned too, until the next long rest.
 //
 // A still window is half a second in which every gyroscope sample stays within 0.01 rad/s of the window's mean (about
 // ten times the parts' noise) and every accelerometer axis within 10 mg of the window's first sample, at 1 g within

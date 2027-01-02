@@ -462,9 +462,9 @@ constexpr unsigned kSleepHardFloorMilliVolts = 3100;
 constexpr unsigned kEmptyAverageMilliVolts = 3200;
 
 // iOS shuts down at once when this is true. A cell sags by its resistance times the load (a v1's pack: 3286 mV at 59 %
-// under a four-core benchmark), so only the gauge's average (AvgVCELL, 45 s by default) says the charge is gone. The same
-// pack averaged 3300 mV at 5 % playing video, where an iPad gives its last warning, so the limit sits below that and the
-// percentage decides first.
+// under a four-core benchmark), so only the gauge's average (AvgVCELL, 45 s by default) says the charge is gone. The
+// same pack averaged 3300 mV at 5 % playing video, where an iPad gives its last warning, so the limit sits below that
+// and the percentage decides first.
 constexpr bool batteryCritical(bool external, unsigned percent, unsigned millivolts, unsigned avgMillivolts)
 {
     if (external)

@@ -34,7 +34,8 @@
 //     The fan has no interrupt of its own (tachometer on PS7 is not used).
 //   * Curve: L4T thermal-fan-est (CTCaer switch-l4t-kernel-nvidia drivers/misc/therm_tskin_fan_est.c)
 //     with each board's coefficients and profiles (SwitchThermalCurve.h; the OLED's from switchroot
-//     tegra210b01-fric.dts, hysteresis from tegra210b01-nx-common.dtsi): skin = max over {SoC, PCB} of (T * a + b * 1000) / 10000 + 500
+//     tegra210b01-fric.dts, hysteresis from tegra210b01-nx-common.dtsi): skin = max over {SoC, PCB} of
+//     (T * a + b * 1000) / 10000 + 500
 //     (m C); the trip level rises when skin reaches a trip and falls below trip - hysteresis; the
 //     fan gets the pwm-fan active_pwm of that level, out of active_pwm_max 256. Console is L4T's
 //     default profile, the one used; Handheld is its quieter-skin, louder-fan one.

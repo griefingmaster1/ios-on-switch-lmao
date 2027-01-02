@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-// The Switch v1 panels' LP init as packets: every long write carries the bytes its header counts, and every panel is left
-// awake long enough to take its registers, then asleep.
+// The Switch v1 panels' LP init as packets: every long write carries the bytes its header counts, and every panel is
+// left awake long enough to take its registers, then asleep.
 #include "drivers/NativeMobileDisplay/TegraDisplayLcd.h"
 
 #include <gtest/gtest.h>

@@ -168,8 +168,9 @@ public:
     // generation ended (a member freed, reached from outside or by the CPU, or a channel killed).
     Renewal renew(Kernel &k, uint32_t generation);
 
-    // Whether the set is another than the view of `version` showed, once any registration in flight has ended: the kernel
-    // makes a BO a member before this set lists it, so a job refused for a use of one waits for that registration here
+    // Whether the set is another than the view of `version` showed, once any registration in flight has ended: the
+    // kernel makes a BO a member before this set lists it, so a job refused for a use of one waits for that
+    // registration here
     bool changedSince(uint32_t version);
 
     // `v` as the set is now; one load when nothing changed since it was taken

@@ -2,7 +2,7 @@
 <a id="readme-top"></a>
 
 <div align="center">
-  <a href="https://github.com/griefingmaster1/ios-on-switch-lmao">
+  <a href="https://github.com/griefingmaster1/ios-on-switchv1">
     <img src=".github/logo.svg" alt="ios-on-switch-lmao logo" width="96" height="96">
   </a>
 
@@ -216,9 +216,9 @@ The project's own code is licensed under GPL-2.0-only (see [LICENSE](LICENSE)). 
 
 Questions, problems and ideas about the v1 are welcome here:
 
-- [Open an issue](https://github.com/griefingmaster1/ios-on-switch-lmao/issues) on GitHub
+- [Open an issue](https://github.com/griefingmaster1/ios-on-switchv1/issues) on GitHub
 - Message **griefyboi** on Discord
-- [Open a pull request](https://github.com/griefingmaster1/ios-on-switch-lmao/pulls) if you have a fix
+- [Open a pull request](https://github.com/griefingmaster1/ios-on-switchv1/pulls) if you have a fix
 
 Please don't contact Bruno or Justin for help with this version. Don't attach logs to a public issue, because they
 contain private details.

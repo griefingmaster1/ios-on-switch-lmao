@@ -16,8 +16,8 @@
 using namespace swlan::core;
 
 namespace {
-// The v1's Wi-Fi bring-up after enumerate, as durable marks SWITCH_MARK_PCIE_ENUM + n, n 4 to 7 (0x18 to 0x1b; TegraPCIe
-// uses 0 to 3). Debug kernels only, as every mark.
+// The v1's Wi-Fi bring-up after enumerate, as durable marks SWITCH_MARK_PCIE_ENUM + n, n 4 to 7 (0x18 to 0x1b;
+// TegraPCIe uses 0 to 3). Debug kernels only, as every mark.
 inline void wlanMark(unsigned n)
 {
 #if SWITCH_BOARD_ICOSA

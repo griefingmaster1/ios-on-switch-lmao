@@ -489,9 +489,10 @@ void sendLp(uint32_t word, unsigned ms = 0)
         IOSleep(ms);
 }
 
-// PANEL_SAM_AMS699VC01 (hekate display_init): sleep out, color mode basic, brightness + dimming control, level 2 unlock,
-// PWM transition 6 frames (ELVSS at offset 7), relock, brightness 0. hekate then sends display on; here the panel goes back
-// to sleep with these registers set, as TegraPanel's power-off leaves it, so the same tegra_panel_power_on() wakes it.
+// PANEL_SAM_AMS699VC01 (hekate display_init): sleep out, color mode basic, brightness + dimming control, level 2
+// unlock, PWM transition 6 frames (ELVSS at offset 7), relock, brightness 0. hekate then sends display on; here the
+// panel goes back to sleep with these registers set, as TegraPanel's power-off leaves it, so the same
+// tegra_panel_power_on() wakes it.
 void initPanel()
 {
     sendLp((0x11u << 8) | 0x05, 180);            // EXIT_SLEEP_MODE
@@ -708,7 +709,8 @@ extern "C" void tegra_display_power_up(void)
 #if SWITCH_BOARD_T210B01
     gApbMisc[kGpDsiPadControl / 4] = 0;
 #endif
-    // PLLD for command mode (97.8 MHz, DSI bit clock 48.9 MHz; 100 and 50 MHz on the T210), DC A base configuration, DSI init in LP mode.
+    // PLLD for command mode (97.8 MHz, DSI bit clock 48.9 MHz; 100 and 50 MHz on the T210), DC A base configuration,
+    // DSI init in LP mode.
     setPlld(3, 20, kPlldSdmLowPower);
     write(gDc, kDcInit);
     write(gDsi, kDsiReset0);

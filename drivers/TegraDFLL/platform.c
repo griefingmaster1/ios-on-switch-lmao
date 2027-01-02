@@ -957,9 +957,9 @@ int tdfll_platform_init(char *why, size_t len)
 }
 
 #if SWITCH_BOARD_ICOSA
-/* The T210 has no BPMP firmware: BL31 itself writes DFLL_CTRL open loop on the way into SC7 and reads the PWM output bit to
- * tell sc7exit which part drives VDD_CPU (tegra_soc_cpu_prepare_pmic: set is the PWM regulator, clear the MAX77621, this
- * board's). The block must answer, and neither output may move the rail when the loop opens. */
+/* The T210 has no BPMP firmware: BL31 itself writes DFLL_CTRL open loop on the way into SC7 and reads the PWM output
+ * bit to tell sc7exit which part drives VDD_CPU (tegra_soc_cpu_prepare_pmic: set is the PWM regulator, clear the
+ * MAX77621, this board's). The block must answer, and neither output may move the rail when the loop opens. */
 int tdfll_platform_sc7_arm(char *why, size_t len)
 {
 	u32 out_cfg = 0;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-// Publishes SwitchCredentialManager.cpp from the board thread. The command layouts are 24B119's, so iOS 17 has no service.
+// Publishes SwitchCredentialManager.cpp from the board thread. The command layouts are 24B119's, so iOS 17 has no
+// service.
 #include <IOKit/IOLib.h>
 #include <IOKit/IOService.h>
 #include <libkern/c++/OSMetaClass.h>

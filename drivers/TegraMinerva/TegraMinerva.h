@@ -16,8 +16,8 @@
 extern "C" {
 #endif
 
-// Read hekate's table (once) and switch the EMC from `now_khz` (CLK_SOURCE_EMC's rate) to the row nearest `want_khz` at or
-// below it. 0 with the EMC at that row; else a negative errno with the reason in `why` and the EMC as it was (every
+// Read hekate's table (once) and switch the EMC from `now_khz` (CLK_SOURCE_EMC's rate) to the row nearest `want_khz` at
+// or below it. 0 with the EMC at that row; else a negative errno with the reason in `why` and the EMC as it was (every
 // refusal comes before the cell runs). A rate that names an overclock step (TegraMinervaOverclock.h) is
 // trained first and checked after the switch; what stops it, or a faster rate that names none, leaves the EMC at
 // 1600 MHz, returns 0 and says so in `why`. `rows` (may be NULL) receives the table's rates, comma separated.

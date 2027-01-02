@@ -2,9 +2,9 @@
 // AppleCredentialManager for iOS 27 without a SEP (ACMContexts.h). LocalAuthentication makes one of its contexts before
 // it answers anything, "no passcode is set" included; Photos, Passwords, ctkd and SpringBoard ask at every use.
 //
-// Only with switch-acm: 24B119's IOAccessoryManager, IOUSBHostFamily and AppleMobileFileIntegrity look this service up as
-// well (ACMKernelTransport's performCommandV3, which IOService answers unsupported here). Whether a USB-C accessory is
-// still let in with the service present has not been tried on a console.
+// Only with switch-acm: 24B119's IOAccessoryManager, IOUSBHostFamily and AppleMobileFileIntegrity look this service up
+// as well (ACMKernelTransport's performCommandV3, which IOService answers unsupported here). Whether a USB-C accessory
+// is still let in with the service present has not been tried on a console.
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
 #include <IOKit/IOService.h>

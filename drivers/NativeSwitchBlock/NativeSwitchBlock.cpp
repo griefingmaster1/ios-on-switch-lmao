@@ -356,7 +356,8 @@ enum : uint32_t {
 };
 
 // System sleep (hekate sdmmc1_disable_power / _sdmmc_config_sdmmc1 / sdmmc_init): the card's own supply is switched by
-// GPIO PE4 (DMIC3_CLK), its I/O supply is LDO2; U-Boot's card clock is PLLP / 8.5 = 48 MHz (CLK_SOURCE U7.1 divider 15).
+// GPIO PE4 (DMIC3_CLK), its I/O supply is LDO2; U-Boot's card clock is PLLP / 8.5 = 48 MHz (CLK_SOURCE U7.1 divider
+// 15).
 constexpr unsigned kCardPowerGpio = TEGRA_GPIO(E, 4);
 constexpr uint32_t kPllpDivider48MHz = 15;
 // MAX77620 LDO2 supplies the SDMMC1 pads (vddio_sdmmc1): LDO2_CFG 0x27, bits 5:0 = (uV - 0.8 V) / 50 mV, bits
@@ -6355,8 +6356,8 @@ bool NativeSwitchBlock::reinitialize(uint32_t baseKHz, uint8_t ldo2, bool uhs, b
     const uint32_t power = cmdBuf[7] | static_cast<uint32_t>(cmdBuf[6]) << 8;
     const char *limit = "";
     uint32_t ddr200Window = 0;
-    // The T210 reports no DDR50 in CAPABILITIES_HI, and hekate runs DDR200 in its DDR50 host mode all the same: the card's
-    // CMD6 answer and the tuning window decide.
+    // The T210 reports no DDR50 in CAPABILITIES_HI, and hekate runs DDR200 in its DDR50 host mode all the same: the
+    // card's CMD6 answer and the tuning window decide.
     const bool cardDdr200 = (cmdSystem & (1u << kDdr200CmdSys)) != 0u;
     if (lowVoltage && ddr200Allowed && cardDdr200) {
         if (switchFunction(true, 3, power & 2 ? 1 : 0)) {

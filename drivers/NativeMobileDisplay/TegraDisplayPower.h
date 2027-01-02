@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // The built-in display across SC7, where the SoC rail is off and every display controller, DSI, MIPI-cal and clock register is
 // lost: the display's suspend and resume hooks for the sleep code, and the cold power-up/power-down of the display
-// pipeline they use (DSI A, MIPI pad calibration, display controller A's base configuration, the panel). The sequences are hekate's (bdk/display/di.c display_init and _display_panel_and_hw_end, register tables in di.inl,
-// clock_enable_plld in bdk/soc/clock.c): on the OLED the T210B01 branches with PANEL_SAM_AMS699VC01, the one hekate uses
-// on every Aula; on the Switch v1 the T210's, with the LCD's supplies, backlight and init (TegraDisplayLcd.h).
+// pipeline they use (DSI A, MIPI pad calibration, display controller A's base configuration, the panel). The sequences
+// are hekate's (bdk/display/di.c display_init and _display_panel_and_hw_end, register tables in di.inl,
+// clock_enable_plld in bdk/soc/clock.c): on the OLED the T210B01 branches with PANEL_SAM_AMS699VC01, the one hekate
+// uses on every Aula; on the Switch v1 the T210's, with the LCD's supplies, backlight and init (TegraDisplayLcd.h).
 #ifndef TEGRA_DISPLAY_POWER_H
 #define TEGRA_DISPLAY_POWER_H
 #include <stdbool.h>

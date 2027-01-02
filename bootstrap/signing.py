@@ -4,10 +4,10 @@ import plistlib
 import shutil
 import struct
 import subprocess
+import tarfile
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import tarfile
 
 from tools.common import macho
 from tools.install_policy.installd import arm64_slice

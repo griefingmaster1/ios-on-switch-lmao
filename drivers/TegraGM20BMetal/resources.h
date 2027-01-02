@@ -601,14 +601,16 @@ struct Buffer {
         __atomic_add_fetch(&cpuDirtyGen, uint64_t(1), __ATOMIC_RELEASE);
     }
 
-    // The caller has the address (-[MTLBuffer contents]). Metal lets it keep the pointer and write through it before any later
-    // command buffer without another call (RenderBox's buffer pool does), so from here every job counts as after a write.
+    // The caller has the address (-[MTLBuffer contents]). Metal lets it keep the pointer and write through it before
+    // any later command buffer without another call (RenderBox's buffer pool does), so from here every job counts as
+    // after a write.
     void holdCpu() const
     {
         __atomic_store_n(&cpuHeld, true, __ATOMIC_RELEASE);
     }
 
-    // Whether the CPU may have written it since the jobs before saw `gen`'s predecessor; no-copy pages are the caller's always
+    // Whether the CPU may have written it since the jobs before saw `gen`'s predecessor; no-copy pages are the caller's
+    // always
     bool cpuWritten(uint64_t &gen) const
     {
         gen = __atomic_load_n(&cpuDirtyGen, __ATOMIC_ACQUIRE);

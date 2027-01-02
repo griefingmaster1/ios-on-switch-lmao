@@ -169,7 +169,8 @@ public:
     }
 
     // A barrier came with nothing in the host cache but writes in the card's own volatile cache. No epoch stands for
-    // it, and the card may keep a later write and lose those, so the card is flushed before the host cache writes again.
+    // it, and the card may keep a later write and lose those, so the card is flushed before the host cache writes
+    // again.
     void noteCardFence()
     {
         cardFence = true;

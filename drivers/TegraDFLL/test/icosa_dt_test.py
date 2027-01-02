@@ -58,7 +58,7 @@ def strings(value: bytes) -> list[str]:
 
 def icosa_block(source: str, marker: str) -> str:
     """The `#if SWITCH_BOARD_ICOSA` branch that contains `marker`."""
-    for match in re.finditer(r'#if SWITCH_BOARD_ICOSA\n(.*?)(?:#else|#endif)', source, re.S):
+    for match in re.finditer(r'#if SWITCH_BOARD_ICOSA\n(.*?)(?:#else|#endif)', source, re.DOTALL):
         if marker in match.group(1):
             return match.group(1)
     raise AssertionError(f'no SWITCH_BOARD_ICOSA branch holds {marker}')
@@ -73,7 +73,7 @@ def number(block: str, pattern: str) -> int:
 
 class IcosaDfllNode(unittest.TestCase):
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         dtb, platform = sys.argv[1], sys.argv[2]
         cls.dt = parse_dtb(Path(dtb).read_bytes())
         cls.source = Path(platform).read_text()

@@ -119,7 +119,8 @@ constexpr uint32_t kSteadyMaxIntervalUS = 1000000;
 constexpr unsigned kSteadyBackoffSamples = 4;
 
 // A new level is the first sample after enable/wake/re-subscribe or a lux change exceeding max(lastLevel / 32,
-// kMinLuxDelta), so dark-room 0..3 lux noise never triggers CoreBrightness ramp storms. Anything else repeats lastLevel.
+// kMinLuxDelta), so dark-room 0..3 lux noise never triggers CoreBrightness ramp storms. Anything else repeats
+// lastLevel.
 inline bool shouldReport(bool hasLast, uint32_t lastLevel, uint32_t level)
 {
     if (!hasLast)

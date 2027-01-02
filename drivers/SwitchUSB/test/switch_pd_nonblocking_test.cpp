@@ -300,7 +300,8 @@ protected:
 };
 
 #if SWITCH_BOARD_ICOSA
-// USB-C headphones on a v1, as logged on hardware: attached for 152 ms, gone for 148 ms, over and over, until VBUS is up.
+// USB-C headphones on a v1, as logged on hardware: attached for 152 ms, gone for 148 ms, over and over, until VBUS is
+// up.
 TEST_F(SwitchPdNonblockingTest, BoostStaysOnWhileASinkWithoutVbusComesAndGoes)
 {
     constexpr uint64_t kBoostStartMs = 220;

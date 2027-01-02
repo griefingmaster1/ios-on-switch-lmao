@@ -657,8 +657,8 @@ void tgm_wake(void)
 
 /* Rail-gating (TegraGM20BRail.h), from TegraGM20B.cpp's rail worker: system sleep's sleep steps, its durable trail
  * left alone, then tgm_gpu.lock released with the GPU marked down and the gate left shut. 0 (down), -EBUSY for a GPU
- * without an nvkm client (it stays as it is), or -EAGAIN with the GPU up and the gate open again: nothing needs the rail
- * off, so a caller that stays inside (a background thread that gets no CPU) puts it off instead of failing it. */
+ * without an nvkm client (it stays as it is), or -EAGAIN with the GPU up and the gate open again: nothing needs the
+ * rail off, so a caller that stays inside (a background thread that gets no CPU) puts it off instead of failing it. */
 int tgm_rail_down(void)
 {
 	u64 start = TGM_DEBUG_PROBES ? nvxnu_nanotime() : 0;

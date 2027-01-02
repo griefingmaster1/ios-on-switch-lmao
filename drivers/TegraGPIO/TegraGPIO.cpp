@@ -75,8 +75,8 @@ struct PinMux {
     uint32_t pull;
 };
 
-// The v1's tegra210-odin-pinmux.dtsi pulls the gauge's and the charger's open-drain lines up in the pad; the OLED's leaves
-// them to the board.
+// The v1's tegra210-odin-pinmux.dtsi pulls the gauge's and the charger's open-drain lines up in the pad; the OLED's
+// leaves them to the board.
 constexpr uint32_t kBatteryAlertPull = SWITCH_BOARD_ICOSA ? PULL_UP : PULL_NONE;
 
 // tegra210b01-fric-pinmux.dtsi (switch-l4t-platform-t210-nx), the /* 32xx */ comment of each node.

@@ -17,9 +17,9 @@
 #define TEGRA_MINERVA_ROW_BYTES 4928u
 #define TEGRA_MINERVA_MAX_ROWS  8u /* hekate's trimmed table: 5 rows, 6 with ram_oc */
 #define TEGRA_MINERVA_REV       7u
-// The fastest row with timings of its own. For ram_oc hekate appends a copy of this row, trained flag included, with only
-// the rate and opt_custom changed (minerva_prep_boot_l4t), and leaves the timings to L4T. TegraMinervaOverclock.h has the
-// one faster row.
+// The fastest row with timings of its own. For ram_oc hekate appends a copy of this row, trained flag included, with
+// only the rate and opt_custom changed (minerva_prep_boot_l4t), and leaves the timings to L4T. TegraMinervaOverclock.h
+// has the one faster row.
 #define TEGRA_MINERVA_TIMED_MAX_KHZ 1600000u
 #define TEGRA_MINERVA_OFF_REV       0u
 #define TEGRA_MINERVA_OFF_RATE      64u
