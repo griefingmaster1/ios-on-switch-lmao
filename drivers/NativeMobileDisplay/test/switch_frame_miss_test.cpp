@@ -93,6 +93,25 @@ TEST(SwitchFrameMiss, TheRearmEndsWithTheTouch)
     EXPECT_EQ(countHints(seq, 30), countHints(std::vector<uint64_t>(30, 2), 30));
 }
 
+TEST(SwitchFrameMiss, ASlipOfSteady30HzVideoFiresOnce)
+{
+    std::vector<uint64_t> seq(20, 2);
+    seq.push_back(3);
+    seq.insert(seq.end(), 20, 2);
+    EXPECT_EQ(countHints(seq, 0), 1u);
+}
+
+TEST(SwitchFrameMiss, MixedCadenceVideoNeverFires)
+{
+    for (const std::vector<uint64_t> &pattern :
+         {std::vector<uint64_t>{2, 3}, std::vector<uint64_t>{2, 3, 2, 2, 3}, std::vector<uint64_t>{3}}) {
+        std::vector<uint64_t> seq;
+        for (int i = 0; i < 40; ++i)
+            seq.insert(seq.end(), pattern.begin(), pattern.end());
+        EXPECT_EQ(countHints(seq, 0), 0u);
+    }
+}
+
 TEST(SwitchFrameMiss, AStillScreenIsNotAMiss)
 {
     SwitchFrameMiss miss;

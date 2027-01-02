@@ -81,7 +81,7 @@ TEST(PresentPromise, AnUnkeptPromiseWithdrawnDropsTheFrame)
 	Producer a{kA, Channel(40)};
 	Display d({&a});
 	ASSERT_EQ(d.offer(&kPromise, 1), 0);
-	EXPECT_EQ(d.deadlineAt, 0u) << "no deadline while the promise has no job";
+	EXPECT_EQ(d.deadlineAt, Display::kDropNs) << "only the drop while the promise has no job";
 	EXPECT_EQ(d.deadline(1000000000), Deadline::Idle);
 	d.giveUp();
 	EXPECT_EQ(d.presented, 0u);
@@ -112,6 +112,25 @@ TEST(PresentPromise, AnUnkeptPromisePastItsBoundDropsTheFrame)
 	d.kept(kWord, kValue, late);
 	a.channel.run();
 	EXPECT_EQ(d.presented, 1u) << "the late job delivers nothing more";
+}
+
+// Its holder armed a bound past the display's own limit (a long timed wait on a shared event): the present's drop comes
+// first, the promise itself is left alone, and the job that keeps it later delivers nothing more.
+TEST(PresentPromise, APromiseHeldPastTheDropLosesItsFrameAndNothingElse)
+{
+	Producer a{kA, Channel(40)};
+	Display d({&a});
+	ASSERT_EQ(d.offer(&kPromise, 1), 0);
+	EXPECT_TRUE(d.overdue());
+	EXPECT_EQ(d.failed, 1u);
+	EXPECT_EQ(shown(d), 0u);
+	EXPECT_EQ(d.reported, 0u);
+	EXPECT_FALSE(switch_gpu_present_watch_armed(&d.watch));
+	const auto late = a.token(a.channel.submit(1, false));
+	d.kept(kWord, kValue, late);
+	a.channel.run();
+	EXPECT_EQ(d.presented, 1u);
+	EXPECT_FALSE(d.overdue()) << "nothing left to drop";
 }
 
 // A cancel gives the promise back with nothing written, so the frame is what the surface holds: shown. A kill or a close
@@ -211,7 +230,7 @@ TEST(PresentPromiseDirect, UnkeptIsDroppedKeepingThePreviousFrame)
 	Display d({&a});
 	d.clock = 5 * 1000000ull;
 	ASSERT_EQ(d.offer(&kPromise, 1), 0);
-	EXPECT_EQ(d.deadlineAt, 0u);
+	EXPECT_EQ(d.deadlineAt, d.clock + Display::kDropNs);
 	d.filter();
 	d.giveUp();
 	d.cpuRelease(kWord, kValue, true);

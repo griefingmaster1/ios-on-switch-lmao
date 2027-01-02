@@ -84,6 +84,7 @@ public:
 		if (count == 1 && watched[0].engine == SWITCH_GPU_ENGINE_PROMISE) {
 			gen = switch_gpu_present_watch_promise(&watch, &watched[0]);
 			parked = true;
+			deadlineAt = clock + kDropNs;
 		} else {
 			deadlineAt = clock + kPresentNs;
 			view = count == 1;
@@ -223,7 +224,21 @@ public:
 		work();
 	}
 
-	// gpu_present_deadline.c at or after TGM_PRESENT_NS: a PROMISED watch has none
+	// gpu_present_deadline.c TGM_PRESENT_DROP_NS after the offer: whatever the watch waits for, the frame is dropped
+	bool overdue()
+	{
+		if (!switch_gpu_present_watch_abort(&watch))
+			return false;
+		parked = false;
+		view = false;
+		deadlineAt = 0;
+		++presented;
+		++failed;
+		switch_gpu_present_watch_reset(&watch);
+		return true;
+	}
+
+	// gpu_present_deadline.c at or after TGM_PRESENT_NS: a PROMISED watch has none before its drop
 	Deadline deadline(uint64_t now)
 	{
 		switch_gpu_backing_token tokens[SWITCH_GPU_PRESENT_WATCH_MAX] = {};
@@ -289,6 +304,7 @@ public:
 		 filterFlips = 0;
 	static constexpr uint64_t kPresentNs =
 		1000000000;  // TGM_PRESENT_NS: the watched offer's deadline
+	static constexpr uint64_t kDropNs = 7000000000;  // TGM_PRESENT_DROP_NS
 	uint64_t clock = 0, deadlineAt = 0;
 	int offered = 2, panel = 1;
 	std::map<uint32_t, uint32_t> words;  // a writer promise's word by its fence-pool offset

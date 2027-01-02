@@ -760,6 +760,10 @@ u32 switch_gpu_chan_fence_sealed(struct tgm_chan *chan, int external,
 #define TGM_PRESENT_NS \
 	(1000 *        \
 	 NSEC_PER_MSEC) /* as the display's own limit: compositor jobs up to ~90 ms were seen */
+/* A watched present still waiting this long after its offer is dropped and the panel keeps the frame before it. Above
+ * Metal's 5 s bound on a promise, whose give-up comes first, and inside the display's 10 s (kGpuCopyDeadlineMS), which
+ * panics: a promise's holder may arm a bound past both. */
+#define TGM_PRESENT_DROP_NS (7 * NSEC_PER_SEC)
 /* A watch whose interrupt is due and not taken yet: as nvxnu_wake_due's grace for a wake already under way */
 #define TGM_PRESENT_WAKE_GRACE_NS (50 * NSEC_PER_MSEC)
 
@@ -820,6 +824,7 @@ void tgm_present_redo_work(void *unused);
 void tgm_present_redo_kick(void);
 /* gpu_present_deadline.c: the present's deadline work item */
 void tgm_present_deadline(void *arg);
+void tgm_present_watch_drop(int status);
 void tgm_present_suspend(void);
 #if TGM_DEBUG_PROBES
 /* gpu_copy_reset.c (TegraGM20BCopyResetABI.h): the armed present is taken by present_copy, looked at on the present

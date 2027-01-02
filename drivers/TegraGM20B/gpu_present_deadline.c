@@ -75,6 +75,36 @@ static int watch_late(const struct switch_gpu_backing_token *token, int physical
 		chan ? READ_ONCE(chan->progress_done) : 0);
 }
 
+/* The one line of a watched present dropped TGM_PRESENT_DROP_NS after its offer: the producer it still waited for */
+static void watch_drop_report(u64 age)
+{
+	struct switch_gpu_backing_token tokens[SWITCH_GPU_PRESENT_WATCH_MAX];
+	struct tgm_chan *chan = NULL;
+	char what[96];
+	u32 count = 0;
+	u32 i = 0;
+
+	switch_gpu_present_watch_snapshot(&tgm_present.watch, tokens, &count, NULL);
+	while (i + 1 < count && switch_gpu_backing_token_physical_status(&tokens[i], 0) == 1)
+		i++;
+	if (!count)
+		return;
+	mutex_lock(&tgm_live_lock);
+	if (tokens[i].engine == SWITCH_GPU_ENGINE_PROMISE) {
+		const char *maker = tgm_promise_maker(tokens[i].queue);
+
+		scnprintf(what, sizeof(what), "%.16s's writer promise, no job submitted for it",
+			  maker ? maker : "a closed client");
+	} else {
+		chan = live_by_uid(tokens[i].queue);
+		present_channel_brief(chan, chan ? (int)chan->chid : -1, what, sizeof(what));
+	}
+	mutex_unlock(&tgm_live_lock);
+	nvxnu_log("tegra-gm20b: present dropped %llu ms after its offer, still waiting for {%s} at "
+		  "%u:%llu\n",
+		  age / 1000000, what, tokens[i].queue, tokens[i].value);
+}
+
 void tgm_present_deadline(void *arg)
 {
 	struct tgm_chan *chan = NULL;
@@ -104,7 +134,8 @@ void tgm_present_deadline(void *arg)
 	mutex_lock(&tgm_present.lock);
 	watch = switch_gpu_present_watch_state(&tgm_present.watch);
 	if ((!__atomic_load_n(&tgm_present.pending, __ATOMIC_ACQUIRE) &&
-	     watch != SWITCH_GPU_PRESENT_WATCH_ARMED) ||
+	     watch != SWITCH_GPU_PRESENT_WATCH_ARMED &&
+	     watch != SWITCH_GPU_PRESENT_WATCH_PROMISED) ||
 	    __atomic_load_n(&tgm_present.redoing, __ATOMIC_ACQUIRE)) {
 		mutex_unlock(&tgm_present.lock);
 		gate_leave();
@@ -120,6 +151,19 @@ void tgm_present_deadline(void *arg)
 		return;
 	}
 	age = nvxnu_nanotime() - tgm_present.queued;
+	if (!tgm_present.pending && age >= TGM_PRESENT_DROP_NS &&
+	    switch_gpu_present_watch_abort(&tgm_present.watch)) {
+		mutex_unlock(&tgm_present.lock);
+		watch_drop_report(age);
+		tgm_present_watch_drop(SWITCH_GPU_BACKING_WRITE_REFUSED);
+		gate_leave();
+		return;
+	}
+	if (watch == SWITCH_GPU_PRESENT_WATCH_PROMISED) {
+		mutex_unlock(&tgm_present.lock);
+		gate_leave();
+		return;
+	}
 	if (tgm_present.pending &&
 	    (s32)(tgm_chan_completed(tgm_present.chan) - tgm_present.pending) >= 0) {
 		nvxnu_panic("tegra-gm20b: present fence %u complete after %llu ms but its nonstall "

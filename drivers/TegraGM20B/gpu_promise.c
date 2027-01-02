@@ -205,6 +205,7 @@ void tgm_present_promise_kept(uint32_t offset, uint32_t value,
 			switch_gpu_path_promise_direct(SWITCH_GPU_PATH_DIRECT_KEPT);
 			tgm_present_promise_leave(offset, value);
 			tgm_present.recovered = nvxnu_nanotime();
+			tgm_present.recheck = TGM_PRESENT_NS;
 			nvxnu_work_schedule_after(tgm_present.deadline_work, TGM_PRESENT_NS);
 			/* before the re-arm, as the offer attaches before its arm: the job's end then runs the display's flip
 			 * from the nonstall filter, and a pass claiming the watch detaches the view after this */

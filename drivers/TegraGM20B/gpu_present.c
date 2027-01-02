@@ -158,6 +158,23 @@ static int present_watch_failure(const struct switch_gpu_backing_token *tokens, 
 		     : SWITCH_GPU_BACKING_WRITER_FAILED;
 }
 
+/* The caller's switch_gpu_present_watch_abort took the watch: its present is delivered failed with status, its tokens
+ * dropped. Thread context, tgm_present.lock not held. */
+void tgm_present_watch_drop(int status)
+{
+	struct switch_gpu_backing_token tokens[SWITCH_GPU_PRESENT_WATCH_MAX];
+	uint32_t count = 0;
+
+	switch_gpu_present_watch_snapshot(&tgm_present.watch, tokens, &count, NULL);
+	if (count)
+		tgm_present_promise_leave(tokens[0].queue, (u32)tokens[0].value);
+	tgm_present_filter_detach_for(
+		__atomic_load_n(&tgm_present.filter_display, __ATOMIC_ACQUIRE));
+	__atomic_fetch_add(&tgm_present.completing, 1, __ATOMIC_SEQ_CST);
+	switch_gpu_present_tokens_drop(&tgm_present.tokens);
+	present_watch_complete(status, 0);
+}
+
 /* Thread context, may sleep: a kill, a semantic wait, a hidden producer, the offer's own late look. */
 static void present_watch_work(void *unused)
 {
@@ -597,6 +614,8 @@ int tgm_present_watch_dependencies(void (*done)(void *, int), void *arg,
 		tgm_present.recheck = TGM_PRESENT_NS;
 		if (watch_count == 1 && watch_tokens[0].engine == SWITCH_GPU_ENGINE_PROMISE) {
 			switch_gpu_path_promise_direct(SWITCH_GPU_PATH_DIRECT_PROMISED);
+			tgm_present.recheck = TGM_PRESENT_DROP_NS;
+			nvxnu_work_schedule_after(tgm_present.deadline_work, tgm_present.recheck);
 			watch_gen = switch_gpu_present_watch_promise(&tgm_present.watch,
 								     &watch_tokens[0]);
 			__atomic_store_n(&tgm_present.promise_parked,
@@ -629,25 +648,14 @@ int tgm_present_watch_dependencies(void (*done)(void *, int), void *arg,
 
 void tgm_present_suspend(void)
 {
-	struct switch_gpu_backing_token tokens[SWITCH_GPU_PRESENT_WATCH_MAX];
-	uint32_t count = 0;
-
 	if (!tgm_present.chan)
 		return;
 	nvxnu_work_cancel_wait(tgm_present.deadline_work);
 	nvxnu_work_cancel_wait(tgm_present.redo_work);
 	if (nvxnu_work_cancel_wait(tgm_present.watch_work))
 		present_watch_work(NULL);
-	if (switch_gpu_present_watch_abort(&tgm_present.watch)) {
-		switch_gpu_present_watch_snapshot(&tgm_present.watch, tokens, &count, NULL);
-		if (count)
-			tgm_present_promise_leave(tokens[0].queue, (u32)tokens[0].value);
-		tgm_present_filter_detach_for(
-			__atomic_load_n(&tgm_present.filter_display, __ATOMIC_ACQUIRE));
-		__atomic_fetch_add(&tgm_present.completing, 1, __ATOMIC_SEQ_CST);
-		switch_gpu_present_tokens_drop(&tgm_present.tokens);
-		present_watch_complete(-EBUSY, 0);
-	}
+	if (switch_gpu_present_watch_abort(&tgm_present.watch))
+		tgm_present_watch_drop(-EBUSY);
 	if (nvxnu_work_cancel_wait(tgm_present.completion_work))
 		present_typed_complete(NULL);
 	if (READ_ONCE(tgm_gpu.shutting_down)) {

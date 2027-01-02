@@ -119,8 +119,15 @@ voltage alert; the same v1 then ran from 48% to 30% without a cut.
 
 On 2 January the same v1 panicked at 88% in a YouTube video, 517 s after boot, with the CPU at 1989 MHz and memory at 1996.8.
 The saved record opens with `Unhandled implementation specific error`, an SError on CPU 0, but the display's panic came
-1.3 s earlier: a GPU present had waited 10 s and the GPU's own hang recovery had not ended it. The cause is not known. The
-SError panic now prints ESR and the A57's cache error registers; not booted yet.
+1.3 s earlier: a GPU present had waited 10 s and the GPU's own hang recovery had not ended it. The likely cause is a frame
+waiting for a command buffer the app had not submitted. The GPU driver put no limit on that wait, and an app may hold
+one for 10 minutes. The driver now drops such a frame after 7 s, keeps the previous one on screen and logs what the frame
+was waiting for. A frame that waits on several producers at once takes another path and has no such limit. The SError panic
+now prints ESR and the A57's cache error registers. None of this has booted yet.
+
+YouTube at 30 fps shows one or two frames 16 ms late every 6 s. The decoder keeps up; drawing the screen takes about 17.1 ms
+on those frames and the panel's period is 16.7. A late frame in steady 30 Hz video now raises the CPU clock for a second,
+as one in a 60 Hz animation already did; not booted yet.
 
 An access point can drop the console while it sleeps, and the firmware raises no event for that at the wake. Wi-Fi stayed
 "connected" with no traffic for two hours. The driver now asks the firmware for the access point after each wake and

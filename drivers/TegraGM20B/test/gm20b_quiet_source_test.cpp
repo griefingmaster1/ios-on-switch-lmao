@@ -284,6 +284,15 @@ TEST(GM20BPromiseSource, PresentsAndJobsOrderBehindWriterPromises)
 		"tgm_present.recheck = TGM_PRESENT_NS;",
 		"nvxnu_work_schedule_after(tgm_present.deadline_work, tgm_present.recheck);"));
 	EXPECT_FALSE(deadline.has("promise"));
+	// a watch on a promise has the drop's deadline from its offer, however long its holder's bound
+	const CodeText watchOffer =
+		Block(unit("gpu_present.c"), "int tgm_present_watch_dependencies(");
+	EXPECT_TRUE(watchOffer.before("tgm_present.recheck = TGM_PRESENT_DROP_NS;",
+				      "switch_gpu_present_watch_promise(&tgm_present.watch,"));
+	EXPECT_TRUE(deadline.before("age >= TGM_PRESENT_DROP_NS",
+				    "tgm_present_watch_drop(SWITCH_GPU_BACKING_WRITE_REFUSED);"));
+	EXPECT_TRUE(CodeText(unit("gpu_internal.h"))
+			    .has("#define TGM_PRESENT_DROP_NS (7 * NSEC_PER_SEC)"));
 	EXPECT_TRUE(CodeText(unit("SwitchGpuAdmission.cpp"))
 			    .has("switch_gpu_backing_exclusive_readers(backing)"));
 	EXPECT_TRUE(CodeText(unit("SwitchGpuOwnership.cpp"))
