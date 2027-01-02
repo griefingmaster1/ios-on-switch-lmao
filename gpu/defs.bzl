@@ -602,11 +602,12 @@ def _gpu_stage_impl(ctx):
     args.add("--base", base.path)
     args.add("--base-rlocation", _rlocation(ctx, base))
     args.add_all(parts, before_each = "--from-part")
+    args.add_all(ctx.files.system_prefs, before_each = "--system-prefs")
     args.add("--out", manifest)
     ctx.actions.run(
         executable = ctx.executable._tool,
         arguments = [args],
-        inputs = [base] + parts,
+        inputs = [base] + parts + ctx.files.system_prefs,
         outputs = [manifest],
         mnemonic = "GpuStageManifest",
         progress_message = "Listing the GPU bundle, the shader seed and the pack for the Data volume",
@@ -643,6 +644,10 @@ gpu_stage = rule(
         "base": attr.label(mandatory = True, doc = "//gpu:base: the signed bundle"),
         "seed": attr.label(mandatory = True, providers = [SeedInfo]),
         "raw": attr.label(mandatory = True, allow_single_file = True, doc = "the pack's directory"),
+        "system_prefs": attr.label(
+            allow_single_file = [".json"],
+            doc = "the IPSW's own preferences: {plist below the Data volume: {key: value}}",
+        ),
         "_tool": attr.label(default = "//tools/gpu:stage_manifest", executable = True, cfg = "exec"),
     },
 )

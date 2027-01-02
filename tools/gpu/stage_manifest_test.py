@@ -1,11 +1,13 @@
 import gzip
 import hashlib
 import importlib.util
+import json
 import plistlib
 import struct
 import sys
 import tempfile
 import unittest
+from collections.abc import Sequence
 from pathlib import Path
 from unittest import mock
 
@@ -25,7 +27,7 @@ def stager():
     return module
 
 
-def build(root: Path, plugin: bytes = b'plugin') -> Path:
+def build(root: Path, plugin: bytes = b'plugin', extra: Sequence[str] = ()) -> Path:
     """Write a small build's inputs below `root` and //gpu:bundle's manifest over them; return the manifest."""
     for name, data in {
         'base/ngpu/addons/TegraGM20BMetal.bundle/TegraGM20BMetal': plugin,
@@ -41,7 +43,7 @@ def build(root: Path, plugin: bytes = b'plugin') -> Path:
     args = ['stage_manifest.py', '--self', 'bundle.stage', '--out', str(manifest)]
     for name in ('base', 'seed', 'raw', 'native'):
         args += ['--' + name, str(root / name), '--' + name + '-rlocation', name]
-    with mock.patch.object(sys, 'argv', args):
+    with mock.patch.object(sys, 'argv', [*args, *extra]):
         stage_manifest.main()
     return manifest
 
@@ -177,6 +179,16 @@ class StageFormat2Test(unittest.TestCase):
                     )
                 },
             )
+
+    def test_an_ipsws_own_preferences_reach_their_domain(self):
+        for prefs in sorted((Path(__file__).resolve().parents[2] / 'gpu/system_prefs').glob('*.json')):
+            with self.subTest(build=prefs.stem), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                manifest = build(root, extra=['--system-prefs', str(prefs)])
+                _, staged = stager().from_manifest(manifest)
+                for plist, values in json.loads(prefs.read_text()).items():
+                    self.assertEqual(staged[plist], (501, values))
+                    self.assertEqual({type(v) for v in values.values()}, {float})
 
     def test_the_tree_holds_each_file_at_its_path_with_the_same_records(self):
         with tempfile.TemporaryDirectory() as directory:

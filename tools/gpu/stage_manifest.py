@@ -19,6 +19,7 @@ volume and the same records in <out>/gpu.stage. Each --root says where the files
 """
 
 import argparse
+import json
 from pathlib import Path
 
 from tools.common import hashing
@@ -104,6 +105,7 @@ def main() -> None:
     parser.add_argument('--out', required=True)
     parser.add_argument('--part', action='store_true')
     parser.add_argument('--from-part', action='append', default=[])
+    parser.add_argument('--system-prefs')
     parser.add_argument('--tree')
     parser.add_argument('--root', action='append', default=[])
     args = parser.parse_args()
@@ -121,6 +123,8 @@ def main() -> None:
         files += records_of(seed_files(args))
     header = [stage_format.runfiles_header(args.self), stage_format.icon_pixels_header()]
     lines = [*header, *sorted(files), *stage_format.pref_records()]
+    if args.system_prefs:
+        lines += stage_format.system_pref_records(json.loads(Path(args.system_prefs).read_text()))
     Path(args.out).write_text(''.join(line + '\n' for line in lines))
 
 

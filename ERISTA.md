@@ -101,6 +101,12 @@ doesn't answer within 5 s, and it took 1.8 to 11.5 s to come up. launchd restart
 eight more daemons at background priority in those seconds was not enough: on 2 January chronod still aborted on both
 starts, once within a second of the window server coming up. `boot_band.c` now holds fifteen more; not booted yet.
 
+Notes (twice), Safari and the Photos wallpaper were killed in the background between 31 December and 1 January for
+missing FrontBoard's 10 s scene update limit. Notes and Safari were laying out views for the app switcher's snapshots,
+with Safari getting 6.4 s of CPU in its 10. iOS multiplies that limit, and the 20 s one for launches, by a scale that
+slower devices report; the iPad this identifies as reports none. On iOS 27 the stager now sets both scales to 3
+(`gpu/system_prefs/24B119.json`). This has not booted yet.
+
 The kernel scans a third-party app's whole executable before its first start after a boot, and read one over 32 MB twice:
 Geekbench 7, 103 MB, took 4.2 s to spawn. Pages with nothing to translate now skip the second pass, which halves the scan
 on a host with the same result; not booted yet.

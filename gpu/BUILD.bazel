@@ -24,6 +24,11 @@ lint_files()
 
 exports_files(["ca_prefs.json"])
 
+filegroup(
+    name = "system_prefs",
+    srcs = glob(["system_prefs/*.json"]),
+)
+
 bool_flag(
     name = "metal_probes",
     build_setting_default = False,
@@ -371,11 +376,17 @@ gpu_tree(
     trustcache = ":trustcache",
 )
 
+# FBLaunchWatchdog*Scale: FrontBoard kills an app that misses a 20 s launch or a 10 s scene update, times the device's
+# MobileGestalt scale. The iPad these identify as has none (1.0), and the app switcher's snapshots overran 10 s here.
 gpu_stage(
     name = "bundle",
     base = ":base",
     raw = "//gpu/seed:pack",
     seed = "//gpu/seed:seed",
+    system_prefs = select({
+        "//ipsw:24B119": "system_prefs/24B119.json",
+        "//conditions:default": None,
+    }),
     tags = ["manual"],
 )
 

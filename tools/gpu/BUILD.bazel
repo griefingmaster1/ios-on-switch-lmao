@@ -263,7 +263,10 @@ py_test(
         "stage_manifest.py",
         "stage_manifest_test.py",
     ],
-    data = ["//drivers/TegraGM20BMetal:stage-tegra-gm20b-metal.py"],
+    data = [
+        "//drivers/TegraGM20BMetal:stage-tegra-gm20b-metal.py",
+        "//gpu:system_prefs",
+    ],
     deps = [
         ":clone",
         ":seed_pack",

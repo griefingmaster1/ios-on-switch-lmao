@@ -67,6 +67,16 @@ def pref_records() -> list[str]:
     ]
 
 
+def system_pref_records(prefs: dict[str, dict[str, bool | float | str]]) -> list[str]:
+    """Return an IPSW's own preferences ({plist below the Data volume: {key: value}}) as records."""
+    owners = dict(HOMES)
+    return [
+        f'pref\t{plist}\t{owners[plist.partition("/")[0]]}\t{key}\t{json.dumps(value)}'
+        for plist, values in prefs.items()
+        for key, value in values.items()
+    ]
+
+
 def _check_header(lines: list[str]) -> None:
     if not lines or not lines[0].startswith(HEADER):
         raise ValueError('gpu stage: expected a format 2 manifest')
