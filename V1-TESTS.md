@@ -93,6 +93,8 @@ with memory at `switch-emc-khz=1600000`. If one fails, put the old options back 
    that Photos still scrolls cleanly.
 4. `switch-emc-khz=1728000`, then `1862400`. Give each a day. 1996.8 MHz ran for days and had one crash nobody has
    explained.
+5. Settings > Accessibility > Display & Text Size > Reduce Transparency. Nothing to put back if it doesn't help. Another
+   iOS port found background blur costly. Compare dragging windows and opening Control Center with it on and off.
 
 ## 6. Not confirmed yet
 
@@ -110,6 +112,7 @@ Nobody has reported a result on a v1 for these. Changes marked with a date need 
 | The overclocked GPU slows down at 60% battery (2 January) | Only with `switch-gpu-khz=921600` |
 | The second CPU step is at 20% battery (2 January) | Use it from 30% down to the shutdown at about 2% |
 | A frame that waits too long is dropped (2 January) | No crash screen during video or after waking |
+| The shader compiler has 32 newer fixes from Mesa (2 January) | Home Screen, Photos, Maps and a game look right: no wrong colors, flicker or missing parts |
 
 ### Features
 
