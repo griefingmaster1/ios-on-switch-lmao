@@ -115,8 +115,7 @@ lists every boot option, and [ERISTA.md](ERISTA.md) has the technical details.
 - The CPU at up to 1989 MHz, with `switch-cpu-khz`. Geekbench 7 finished with 275 single-core and 827 multi-core on
   battery.
 - Playing video on battery from 83% to 5% in 1 hour 53 minutes. iOS warns at 10% and 5% and shuts down cleanly at
-  about 2%. The CPU slows down at
-  60% and again at 20%, because a low battery used to cut the power under load.
+  about 2%. The CPU slows down at 60% and again at 20%, because a low battery used to cut the power under load.
 - Shut Down, which returns to hekate
 - Installing IPAs that have Siri support in both the app and its Apple Watch app
 
