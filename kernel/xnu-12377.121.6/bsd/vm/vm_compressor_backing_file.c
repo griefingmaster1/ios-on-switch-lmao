@@ -154,13 +154,16 @@ vm_swapfile_preallocate(vnode_t vp, uint64_t *size, boolean_t *pin)
 	vnode_unlock(vp);
 
 #if CONFIG_FREEZE
-	VATTR_INIT(&va);
-	VATTR_SET(&va, va_dataprotect_class, PROTECTION_CLASS_C);
-	error = VNOP_SETATTR(vp, &va, ctx);
+	/* Switch: Data has no per-file keys (kernel/switch/vfs/protection.c), and a filesystem without them refuses a class. */
+	if (vfs_flags(vnode_mount(vp)) & MNT_CPROTECT) {
+		VATTR_INIT(&va);
+		VATTR_SET(&va, va_dataprotect_class, PROTECTION_CLASS_C);
+		error = VNOP_SETATTR(vp, &va, ctx);
 
-	if (error) {
-		printf("setattr PROTECTION_CLASS_C for swap file failed: %d\n", error);
-		goto done;
+		if (error) {
+			printf("setattr PROTECTION_CLASS_C for swap file failed: %d\n", error);
+			goto done;
+		}
 	}
 #endif /* CONFIG_FREEZE */
 

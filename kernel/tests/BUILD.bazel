@@ -651,6 +651,14 @@ xnu_test(
 )
 
 xnu_test(
+    name = "xnu_freezer_swap_source_test",
+    xnu27_data = [
+        "bsd:kern/kern_exec.c",
+        "bsd:vm/vm_compressor_backing_file.c",
+    ],
+)
+
+xnu_test(
     name = "xnu_vm_protect_unnest_source_test",
     xnu_data = ["osfmk:vm/vm_map.c"],
 )

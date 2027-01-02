@@ -73,6 +73,7 @@ console, switch it off, damage files on the card or damage the hardware.
 |---|---|---|
 | `switch-cde` | Shows compressed frames directly | **Don't use.** It crashed at startup. A later fix is untested. |
 | `switch-gpu-vm-tlb` | Clears less of the GPU's address cache at a time | Starts, no clear benefit |
+| `vm_compressor=32` | iOS 27: saves background apps and Safari tabs to the SD card instead of closing them, as an iPad does. Uses up to 640 MB of space and writes up to 2 GB a day. | Untested. Remove it to go back. |
 | `switch-acm` | iOS 27: lets Photos, Passwords and apps learn that no passcode is set. May affect other USB-C accessories. | Tested once. Charging, USB-C headphones and Photos worked. Unlock in Passwords did nothing. |
 
 ## For developers

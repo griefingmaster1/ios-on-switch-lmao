@@ -388,6 +388,14 @@ byte-identical.
    Security Engine save are unchecked on this board. Without `switch-no-sleep` and without `switch-sc7`, lock turns
    only the panel off, which has not run on a v1 either.
 
+11. **Background apps and app starts.** XNU's freezer keeps suspended apps by writing their compressed memory to
+   `/private/var/vm`. The device tree asks for compressor mode 2, which has no swap, so iOS closes them instead.
+   `vm_compressor=32` picks the mode an iPad uses (iOS 27 only). The kernel makes the folder, and swap files skip the
+   data protection class on our Data volume, which has no per-file keys. Untested on a console.
+   `SwitchAppPrefetch` now records the first 6 s of an app's start and up to 48 MiB, keeps the app's own files first
+   when it has to choose, and adds to an earlier record. One Spotify start took 5.5 s before this; the gain is not
+   measured.
+
 ## Risk
 
 Phases 6–8 write regulator voltages and clock tables. A wrong entry can damage the SoC or the DRAM. Each one lands

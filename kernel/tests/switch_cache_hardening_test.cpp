@@ -269,14 +269,22 @@ TEST(SwitchCacheHardeningSource, PretranslatedLocksAndPrefetchAtomics)
     const std::string psave = SourceText("../switch/vm/prefetch_save.c");
 
     EXPECT_EQ(pace.find("__ATOMIC_SEQ_CST"), std::string::npos);
-    // One, once a boot: the fence between the user replay's re-arm and its read of the shutdown request.
-    const size_t fence = pvm.find("__atomic_thread_fence(__ATOMIC_SEQ_CST);");
-    ASSERT_NE(fence, std::string::npos);
-    const size_t token = pvm.find("__ATOMIC_SEQ_CST");
-    EXPECT_GT(token, fence);
-    EXPECT_EQ(pvm.find("__ATOMIC_SEQ_CST", token + 1), std::string::npos);
-    EXPECT_GT(fence, pvm.find("bool switch_vm_prefetch_begin_user("));
-    EXPECT_LT(fence, pvm.find("void switch_vm_prefetch_end_replay(void)"));
+    // Two, once a boot each: a shutdown request and the user replay's re-arm each store their own flag, fence, then read
+    // the other's.
+    const std::string kFence = "__atomic_thread_fence(__ATOMIC_SEQ_CST);";
+    const std::string rearm = Between(pvm, "bool switch_vm_prefetch_begin_user(", "\n}\n");
+    const std::string stop = Between(pvm, "uint32_t switch_vm_prefetch_stop(", "\n}\n");
+    for (const std::string &body : {rearm, stop}) {
+        const size_t fence = body.find(kFence);
+        ASSERT_NE(fence, std::string::npos);
+        EXPECT_EQ(body.find("__ATOMIC_SEQ_CST", fence + kFence.size()), std::string::npos);
+    }
+    EXPECT_LT(rearm.find("switch_pace_rearm_replay("), rearm.find(kFence));
+    EXPECT_LT(stop.find("&g_shutdown_requested, 1u"), stop.find(kFence));
+    size_t tokens = 0;
+    for (size_t at = pvm.find("__ATOMIC_SEQ_CST"); at != std::string::npos; at = pvm.find("__ATOMIC_SEQ_CST", at + 1))
+        ++tokens;
+    EXPECT_EQ(tokens, 2u);
     EXPECT_NE(pvm.find("switch_vm_prefetch_wait_save_delay("), std::string::npos);
     EXPECT_NE(psave.find("switch_vm_prefetch_wait_save_delay("), std::string::npos);
 }

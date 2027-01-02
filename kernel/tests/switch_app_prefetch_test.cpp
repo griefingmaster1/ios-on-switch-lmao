@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -106,8 +107,8 @@ TEST(SwitchAppPrefetchTest, CoalesceSortSplitAndCap)
 
 TEST(SwitchAppPrefetchTest, CoalesceEnforcesMaxRunsAndTotalPageBudget)
 {
-    std::vector<struct switch_app_run> raw(200);
-    for (uint32_t i = 0; i < 200; ++i) {
+    std::vector<struct switch_app_run> raw(600);
+    for (uint32_t i = 0; i < raw.size(); ++i) {
         raw[i].vol_idx = 3u;
         raw[i].file_id = i + 1u;
         raw[i].offset_pages = 0u;
@@ -117,15 +118,53 @@ TEST(SwitchAppPrefetchTest, CoalesceEnforcesMaxRunsAndTotalPageBudget)
     struct switch_app_run out[SWITCH_APP_PREFETCH_MAX_RUNS];
     const uint32_t n =
         switch_app_coalesce_and_sort(raw.data(), static_cast<uint32_t>(raw.size()), out, SWITCH_APP_PREFETCH_MAX_RUNS);
-    // 4096 pages / 64 pages = 64 runs max by page budget.
-    EXPECT_EQ(n, 64u);
+    EXPECT_EQ(n, SWITCH_APP_PREFETCH_CAP_PGS / 64u);
 
-    for (uint32_t i = 0; i < 200; ++i) {
+    for (uint32_t i = 0; i < raw.size(); ++i) {
         raw[i].page_count = 4u;
     }
     const uint32_t n2 =
         switch_app_coalesce_and_sort(raw.data(), static_cast<uint32_t>(raw.size()), out, SWITCH_APP_PREFETCH_MAX_RUNS);
     EXPECT_EQ(n2, SWITCH_APP_PREFETCH_MAX_RUNS);
+}
+
+TEST(SwitchAppPrefetchTest, AnAppsOwnFilesSurviveTheLimits)
+{
+    std::vector<struct switch_app_run> raw;
+    for (uint32_t i = 0; i < SWITCH_APP_PREFETCH_MAX_RUNS; ++i) {
+        raw.push_back({.file_id = i + 1u, .offset_pages = 0u, .page_count = 4u, .vol_idx = 0u, .flags = 0u});
+    }
+    for (uint32_t i = 0; i < 10u; ++i) {
+        raw.push_back({.file_id = 900u + i, .offset_pages = 0u, .page_count = 4u, .vol_idx = 3u, .flags = 0u});
+    }
+    struct switch_app_run out[SWITCH_APP_PREFETCH_MAX_RUNS];
+    const uint32_t n =
+        switch_app_coalesce_and_sort(raw.data(), static_cast<uint32_t>(raw.size()), out, SWITCH_APP_PREFETCH_MAX_RUNS);
+    ASSERT_EQ(n, SWITCH_APP_PREFETCH_MAX_RUNS);
+    EXPECT_EQ(std::count_if(out, out + n,
+                            [](const auto &r) {
+                                return r.vol_idx == 3u;
+                            }),
+              10);
+    for (uint32_t i = 1; i < n; ++i) {
+        EXPECT_LT(switch_app_run_compare(&out[i - 1], &out[i]), 0);
+    }
+}
+
+TEST(SwitchAppPrefetchTest, ARefreshAddsToTheProfile)
+{
+    struct switch_app_profile prev = {};
+    prev.run_count = 1u;
+    prev.runs[0] = {.file_id = 7u, .offset_pages = 100u, .page_count = 8u, .vol_idx = 3u, .flags = 0u};
+    std::vector<struct switch_app_run> raw(1u + SWITCH_APP_PREFETCH_MAX_RUNS);
+    raw[0] = {.file_id = 7u, .offset_pages = 108u, .page_count = 8u, .vol_idx = 3u, .flags = 0u};
+    EXPECT_EQ(switch_app_append_profile(raw.data(), 1u, nullptr), 1u);
+    const uint32_t count = switch_app_append_profile(raw.data(), 1u, &prev);
+    ASSERT_EQ(count, 2u);
+    struct switch_app_run out[SWITCH_APP_PREFETCH_MAX_RUNS];
+    ASSERT_EQ(switch_app_coalesce_and_sort(raw.data(), count, out, SWITCH_APP_PREFETCH_MAX_RUNS), 1u);
+    EXPECT_EQ(out[0].offset_pages, 100u);
+    EXPECT_EQ(out[0].page_count, 16u);
 }
 
 TEST(SwitchAppPrefetchTest, ProfileWireCodecRoundTripAndValidation)
@@ -232,8 +271,8 @@ TEST(SwitchAppPrefetchTest, CaptureWindowRecordsCoalescesAndCloses)
     EXPECT_TRUE(switch_app_prefetch_record(&table, 4242, 0u, 111u, 0u, 16384u, t0 + 1000000000ULL));
     // Unrelated PID ignored.
     EXPECT_FALSE(switch_app_prefetch_record(&table, 9999, 3u, 777u, 0u, 4096u, t0 + 500000000ULL));
-    // Past 2s window rejected.
-    EXPECT_FALSE(switch_app_prefetch_record(&table, 4242, 3u, 777u, 65536u, 4096u, t0 + 2500000000ULL));
+    EXPECT_FALSE(switch_app_prefetch_record(&table, 4242, 3u, 777u, 65536u, 4096u,
+                                            t0 + (SWITCH_APP_PREFETCH_CAPTURE_MS + 500ULL) * 1000000ULL));
 
     struct switch_app_profile prof = {};
     ASSERT_TRUE(switch_app_capture_finish(&table, 4242, 1u, &prof));

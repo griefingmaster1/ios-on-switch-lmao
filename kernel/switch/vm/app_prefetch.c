@@ -71,6 +71,7 @@ static struct {
     uint32_t q_head, q_tail;
     struct switch_app_kslot slots[SWITCH_APP_PREFETCH_SLOTS];
     struct switch_app_lru *lru;
+    struct switch_app_profile *scratch; /* the worker's own: too large for its stack */
 #if (DEVELOPMENT || DEBUG) && defined(SWITCH_STATS_IO) && SWITCH_STATS_IO
     struct switch_app_prefetch_stats stats;
 #endif
@@ -240,26 +241,26 @@ static void app_handle_launch(const struct switch_app_work_item *item)
         return;
     }
     struct switch_app_profile *cached = switch_app_lru_lookup(g_app.lru, item->app_key);
-    struct switch_app_profile local_prof;
+    struct switch_app_profile *prof = g_app.scratch;
     bool have = false;
     if (cached != NULL) {
         APP_STAT_INC(lru_hits);
         cached->launch_count++;
-        local_prof = *cached;
+        *prof = *cached;
         have = true;
-    } else if (switch_app_store_load(item->app_key, &g_app.vol_key, &local_prof)) {
+    } else if (switch_app_store_load(item->app_key, &g_app.vol_key, prof)) {
         APP_STAT_INC(disk_hits);
-        local_prof.launch_count++;
-        (void)switch_app_lru_upsert(g_app.lru, &local_prof);
+        prof->launch_count++;
+        (void)switch_app_lru_upsert(g_app.lru, prof);
         have = true;
     } else {
         APP_STAT_INC(profile_misses);
     }
-    if (switch_app_should_capture(have, have ? local_prof.launch_count : 1u)) {
+    if (switch_app_should_capture(have, have ? prof->launch_count : 1u)) {
         app_begin_capture(item->pid, item->app_key);
     }
     if (have) {
-        app_replay_profile(&local_prof, item->generation);
+        app_replay_profile(prof, item->generation);
     }
 }
 
@@ -280,24 +281,27 @@ static void app_handle_save(const struct switch_app_work_item *item)
     const uint32_t raw_n = os_atomic_load(&slot->count, acquire);
     const uint32_t n = raw_n < SWITCH_APP_PREFETCH_RAW_CAP ? raw_n : SWITCH_APP_PREFETCH_RAW_CAP;
     if (n > 0u) {
-        struct switch_app_run *raw = (struct switch_app_run *)kalloc_data((size_t)n * sizeof(*raw), Z_WAITOK);
+        const size_t raw_bytes = ((size_t)n + SWITCH_APP_PREFETCH_MAX_RUNS) * sizeof(struct switch_app_run);
+        struct switch_app_run *raw = (struct switch_app_run *)kalloc_data(raw_bytes, Z_WAITOK);
         if (raw != NULL) {
-            const uint32_t resolved =
+            uint32_t resolved =
                 switch_app_store_resolve_events(slot->events, n, g_app.mounts, g_app.fsids, &g_app.stopping, raw);
             if (resolved > 0u) {
-                struct switch_app_profile prof = {0};
-                struct switch_app_profile *prev = switch_app_lru_lookup(g_app.lru, slot->app_key);
-                prof.app_key = slot->app_key;
-                prof.launch_count = prev != NULL ? prev->launch_count : 1u;
-                prof.run_count = switch_app_coalesce_and_sort(raw, resolved, prof.runs, SWITCH_APP_PREFETCH_MAX_RUNS);
-                if (prof.run_count > 0u) {
-                    (void)switch_app_lru_upsert(g_app.lru, &prof);
-                    if (switch_app_store_save(&prof, &g_app.vol_key, &g_app.stopping)) {
+                struct switch_app_profile *prof = g_app.scratch;
+                const struct switch_app_profile *prev = switch_app_lru_lookup(g_app.lru, slot->app_key);
+                memset(prof, 0, sizeof(*prof));
+                prof->app_key = slot->app_key;
+                prof->launch_count = prev != NULL ? prev->launch_count : 1u;
+                resolved = switch_app_append_profile(raw, resolved, prev);
+                prof->run_count = switch_app_coalesce_and_sort(raw, resolved, prof->runs, SWITCH_APP_PREFETCH_MAX_RUNS);
+                if (prof->run_count > 0u) {
+                    (void)switch_app_lru_upsert(g_app.lru, prof);
+                    if (switch_app_store_save(prof, &g_app.vol_key, &g_app.stopping)) {
                         APP_STAT_INC(captures_saved);
                     }
                 }
             }
-            kfree_data(raw, (size_t)n * sizeof(*raw));
+            kfree_data(raw, raw_bytes);
         }
     }
     os_atomic_store(&slot->state, SWITCH_APP_SLOT_FREE, release);
@@ -426,7 +430,8 @@ void switch_app_prefetch_boot_complete(void)
     }
     memcpy(g_app.fsids, fsids_ptr, sizeof(g_app.fsids));
     g_app.lru = (struct switch_app_lru *)kalloc_data(sizeof(*g_app.lru), Z_WAITOK | Z_ZERO);
-    if (g_app.lru == NULL) {
+    g_app.scratch = (struct switch_app_profile *)kalloc_data(sizeof(*g_app.scratch), Z_WAITOK | Z_ZERO);
+    if (g_app.lru == NULL || g_app.scratch == NULL) {
         return;
     }
     for (uint32_t i = 0; i < SWITCH_APP_PREFETCH_SLOTS; ++i) {

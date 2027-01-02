@@ -10466,6 +10466,9 @@ load_init_program(proc_t p)
 	int nvram_error = native_switch_mkdir(p, (user_addr_t)scratch_addr, "/private/var/Switch", 0, 0755);
 	if (nvram_error) printf("SwitchRawBoot: /private/var/Switch not made: %d (NVRAM not saved)\n", nvram_error);
 	(void)switch_nvram_data_mounted();
+	/* The freezer's swap files (vm_compressor=32) go here, and the kernel opens them without making the folder. */
+	int swap_error = native_switch_mkdir(p, (user_addr_t)scratch_addr, "/private/var/vm", 0, 0755);
+	if (swap_error) printf("SwitchRawBoot: /private/var/vm not made: %d (no swap files)\n", swap_error);
 	switch_boot_steps_mark(&steps, "NVRAM and Bluetooth");
 	/* Owner overlay unions over sealed directories (SwitchRawMount.h), now that Data is mounted. */
 	native_switch_raw_overlay(p, (user_addr_t)scratch_addr);

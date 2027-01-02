@@ -14,18 +14,18 @@ extern "C" {
 #define SWITCH_APP_PROFILE_MAGIC        "SWCHAP01"
 #define SWITCH_APP_PROFILE_VERSION      1u
 #define SWITCH_APP_PROFILE_DIR          "/private/var/Switch/app-prefetch"
-#define SWITCH_APP_PROFILE_MAX_BYTES    4096u
+#define SWITCH_APP_PROFILE_MAX_BYTES    16384u
 #define SWITCH_APP_PREFETCH_VOLUMES     4u
 #define SWITCH_APP_PREFETCH_PAGE_BYTES  4096u
-#define SWITCH_APP_PREFETCH_MAX_RUNS    128u
-#define SWITCH_APP_PREFETCH_MAX_RUN_PGS 128u  /* 512 KiB per run */
-#define SWITCH_APP_PREFETCH_GAP_PGS     4u    /* coalesce gaps <= 16 KiB */
-#define SWITCH_APP_PREFETCH_CAP_PGS     4096u /* 16 MiB launch budget */
+#define SWITCH_APP_PREFETCH_MAX_RUNS    512u
+#define SWITCH_APP_PREFETCH_MAX_RUN_PGS 128u   /* 512 KiB per run */
+#define SWITCH_APP_PREFETCH_GAP_PGS     4u     /* coalesce gaps <= 16 KiB */
+#define SWITCH_APP_PREFETCH_CAP_PGS     12288u /* 48 MiB launch budget */
 #define SWITCH_APP_PREFETCH_LRU_CAP     64u
 #define SWITCH_APP_PREFETCH_REFRESH_N   8u
-#define SWITCH_APP_PREFETCH_CAPTURE_MS  2000u
+#define SWITCH_APP_PREFETCH_CAPTURE_MS  6000u /* a large app takes 5 s and more to its first frame */
 #define SWITCH_APP_PREFETCH_SLOTS       4u
-#define SWITCH_APP_PREFETCH_RAW_CAP     512u
+#define SWITCH_APP_PREFETCH_RAW_CAP     2048u
 #define SWITCH_APP_PREFETCH_UUID_BYTES  16u
 
 #define SWITCH_APP_FNV64_OFFSET UINT64_C(0xcbf29ce484222325)
@@ -88,14 +88,14 @@ static_assert(sizeof(struct switch_app_run) == 16, "app run wire size");
 static_assert(sizeof(struct switch_app_profile_header) == 72, "app header wire size");
 static_assert(sizeof(struct switch_app_profile_header) + SWITCH_APP_PREFETCH_MAX_RUNS * sizeof(struct switch_app_run) <=
                   SWITCH_APP_PROFILE_MAX_BYTES,
-              "app profile must fit within 4 KiB");
+              "app profile must fit its buffer");
 #else
 _Static_assert(sizeof(struct switch_app_run) == 16, "app run wire size");
 _Static_assert(sizeof(struct switch_app_profile_header) == 72, "app header wire size");
 _Static_assert(sizeof(struct switch_app_profile_header) +
                        SWITCH_APP_PREFETCH_MAX_RUNS * sizeof(struct switch_app_run) <=
                    SWITCH_APP_PROFILE_MAX_BYTES,
-               "app profile must fit within 4 KiB");
+               "app profile must fit its buffer");
 #endif
 
 static inline uint64_t switch_app_fnv1a_update(uint64_t h, const void *data, size_t len)
@@ -255,6 +255,8 @@ static inline void switch_app_runs_sort(struct switch_app_run *runs, uint32_t co
     }
 }
 
+/* Over the limits, the volumes are served from Data down to the system cryptex: an app's own files are read by nothing
+ * else, while the shared cache is mostly in memory already. */
 static inline uint32_t switch_app_coalesce_and_sort(struct switch_app_run *raw, uint32_t raw_count,
                                                     struct switch_app_run *out, uint32_t out_cap)
 {
@@ -266,48 +268,67 @@ static inline uint32_t switch_app_coalesce_and_sort(struct switch_app_run *raw, 
     }
     switch_app_runs_sort(raw, raw_count);
 
-    uint32_t out_n = 0u, total_pages = 0u, i = 0u;
-    while (i < raw_count && out_n < out_cap && total_pages < SWITCH_APP_PREFETCH_CAP_PGS) {
-        if (raw[i].vol_idx >= SWITCH_APP_PREFETCH_VOLUMES || raw[i].file_id == 0u || raw[i].page_count == 0u) {
+    uint32_t out_n = 0u, total_pages = 0u;
+    for (uint32_t v = SWITCH_APP_PREFETCH_VOLUMES; v-- > 0u;) {
+        uint32_t i = 0u;
+        while (i < raw_count && raw[i].vol_idx < v) {
             ++i;
-            continue;
         }
-        const uint8_t vol = raw[i].vol_idx;
-        const uint64_t fid = raw[i].file_id;
-        uint64_t start = raw[i].offset_pages;
-        uint64_t end = start + raw[i].page_count;
-        for (++i; i < raw_count && raw[i].vol_idx == vol && raw[i].file_id == fid; ++i) {
-            if (raw[i].page_count == 0u) {
+        while (i < raw_count && raw[i].vol_idx == v && out_n < out_cap && total_pages < SWITCH_APP_PREFETCH_CAP_PGS) {
+            if (raw[i].file_id == 0u || raw[i].page_count == 0u) {
+                ++i;
                 continue;
             }
-            if ((uint64_t)raw[i].offset_pages > end + SWITCH_APP_PREFETCH_GAP_PGS) {
-                break;
+            const uint8_t vol = raw[i].vol_idx;
+            const uint64_t fid = raw[i].file_id;
+            uint64_t start = raw[i].offset_pages;
+            uint64_t end = start + raw[i].page_count;
+            for (++i; i < raw_count && raw[i].vol_idx == vol && raw[i].file_id == fid; ++i) {
+                if (raw[i].page_count == 0u) {
+                    continue;
+                }
+                if ((uint64_t)raw[i].offset_pages > end + SWITCH_APP_PREFETCH_GAP_PGS) {
+                    break;
+                }
+                const uint64_t next_end = (uint64_t)raw[i].offset_pages + raw[i].page_count;
+                if (next_end > end) {
+                    end = next_end;
+                }
             }
-            const uint64_t next_end = (uint64_t)raw[i].offset_pages + raw[i].page_count;
-            if (next_end > end) {
-                end = next_end;
+            while (start < end && start <= UINT32_MAX && out_n < out_cap && total_pages < SWITCH_APP_PREFETCH_CAP_PGS) {
+                uint64_t chunk = end - start;
+                if (chunk > SWITCH_APP_PREFETCH_MAX_RUN_PGS) {
+                    chunk = SWITCH_APP_PREFETCH_MAX_RUN_PGS;
+                }
+                const uint32_t remain = SWITCH_APP_PREFETCH_CAP_PGS - total_pages;
+                if (chunk > remain) {
+                    chunk = remain;
+                }
+                out[out_n].file_id = fid;
+                out[out_n].offset_pages = (uint32_t)start;
+                out[out_n].page_count = (uint16_t)chunk;
+                out[out_n].vol_idx = vol;
+                out[out_n].flags = 0u;
+                ++out_n;
+                total_pages += (uint32_t)chunk;
+                start += chunk;
             }
-        }
-        while (start < end && start <= UINT32_MAX && out_n < out_cap && total_pages < SWITCH_APP_PREFETCH_CAP_PGS) {
-            uint64_t chunk = end - start;
-            if (chunk > SWITCH_APP_PREFETCH_MAX_RUN_PGS) {
-                chunk = SWITCH_APP_PREFETCH_MAX_RUN_PGS;
-            }
-            const uint32_t remain = SWITCH_APP_PREFETCH_CAP_PGS - total_pages;
-            if (chunk > remain) {
-                chunk = remain;
-            }
-            out[out_n].file_id = fid;
-            out[out_n].offset_pages = (uint32_t)start;
-            out[out_n].page_count = (uint16_t)chunk;
-            out[out_n].vol_idx = vol;
-            out[out_n].flags = 0u;
-            ++out_n;
-            total_pages += (uint32_t)chunk;
-            start += chunk;
         }
     }
+    switch_app_runs_sort(out, out_n);
     return out_n;
+}
+
+/* A launch that replays a profile reads only what the profile missed, so a refresh adds to it. `raw` needs room for
+ * SWITCH_APP_PREFETCH_MAX_RUNS more entries. */
+static inline uint32_t switch_app_append_profile(struct switch_app_run *raw, uint32_t count,
+                                                 const struct switch_app_profile *prev)
+{
+    if (prev == NULL || prev->run_count > SWITCH_APP_PREFETCH_MAX_RUNS) {
+        return count;
+    }
+    memcpy(raw + count, prev->runs, (size_t)prev->run_count * sizeof(*raw));
+    return count + prev->run_count;
 }
 
 static inline size_t switch_app_profile_wire_bytes(uint32_t run_count)
