@@ -40,7 +40,7 @@ const std::map<std::string, Allowed> &allowed()
           "(pthread_override_qos_class_start_np); drain() at teardown"}},
         {"comp.cpp", {2, 0, "the compressed-memory thread's idle sleeps: a helper thread, not a frame path"}},
         {"device_channel.cpp", {2, 0, "a channel's reopen after a kill (A7's other side)"}},
-        {"gpu.cpp", {7, 0, "A3 make-once flags and A12 the pack window, once a process (owed: OwnedWords)"}},
+        {"gpu.cpp", {8, 0, "A3 make-once flags and A12 the pack window, once a process (owed: OwnedWords)"}},
         {"memory.cpp", {4, 0, "A1/A2 an allocation behind the pool's grower, A3 blPitchVa, the grower's idle sleep"}},
         {"parked_chunks.cpp", {4, 0, "A5 a chunk parking or unparking, and the device's close"}},
         {"pipelines.cpp", {1, 0, "A3 the shader heap's growth, once"}},

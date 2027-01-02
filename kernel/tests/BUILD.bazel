@@ -908,6 +908,7 @@ xnu_test(
     xnu_data = [
         "bsd:kern/decmpfs.c",
         "bsd:vfs/vfs_cluster.c",
+        "osfmk:vm/vm_fault.c",
         "osfmk:vm/vm_pageout.c",
     ],
 )

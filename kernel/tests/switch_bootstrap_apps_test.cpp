@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <fcntl.h>
 #include <string>
 #include <vector>
@@ -172,6 +173,15 @@ protected:
         for (vnode_t node : mount.nodes)
             EXPECT_EQ(node->references, 0);
     }
+
+    // TearDown reads every node after the test's own locals are gone, so a test's nodes live in the fixture
+    vnode &place(const vnode &node)
+    {
+        mount.nodes.push_back(&placed.emplace_back(node));
+        return placed.back();
+    }
+
+    std::deque<vnode> placed;
 };
 
 TEST_F(BootstrapApps, PreflightAcceptsUncachedAppButFinalAdmissionRequiresSelectedSignedSlice)
@@ -234,11 +244,9 @@ TEST_F(BootstrapApps, NativeLifecycleReadersNeedNoServiceNameAllowlistOrTweakRea
 
 TEST_F(BootstrapApps, NativeLogdHelperReadsBootstrapFilesOnly)
 {
-    vnode usr_lib{&mount, 20, root.id, SWITCH_BOOTSTRAP_ROOT "/usr/lib"};
-    vnode injector{&mount, 21, usr_lib.id, SWITCH_BOOTSTRAP_ROOT "/usr/lib/ellekit/libinjector.dylib"};
+    vnode &usr_lib = place({&mount, 20, root.id, SWITCH_BOOTSTRAP_ROOT "/usr/lib"});
+    vnode &injector = place({&mount, 21, usr_lib.id, SWITCH_BOOTSTRAP_ROOT "/usr/lib/ellekit/libinjector.dylib"});
     injector.directory = false;
-    mount.nodes.push_back(&usr_lib);
-    mount.nodes.push_back(&injector);
 
     launcher.path = "/usr/libexec/lsd";
     EXPECT_FALSE(switch_bootstrap_app_access(&injector, FREAD));
@@ -460,13 +468,11 @@ TEST_F(BootstrapApps, InactiveOrOffVolumeFastPathsSkipPathAllocation)
     EXPECT_EQ(preflight(&current, &foreign), 0u);
     EXPECT_EQ(zalloc_calls, 0);
 
-    vnode ordinary_dir{&mount, 11, data.id, "/private/var/mobile/Library/Caches"};
-    vnode ordinary_file{&mount, 12, ordinary_dir.id, "/private/var/mobile/Library/Caches/cache.db"};
+    vnode &ordinary_dir = place({&mount, 11, data.id, "/private/var/mobile/Library/Caches"});
+    vnode &ordinary_file = place({&mount, 12, ordinary_dir.id, "/private/var/mobile/Library/Caches/cache.db"});
     ordinary_file.directory = false;
     ordinary_dir.uid = 501;
     ordinary_file.uid = 501;
-    mount.nodes.push_back(&ordinary_dir);
-    mount.nodes.push_back(&ordinary_file);
     EXPECT_FALSE(switch_bootstrap_app_access(&ordinary_file, FREAD));
     EXPECT_FALSE(switch_bootstrap_read_access(&ordinary_file, FREAD));
     EXPECT_FALSE(switch_bootstrap_app_lookup(&ordinary_dir, "cache.db", 8));
@@ -485,12 +491,11 @@ TEST_F(BootstrapApps, InactiveOrOffVolumeFastPathsSkipPathAllocation)
 
 TEST_F(BootstrapApps, LogdHelperGetsReadOnlyBootstrapAccessWithoutWeakeningOtherServices)
 {
-    vnode usr{&mount, 13, root.id, SWITCH_BOOTSTRAP_ROOT "/usr"};
-    vnode lib{&mount, 14, usr.id, SWITCH_BOOTSTRAP_ROOT "/usr/lib"};
-    vnode ellekit{&mount, 15, lib.id, SWITCH_BOOTSTRAP_ROOT "/usr/lib/ellekit"};
-    vnode injector{&mount, 16, ellekit.id, SWITCH_BOOTSTRAP_ROOT "/usr/lib/ellekit/libinjector.dylib"};
+    vnode &usr = place({&mount, 13, root.id, SWITCH_BOOTSTRAP_ROOT "/usr"});
+    vnode &lib = place({&mount, 14, usr.id, SWITCH_BOOTSTRAP_ROOT "/usr/lib"});
+    vnode &ellekit = place({&mount, 15, lib.id, SWITCH_BOOTSTRAP_ROOT "/usr/lib/ellekit"});
+    vnode &injector = place({&mount, 16, ellekit.id, SWITCH_BOOTSTRAP_ROOT "/usr/lib/ellekit/libinjector.dylib"});
     injector.directory = false;
-    mount.nodes.insert(mount.nodes.end(), {&usr, &lib, &ellekit, &injector});
 
     EXPECT_FALSE(switch_bootstrap_app_access(&injector, FREAD));
     EXPECT_FALSE(switch_bootstrap_app_lookup(&ellekit, "libinjector.dylib", 17));
@@ -528,9 +533,8 @@ TEST_F(BootstrapApps, LogdHelperGetsReadOnlyBootstrapAccessWithoutWeakeningOther
         EXPECT_FALSE(switch_bootstrap_app_preflight(&data, bad, std::strlen(bad))) << bad;
     }
 
-    vnode outside{&mount, 17, data.id, "/private/var/mobile/secret"};
+    vnode &outside = place({&mount, 17, data.id, "/private/var/mobile/secret"});
     outside.directory = false;
-    mount.nodes.push_back(&outside);
     EXPECT_FALSE(switch_bootstrap_app_access(&outside, FREAD));
 
     native.csb_reconstituted = 2;
