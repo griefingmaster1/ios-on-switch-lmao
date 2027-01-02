@@ -638,7 +638,7 @@ gm20b_library(
     name = "backing_stats",
     srcs = ["switch_gpu_backing_completion_stub.cpp"] + BACKING_SRCS,
     hdrs = BACKING_HDRS,
-    defines = ["SWITCH_STATS_GPU=1"],
+    defines = DEV_STATS_DEFINES,
     deps = [
         ":coherency_kernel",
         ":dependency_trace",
@@ -728,6 +728,7 @@ gm20b_library(
         "//drivers/TegraGM20B:SwitchGpuBridgeRetire.cpp",
     ],
     hdrs = ["//drivers/TegraHost1x:TegraHost1x.h"],
+    defines = ["DEVELOPMENT=1"],
     driver_hdrs = True,
     tsan_copy = True,
     deps = [":bridge_kernel"],
@@ -1792,7 +1793,7 @@ gm20b_test(
 gm20b_test(
     name = "switch_gpu_resource_set_test",
     coherency = True,
-    defines = ["SWITCH_STATS_GPU=1"],
+    defines = DEV_STATS_DEFINES,
     extra_srcs = ["switch_gpu_backing_fixture.h"],
     deps = [":backing_stats"],
 )

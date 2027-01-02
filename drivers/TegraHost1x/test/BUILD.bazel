@@ -316,6 +316,7 @@ host_test(
         "//drivers/TegraHost1x:SwitchHost1xErrors.cpp",
         "//drivers/TegraHost1x:SwitchHost1xFence.cpp",
     ],
+    defines = ["DEVELOPMENT=1"],
     deps = [
         ":fence_kernel",
         "//kits/SwitchEngineIO/test:gpu_noop_stubs",
