@@ -396,8 +396,12 @@ __dead2 __unused
 static void
 arm64_implementation_specific_error(arm_saved_state_t *state, uint32_t esr, vm_offset_t far)
 {
-#pragma unused (state, esr, far)
-	panic_plain("Unhandled implementation specific error\n");
+	/* Cortex-A57 CPUMERRSR_EL1 and L2MERRSR_EL1: bit 31 set if the L1 or L2 recorded a RAM error. With both clear, a
+	 * bus access failed, and ESR's ISS says how (0 decode, 2 slave). */
+	panic_plain("Unhandled implementation specific error: pc 0x%llx esr 0x%llx far 0x%llx cpumerrsr 0x%llx l2merrsr 0x%llx\n",
+	    (uint64_t)get_saved_state_pc(state), (uint64_t)esr, (uint64_t)far,
+	    (uint64_t)__builtin_arm_rsr64("S3_1_C15_C2_2"),
+	    (uint64_t)__builtin_arm_rsr64("S3_1_C15_C2_3"));
 }
 
 #if CONFIG_KERNEL_INTEGRITY

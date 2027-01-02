@@ -25,7 +25,7 @@ console, switch it off, damage files on the card or damage the hardware.
 | `switch-emc-khz=1600000` | Memory at 1600 MHz, the v1's normal top speed | Tested, stable. The biggest improvement of all the options. |
 | `switch-emc-khz=1728000` | Memory overclock | Started once, no long test |
 | `switch-emc-khz=1862400` or `1932800` | Memory overclock | Untested |
-| `switch-emc-khz=1996800` | Memory overclock | Tested, in daily use |
+| `switch-emc-khz=1996800` | Memory overclock | Tested, in daily use. One crash after the GPU stopped responding during video, cause unknown. |
 | `switch-emc-khz=2064000` | Memory overclock | Untested |
 | `switch-emc-khz=2131200` | Memory overclock, the highest available | Tested for over 30 minutes at a time. The console switched off when the GPU was overclocked too. |
 | `switch-cpu-khz=1887000` | CPU top speed. Without the option it is 1785 MHz. | Tested, no crashes so far |
