@@ -99,13 +99,15 @@ the headset plays cleanly on a v1. The thermal shutdown limits stay the OLED's, 
 chronod, the widget daemon, aborted once on nearly every start: QuartzCore gives up when backboardd's window server
 doesn't answer within 5 s, and it took 1.8 to 11.5 s to come up. launchd restarts chronod at once. Holding
 eight more daemons at background priority in those seconds was not enough: on 2 January chronod still aborted on both
-starts, once within a second of the window server coming up. `boot_band.c` now holds fifteen more; not booted yet.
+starts, once within a second of the window server coming up, and holding fifteen more did not stop it either. On
+iOS 27 `ui_scale_sites_24B119.h` now gives every process 20 s to reach the window server; not booted yet.
 
 Notes (twice), Safari and the Photos wallpaper were killed in the background between 31 December and 1 January for
 missing FrontBoard's 10 s scene update limit. Notes and Safari were laying out views for the app switcher's snapshots,
-with Safari getting 6.4 s of CPU in its 10. iOS multiplies that limit, and the 20 s one for launches, by a scale that
-slower devices report; the iPad this identifies as reports none. On iOS 27 the stager now sets both scales to 3
-(`gpu/system_prefs/24B119.json`). This has not booted yet.
+with Safari getting 6.4 s of CPU in its 10. iOS has scales for slower devices, and setting both to 3 did not help: Notes
+and Spotify were killed at 10 s on 2 January, because FrontBoard ignores the scale for an app that is leaving the
+foreground. `ui_scale_sites_24B119.h` now makes that limit 30 s, and `gpu/system_prefs/24B119.json` keeps only the launch
+scale; not booted yet.
 
 The kernel scans a third-party app's whole executable before its first start after a boot, and read one over 32 MB twice:
 Geekbench 7, 103 MB, took 4.2 s to spawn. Pages with nothing to translate now skip the second pass, which halves the scan
@@ -127,7 +129,8 @@ voltage alert; the same v1 then ran from 48% to 30% without a cut.
 On 2 January that v1 played YouTube from 83% to 5% in 113 minutes at 1600 MHz memory, about 0.7% a minute, and iOS shut it
 down when the average voltage reached 3300 mV. iPads warn at 10% and 5% (`+[UIStatusBar lowBatteryLevel]`, 20% is the
 iPhone's), so the shutdown came at the same moment as the second warning. The average's limit is now 3200 mV and the
-1224 MHz step starts at 20% instead of 30%; not booted yet.
+1224 MHz step starts at 20% instead of 30%. On 2 January the same v1 ran Geekbench 7 from 24% to 7% (192 single, 527
+multi) and then video. iOS warned at 10% and 5% and shut down at 2%, 3284 mV, without a power cut.
 
 On 2 January the same v1 panicked at 88% in a YouTube video, 517 s after boot, with the CPU at 1989 MHz and memory at 1996.8.
 The saved record opens with `Unhandled implementation specific error`, an SError on CPU 0. Within 20 ms of it the display

@@ -376,8 +376,8 @@ gpu_tree(
     trustcache = ":trustcache",
 )
 
-# FBLaunchWatchdog*Scale: FrontBoard kills an app that misses a 20 s launch or a 10 s scene update, times the device's
-# MobileGestalt scale. The iPad these identify as has none (1.0), and the app switcher's snapshots overran 10 s here.
+# FBLaunchWatchdogScale: FrontBoard kills an app that misses a 20 s launch, times the device's MobileGestalt scale; the
+# iPad these identify as has none (1.0). The ResumeScale stays 1: ui_scale_sites_24B119.h sets the limit it multiplies.
 gpu_stage(
     name = "bundle",
     base = ":base",

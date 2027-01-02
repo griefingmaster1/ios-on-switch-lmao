@@ -45,7 +45,7 @@ struct switch_us_edit {
 #define SWITCH_US_CHUNK_SIZE 0x1000ULL
 #define SWITCH_US_PAGE_SIZE  0x4000ULL
 #define SWITCH_US_MAX_EDITS  6u
-#define SWITCH_US_MAX_SITES  64u
+#define SWITCH_US_MAX_SITES  96u
 
 struct switch_us_site {
     uint8_t uuid[16];
@@ -85,6 +85,10 @@ static inline uint64_t switch_us_site_chunk_end(const struct switch_us_site *sit
 
 #include <switch/ui_scale_sites_21H461.h>
 #include <switch/ui_scale_sites_24B119.h>
+
+_Static_assert(sizeof(switch_us_sites_21H461) / sizeof(switch_us_sites_21H461[0]) <= SWITCH_US_MAX_SITES &&
+                   sizeof(switch_us_sites_24B119) / sizeof(switch_us_sites_24B119[0]) <= SWITCH_US_MAX_SITES,
+               "the pagers keep a log word per site");
 
 /* The kind the kernel is built for (//kernel's switch_ipsw_volumes.h); host tests take each kind's table directly. */
 #if defined(SWITCH_IPSW_KIND_24B119)

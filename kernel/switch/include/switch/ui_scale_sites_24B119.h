@@ -143,6 +143,13 @@
  *   under its switch; kern_exec.c sets the switch of every path that does not run here yet and says what each waits
  *   for. The third reader, add_path_buffer_texture (0x1843f63b0), has no switch and stays as shipped. Tile shaders
  *   are another bit (17) and stay off. At every scale.
+ * - QuartzCore (.01), query_displays' wait for the window server (slot 14). A process that asks for the displays while
+ *   backboardd is still starting retries each half second for 5 s, then aborts. chronod did at most startups, once 0.1
+ *   s short of the displays' arrival. It now waits 20 s. A process whose sandbox denies the server never waits.
+ * - FrontBoard (.17), the time an app has for a scene update into or out of the foreground, 10 s on every device. An
+ *   app going to the background lays out its app switcher snapshots in it, and on the A57s Notes, Safari and Spotify
+ *   were killed doing so. FrontBoard scales the limit for slower devices only when the new settings are foreground.
+ *   30 s is its limit for an update that stays in the background. At every scale.
  * - QuartzCore (.01), CA::Render::Fence::applyTransaction's deadline (slots 11 and 12). SpringBoard rotates its windows
  *   in one fence, so that all of them start turning in the same frame. The render server gives a fence 0.5 s from the
  *   first transaction that carries it and then applies what it has. Laying the home screen out again takes a v1
@@ -954,6 +961,28 @@ static const struct switch_us_site switch_us_sites_24B119[] = {
 			  { 0x00, 0x00, 0x80, 0x52 } },
 		},
 		"TextInputUI", "no split keyboard without a Home button", true, 0u,
+	},
+	{   /* .01: query_displays (0x1843d67b4) */
+		{ 0xe7, 0xc1, 0xb4, 0x11, 0xdb, 0x39, 0x30, 0x4d, 0x91, 0x4a, 0x72, 0xe3, 0x1f, 0xa3, 0x1b, 0x86 },
+		0x1843d4000ULL, 0x3fd4000ULL, 0x2000ULL, 14, 1,
+		{
+			/* 0x1843d67f4: mov x19, x0; fmov d0, #5.0 -> #20.0; bl; add x21, x0, x19 */
+			{ 0x3fd67f4ULL, 16, 4, 4, SWITCH_US_FIXED,
+			  { 0xf3, 0x03, 0x00, 0xaa, 0x00, 0x90, 0x62, 0x1e, 0xea, 0x1d, 0xfc, 0x97, 0x15, 0x00, 0x13, 0x8b },
+			  { 0x00, 0x90, 0x66, 0x1e } },
+		},
+		"QuartzCore", "wait for the window server's displays", true, 0u,
+	},
+	{   /* .17: -[FBApplicationProcessWatchdogPolicy watchdogPolicyForProcess:eventContext:] (0x1c5d83170) */
+		{ 0x4a, 0x4b, 0x97, 0x5a, 0xb4, 0x57, 0x33, 0x56, 0x93, 0xa8, 0x4f, 0x80, 0xc9, 0x09, 0x55, 0x7d },
+		0x1c5d80000ULL, 0x5980000ULL, 0x3000ULL, 9, 1,
+		{
+			/* 0x1c5d83384: ldr x8, [sp, #0x98]; mov x9, #10.0 -> #30.0; str x9, [x8, #0x18]; b 0x1c5d83460 */
+			{ 0x5983384ULL, 16, 4, 4, SWITCH_US_FIXED,
+			  { 0xe8, 0x4f, 0x40, 0xf9, 0x89, 0x04, 0xe8, 0xd2, 0x09, 0x0d, 0x00, 0xf9, 0x34, 0x00, 0x00, 0x14 },
+			  { 0xc9, 0x07, 0xe8, 0xd2 } },
+		},
+		"FrontBoard", "scene update limit of an app leaving the foreground", true, 0u,
 	},
 	{   /* dyld_shared_cache_arm64e.69 of 24B119 (text 0x2b0400000, file 0): -[SPUISpotlightRemoteViewController
 	     * sceneSettingsFrameFromRect:] (0x2b397598c): CGRectZero prewarm reads [self displayConfiguration].bounds

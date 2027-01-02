@@ -1496,6 +1496,8 @@ TEST(XnuUiScaleSites24B119, OnlyHardwareAndCompatibilitySitesApplyAtScaleOne)
                                  name == "ControlCenterUI skip per-frame paging velocity stretch and spread" ||
                                  name == "TextInputUI iPad keyboard layout class below 730 points" ||
                                  name == "TextInputUI no split keyboard without a Home button" ||
+                                 name == "QuartzCore wait for the window server's displays" ||
+                                 name == "FrontBoard scene update limit of an app leaving the foreground" ||
                                  name == "SpotlightUI initial scene frame from display configuration" ||
                                  name == "SpringBoard windowed apps strip-hidden configuration cache" ||
                                  name == "SpringBoard switcher scroll event and anchor tracking" ||
@@ -1510,6 +1512,32 @@ TEST(XnuUiScaleSites24B119, OnlyHardwareAndCompatibilitySitesApplyAtScaleOne)
                                  name == "SpringBoard switcher scroll eligibility and view translation helpers";
         EXPECT_EQ(kCache.sites[i].every_scale, every_scale) << name;
     }
+}
+
+TEST(XnuUiScaleSites24B119, ADisplayQueryWaits20SecondsForTheWindowServer)
+{
+    const switch_us_site *site = Named("QuartzCore wait for the window server's displays");
+    ASSERT_NE(site, nullptr);
+    const switch_us_edit &edit = site->edit[0];
+    EXPECT_EQ(AddressOf(*site, edit, edit.at), 0x1843d67f8u);
+    // fmov d0, #(16 + n) / 16 * 2^r: 5.0 is 20/16 * 4, 20.0 is 20/16 * 16
+    EXPECT_EQ(Word(edit.stock + edit.at), 0x1e601000u | 0x14u << 13);
+    EXPECT_EQ(Word(edit.patched), 0x1e601000u | 0x34u << 13);
+}
+
+TEST(XnuUiScaleSites24B119, AnAppLeavingTheForegroundHas30Seconds)
+{
+    const switch_us_site *site = Named("FrontBoard scene update limit of an app leaving the foreground");
+    ASSERT_NE(site, nullptr);
+    const switch_us_edit &edit = site->edit[0];
+    // movz x9, #imm16, lsl #48: the upper half of a double
+    const auto seconds = [](uint32_t insn) {
+        EXPECT_EQ(insn & 0xffe0001fu, 0xd2e00009u);
+        return std::bit_cast<double>(uint64_t{(insn >> 5) & 0xffffu} << 48);
+    };
+    EXPECT_EQ(AddressOf(*site, edit, edit.at), 0x1c5d83388u);
+    EXPECT_EQ(seconds(Word(edit.stock + edit.at)), 10.0);
+    EXPECT_EQ(seconds(Word(edit.patched)), 30.0);
 }
 
 TEST(XnuUiScaleSites24B119, SampleAnalysisKnowsTheX1Timebase)

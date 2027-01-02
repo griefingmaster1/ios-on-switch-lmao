@@ -1,6 +1,6 @@
 {
   "mobile/Library/Preferences/com.apple.springboard.plist": {
-    "FBLaunchWatchdogResumeScale": 3.0,
+    "FBLaunchWatchdogResumeScale": 1.0,
     "FBLaunchWatchdogScale": 3.0
   }
 }
