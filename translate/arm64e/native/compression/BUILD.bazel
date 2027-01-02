@@ -17,6 +17,8 @@ package(default_visibility = ["//visibility:public"])
 
 lint_files()
 
+exports_files(["brotli-block-switch.patch"])
+
 _BROTLI_ROOT = repo_root("@brotli_src//:all")
 
 _XZ_ROOT = repo_root("@xz_src//:all")
