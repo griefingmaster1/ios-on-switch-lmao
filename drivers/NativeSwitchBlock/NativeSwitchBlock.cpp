@@ -1023,19 +1023,19 @@ class NativeSwitchBlock : public IOService {
     bool trySynchronizeRootCache(bool barrierOnly, IOReturn *outStatus);
     bool issueCacheFlushRunAdma(const SwitchCacheFlushRun &run, const uint32_t *runSlots, bool *outBounceFallback);
     bool issueCacheFlushRun(const SwitchCacheFlushRun &run, const uint32_t *runSlots);
-    bool finishCacheFlushRun(const SwitchCacheFlushBatch &batch, uint32_t index, bool perEpochCardFlush,
-                             bool abortWrites, bool *outNeedReclaim, bool *outNeedCardFlush);
-    void noteCacheEpochAdvanced(bool perEpochCardFlush, bool *outNeedCardFlush);
+    bool finishCacheFlushRun(const SwitchCacheFlushBatch &batch, uint32_t index, bool abortWrites, bool *outNeedReclaim,
+                             bool *outNeedCardFlush);
+    void noteCacheEpochAdvanced(bool *outNeedCardFlush);
     bool flushCacheStep(uint64_t nowNs, bool lowBattery, bool allowMultiRun, uint32_t seenTier0Gen,
                         bool *outNeedCardFlush);
-    bool tryCacheFlushTurnLocked(bool pipeIdle, bool *shouldWaitHw);
+    bool tryCacheFlushTurnLocked(bool pipeIdle, bool *shouldWaitHw, bool mayYield = true);
     void drainHostCacheSync();
     void workerIdleMaintCheckLocked(uint64_t now, bool *maintPollNow, bool *maintStartNow, uint64_t *wakeDeadlineNs);
     void stepHostMaintLocked(uint64_t nowNs);
     void pollHostMaintLocked();
     Request *pickLocked(uint32_t *sectors, uint32_t *count, uint8_t *owes, const SwitchLbaRange *inFlight = nullptr,
                         unsigned inFlightCount = 0);
-    Request *pickReadLocked(uint32_t *sectors, uint32_t *count);
+    Request *pickReadLocked(uint32_t *sectors, uint32_t *count, uint8_t maxClass = 0);
     static void aheadFilled(void *target, void *parameter, IOReturn status, UInt64 actualByteCount);
     void takenLocked(Request *first, uint32_t count, uint64_t pickNs);
     void finishFlushWaitersLocked(IOReturn result);
@@ -4021,9 +4021,9 @@ Request *NativeSwitchBlock::pickLocked(uint32_t *chainSectors, uint32_t *chainCo
     return first;
 }
 
-Request *NativeSwitchBlock::pickReadLocked(uint32_t *chainSectors, uint32_t *chainCount)
+Request *NativeSwitchBlock::pickReadLocked(uint32_t *chainSectors, uint32_t *chainCount, uint8_t maxClass)
 {
-    if (!head || !queuedReads[0])
+    if (!head || (!maxClass && !queuedReads[0]))
         return nullptr;
     const uint64_t pickNs = switch_now_ns();
 #if SWITCH_RECORDER || SWITCH_STATS_IO
@@ -4031,7 +4031,7 @@ Request *NativeSwitchBlock::pickReadLocked(uint32_t *chainSectors, uint32_t *cha
     const uint64_t queuedBefore = queued;
 #endif
     switchSdAgeReplay(head, pickNs, queuedReads, queuedReplay);
-    const SwitchSdPicked<Request> picked = switchSdPickRead(head, 0, &pickState);
+    const SwitchSdPicked<Request> picked = switchSdPickRead(head, maxClass, &pickState);
     if (!picked.first)
         return nullptr;
     Request *const prev = picked.prev;
@@ -4515,8 +4515,8 @@ bool NativeSwitchBlock::issueCacheFlushRun(const SwitchCacheFlushRun &run, const
     return true;
 }
 
-bool NativeSwitchBlock::finishCacheFlushRun(const SwitchCacheFlushBatch &batch, uint32_t index, bool perEpochCardFlush,
-                                            bool abortWrites, bool *outNeedReclaim, bool *outNeedCardFlush)
+bool NativeSwitchBlock::finishCacheFlushRun(const SwitchCacheFlushBatch &batch, uint32_t index, bool abortWrites,
+                                            bool *outNeedReclaim, bool *outNeedCardFlush)
 {
     const SwitchCacheFlushRun &run = batch.runs[index];
     const uint32_t *const runSlots = batch.slots + run.slotOffset;
@@ -4541,16 +4541,18 @@ bool NativeSwitchBlock::finishCacheFlushRun(const SwitchCacheFlushBatch &batch, 
     if (fin.needReclaim)
         *outNeedReclaim = true;
     if (ok && fin.epochAdvanced)
-        noteCacheEpochAdvanced(perEpochCardFlush, outNeedCardFlush);
+        noteCacheEpochAdvanced(outNeedCardFlush);
     return ok;
 }
 
-void NativeSwitchBlock::noteCacheEpochAdvanced(bool perEpochCardFlush, bool *outNeedCardFlush)
+// An SD card has no ordering command: with its volatile cache on, only a flush keeps the next epoch's writes from
+// outliving this one's when power goes.
+void NativeSwitchBlock::noteCacheEpochAdvanced(bool *outNeedCardFlush)
 {
-    if (!writeCacheEnabled())
-        cacheHost->noteCardFlushedAndWake(true, switch_now_ns());
-    else if (perEpochCardFlush)
+    if (writeCacheEnabled())
         *outNeedCardFlush = true;
+    else
+        cacheHost->noteCardFlushedAndWake(true, switch_now_ns());
 }
 
 bool NativeSwitchBlock::flushCacheStep(uint64_t nowNs, bool lowBattery, bool allowMultiRun, uint32_t seenTier0Gen,
@@ -4599,10 +4601,10 @@ bool NativeSwitchBlock::flushCacheStep(uint64_t nowNs, bool lowBattery, bool all
             rest.slots += batch.runs[i].slotOffset;
             rest.slotCount -= batch.runs[i].slotOffset;
             if (cacheHost->releaseFlushRuns(rest))
-                noteCacheEpochAdvanced(dec.issuePerEpochCardFlush, outNeedCardFlush);
+                noteCacheEpochAdvanced(outNeedCardFlush);
             break;
         }
-        if (!finishCacheFlushRun(batch, i, dec.issuePerEpochCardFlush, abortWrites, &needReclaim, outNeedCardFlush))
+        if (!finishCacheFlushRun(batch, i, abortWrites, &needReclaim, outNeedCardFlush))
             abortWrites = true;
     }
     if (needReclaim)
@@ -4610,7 +4612,7 @@ bool NativeSwitchBlock::flushCacheStep(uint64_t nowNs, bool lowBattery, bool all
     return true;
 }
 
-bool NativeSwitchBlock::tryCacheFlushTurnLocked(bool pipeIdle, bool *shouldWaitHw)
+bool NativeSwitchBlock::tryCacheFlushTurnLocked(bool pipeIdle, bool *shouldWaitHw, bool mayYield)
 {
     *shouldWaitHw = false;
     if (!cacheHost)
@@ -4625,8 +4627,8 @@ bool NativeSwitchBlock::tryCacheFlushTurnLocked(bool pipeIdle, bool *shouldWaitH
     uint32_t lowerReads = 0;
     for (uint32_t c = 1; c < kClasses; ++c)
         lowerReads += queuedReads[c];
-    if (switchSdCacheFlushYields(urgent, queuedReads[0], lowerReads, chainsSinceCacheFlush, kCacheFlushDeferChains,
-                                 cacheFlushHeldNs)) {
+    if (mayYield && switchSdCacheFlushYields(urgent, queuedReads[0], lowerReads, chainsSinceCacheFlush,
+                                             kCacheFlushDeferChains, cacheFlushHeldNs)) {
         return false;
     }
     if (!pipeIdle) {
@@ -5033,6 +5035,18 @@ void NativeSwitchBlock::worker(void *context, wait_result_t)
             continue;
         }
         if (self->head && !hasPrepared && !self->pipe.stashed) {
+            const bool writesHeld = self->cacheHost && self->cacheHost->needsDirectPreDrain();
+            uint32_t heldSectors = 0;
+            uint32_t heldCount = 0;
+            Request *const heldRead =
+                writesHeld ? self->pickReadLocked(&heldSectors, &heldCount, kClasses - 1) : nullptr;
+            if (writesHeld && !heldRead) {
+                (void)self->tryCacheFlushTurnLocked(pipeIdle, &cacheWaitHw, false);
+                IOLockUnlock(self->queueLock);
+                if (cacheWaitHw)
+                    self->waitForPipeline(SwitchSdWaitMode::kHardwareOnly);
+                continue;
+            }
             if (self->syncs || self->fuaPending)
                 ++self->chainsSinceSync;
             if (self->cacheHost && self->cacheHost->hasUrgentWork(isLowBatteryPower()))
@@ -5043,8 +5057,14 @@ void NativeSwitchBlock::worker(void *context, wait_result_t)
             PipeSlot *cand = !self->slots[0].inUse ? &self->slots[0] : &self->slots[1];
             cand->batch = {};
             cand->preparedTier0Gen = self->tier0QueuedGen;
-            cand->batch.first = self->pickLocked(&cand->batch.sectors, &cand->batch.count, &cand->batch.owes,
-                                                 &activeRange, hwActive ? 1u : 0u);
+            if (writesHeld) {
+                cand->batch.first = heldRead;
+                cand->batch.sectors = heldSectors;
+                cand->batch.count = heldCount;
+            } else {
+                cand->batch.first = self->pickLocked(&cand->batch.sectors, &cand->batch.count, &cand->batch.owes,
+                                                     &activeRange, hwActive ? 1u : 0u);
+            }
 #if SWITCH_STATS_IO
             cand->batch.wokeFromIdle = wokeFromIdle;
             wokeFromIdle = false;

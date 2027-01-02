@@ -45,6 +45,7 @@ struct SwitchSdFlushContext {
     bool hasDrainingSlabs;
     bool hasWaiters;
     bool hasDirectPreDrain;
+    bool cardFence;
     bool lowBattery;
     bool cardWritesDirty;
 };
@@ -53,7 +54,6 @@ struct SwitchSdFlushDecision {
     bool flushCache;
     bool urgent;
     bool issueCardFlush;
-    bool issuePerEpochCardFlush;
     uint64_t nextDeadlineNs;
 };
 
@@ -88,6 +88,7 @@ public:
         lastMaintNs = 0;
         deadlineArmed = false;
         cardFlushPending = false;
+        cardFence = false;
         hasMaintRun = false;
     }
 
@@ -114,6 +115,11 @@ public:
     bool isCardFlushPending() const
     {
         return cardFlushPending;
+    }
+
+    bool isCardFenced() const
+    {
+        return cardFence;
     }
 
     uint64_t flushDeadlineNs() const
@@ -162,6 +168,18 @@ public:
         return noteDirty(nowNs);
     }
 
+    // A barrier came with nothing in the host cache but writes in the card's own volatile cache. No epoch stands for
+    // it, and the card may keep a later write and lose those, so the card is flushed before the host cache writes again.
+    void noteCardFence()
+    {
+        cardFence = true;
+    }
+
+    void clearCardFence()
+    {
+        cardFence = false;
+    }
+
     void noteCardFlushed()
     {
         cardFlushPending = false;
@@ -191,9 +209,13 @@ public:
         const bool flushDue = urgentTrigger || deadlineDue;
 
         out.urgent = urgentTrigger;
-        out.issuePerEpochCardFlush =
-            (mode == SwitchSdFlushMode::kFlushStrict) || ctx.lowBattery || ctx.hasWaiters || ctx.hasDirectPreDrain;
 
+        if (hasCacheWork && ctx.cardFence && ctx.cardWritesDirty) {
+            out.issueCardFlush = flushDue;
+            if (!flushDue && deadlineArmed)
+                out.nextDeadlineNs = flushDeadlineNs();
+            return out;
+        }
         if (hasCacheWork) {
             out.flushCache = flushDue;
             if (!out.flushCache && deadlineArmed)
@@ -245,6 +267,7 @@ private:
     uint64_t lastMaintNs = 0;
     bool deadlineArmed = false;
     bool cardFlushPending = false;
+    bool cardFence = false;
     bool hasMaintRun = false;
 
     static uint64_t addSat(uint64_t base, uint64_t delta)

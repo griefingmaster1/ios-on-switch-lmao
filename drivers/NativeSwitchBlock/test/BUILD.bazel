@@ -191,6 +191,29 @@ host_test(
     copts = ["-O2"],
 )
 
+cc_library(
+    name = "cache_host_iokit",
+    testonly = True,
+    hdrs = glob(["cache_host_include/IOKit/*.h"]),
+    includes = ["cache_host_include"],
+    deps = ["//kits/SwitchTestStubs"],
+)
+
+host_test(
+    name = "sd_power_loss_test",
+    srcs = [
+        "sd_power_loss_test.cpp",
+        SD + "SwitchBlockCache.h",
+        SD + "SwitchBlockLz4.h",
+        SD + "SwitchSdCacheHost.h",
+        SD + "SwitchSdFlushPolicy.h",
+        SD + "SwitchWarmBlockCache.h",
+        "//kits/SwitchDMA:SwitchDMABuffer.h",
+    ],
+    copts = ["-O1"],
+    deps = [":cache_host_iokit"],
+)
+
 # Debug + release (stats compiled out) cache tests.
 [host_test(
     name = name + suffix,

@@ -171,14 +171,12 @@ TEST(SdFlushPolicy, FlushWindowAndUrgentTriggers)
     EXPECT_FALSE(dec.flushCache);
     EXPECT_FALSE(dec.urgent);
     EXPECT_FALSE(dec.issueCardFlush);
-    EXPECT_FALSE(dec.issuePerEpochCardFlush);
     EXPECT_EQ(dec.nextDeadlineNs, kSwitchSdFlushWindowNs);
 
     ctx.nowNs = kSwitchSdFlushWindowNs;
     dec = policy.evaluateFlush(ctx);
     EXPECT_TRUE(dec.flushCache);
     EXPECT_FALSE(dec.urgent);
-    EXPECT_FALSE(dec.issuePerEpochCardFlush);
     EXPECT_EQ(dec.nextDeadlineNs, 0ULL);
 
     ctx.nowNs = 10000000ULL;
@@ -198,21 +196,49 @@ TEST(SdFlushPolicy, FlushWindowAndUrgentTriggers)
     dec = policy.evaluateFlush(ctx);
     EXPECT_TRUE(dec.flushCache);
     EXPECT_TRUE(dec.urgent);
-    EXPECT_TRUE(dec.issuePerEpochCardFlush);
 
     ctx.hasWaiters = false;
     ctx.hasDirectPreDrain = true;
     dec = policy.evaluateFlush(ctx);
     EXPECT_TRUE(dec.flushCache);
     EXPECT_TRUE(dec.urgent);
-    EXPECT_TRUE(dec.issuePerEpochCardFlush);
 
     ctx.hasDirectPreDrain = false;
     ctx.lowBattery = true;
     dec = policy.evaluateFlush(ctx);
     EXPECT_TRUE(dec.flushCache);
     EXPECT_TRUE(dec.urgent);
-    EXPECT_TRUE(dec.issuePerEpochCardFlush);
+}
+
+// A barrier that found only writes in the card's cache has no epoch: the card is flushed before the host cache writes.
+TEST(SdFlushPolicy, FencedCardIsFlushedBeforeCacheWriteback)
+{
+    SwitchSdFlushPolicy policy;
+    policy.configure(SwitchSdFlushMode::kFlushCoalesced);
+    EXPECT_FALSE(policy.isCardFenced());
+    (void)policy.noteBarrierSealed(0, true);
+    policy.noteCardFence();
+    EXPECT_TRUE(policy.isCardFenced());
+
+    SwitchSdFlushContext ctx = makeFlushCtx(1);
+    ctx.dirtyBlocks = 1u;
+    ctx.cardWritesDirty = true;
+    ctx.cardFence = true;
+    SwitchSdFlushDecision dec = policy.evaluateFlush(ctx);
+    EXPECT_FALSE(dec.issueCardFlush);
+    EXPECT_FALSE(dec.flushCache);
+    EXPECT_EQ(dec.nextDeadlineNs, kSwitchSdFlushWindowNs);
+
+    ctx.nowNs = kSwitchSdFlushWindowNs;
+    dec = policy.evaluateFlush(ctx);
+    EXPECT_TRUE(dec.issueCardFlush);
+    EXPECT_FALSE(dec.flushCache);
+
+    policy.clearCardFence();
+    ctx.cardFence = policy.isCardFenced();
+    dec = policy.evaluateFlush(ctx);
+    EXPECT_FALSE(dec.issueCardFlush);
+    EXPECT_TRUE(dec.flushCache);
 }
 
 TEST(SdFlushPolicy, CardFlushCoalescingAndBackoff)

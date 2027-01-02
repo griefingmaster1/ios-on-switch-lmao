@@ -42,7 +42,9 @@ page-in that a foreground thread is waiting on. Both XNU trees keep the software
 (`bsd/vfs/vfs_subr.c`).
 
 When the card exposes the SD 6.00 Performance Enhancement extension with cache support, `setup()` enables the card's
-volatile write cache and `doSynchronize` / `doSynchronizeCache` flush it with CMD49. At suspend, shutdown, and restart,
+volatile write cache and `doSynchronize` / `doSynchronizeCache` flush it with CMD49. A barrier returns before its writes
+are on the card, so the worker keeps the order: it flushes the card before it writes anything newer than the barrier, and
+holds queued writes until the host cache's older ones are in flash. At suspend, shutdown, and restart,
 the driver quiesces the worker, flushes any dirty writes, and sends Power Off Notification (`POFN=1`, waiting for busy
 by interrupt and polling `POFR` up to 1.5 s) when the card supports it. On cards without discard, unmapped allocation
 units are erased in small runs during idle periods after boot completes.

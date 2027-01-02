@@ -218,8 +218,16 @@ The SD card runs UHS-I SDR104 at up to 199.68 MHz with the T210's pad values (`S
 driver refused the T210 and the card stayed at U-Boot's 48 MHz, where HW Test read 20 MB/s and wrote 8. It has
 since booted on a v1 at 199.68 MHz. A panic naming SwitchSD at boot, or I/O errors, means `switch-no-sd-uhs`.
 
+On 2 January the same v1 crashed after waking from sleep, and macOS then refused to mount its Data volume. `fsck_apfs`
+called a block of the extent-reference tree a bit flip (subtype 0xb where 0xf belongs), but the block also carries the
+flags of an object-map node, so it is a whole block of another kind and a write was lost or overtaken. SwitchSD could do
+that in two ways when power went: it wrote both sides of a barrier into the card's own cache without a flush between
+them, and a write that bypasses the host cache could pass older cached writes. This Samsung card has such a cache; the
+console's first card did not. Both are fixed, and `sd_power_loss_test` fails without either fix. The fix has not run on a
+console, and the crash itself is not explained.
+
 `switch-sd-ddr200` lets a card that lists DDR200 use it at the same 199.68 MHz clock. One v1
-has run it since 30 December, without a card error. hekate's DDR200 tuning is written for the X1 but is compiled out of
+has run it since 30 December. Its logs for 1 and 2 January show four reads that failed their CRC and were tried again. hekate's DDR200 tuning is written for the X1 but is compiled out of
 its releases, so other consoles may differ. A card with no sampling window at boot goes back to SDR104, and so does one
 whose transfers keep failing.
 

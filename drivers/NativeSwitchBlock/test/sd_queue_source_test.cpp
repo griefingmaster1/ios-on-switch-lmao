@@ -111,6 +111,12 @@ TEST(SdQueueSource, PickAndRaise)
     EXPECT_THAT(worker, HasSubstr("self->pollFlushAsyncLocked()"));
     EXPECT_THAT(worker, HasSubstr("self->pipe.canRetractForTier0(self->tier0QueuedGen)"));
     EXPECT_THAT(worker, HasSubstr("self->requeueRetractedLocked(returned)"));
+    const std::string queueTurn = worker.substr(Index(worker, "const bool writesHeld"));
+    EXPECT_LT(Index(queueTurn, "cacheHost->needsDirectPreDrain()"), Index(queueTurn, "self->pickLocked("));
+    EXPECT_THAT(queueTurn, HasSubstr("cand->batch.first = heldRead;"));
+    EXPECT_THAT(queueTurn, HasSubstr("self->tryCacheFlushTurnLocked(pipeIdle, &cacheWaitHw, false)"));
+    const std::string advanced = body("void NativeSwitchBlock::noteCacheEpochAdvanced(");
+    EXPECT_THAT(advanced, HasSubstr("if (writeCacheEnabled())\n        *outNeedCardFlush = true;"));
     const std::string cacheTurn = body("bool NativeSwitchBlock::tryCacheFlushTurnLocked(");
     EXPECT_THAT(cacheTurn, HasSubstr("switchSdCacheFlushYields(urgent, queuedReads[0], lowerReads"));
     EXPECT_THAT(cacheTurn, HasSubstr("startFlushAsyncLocked()"));

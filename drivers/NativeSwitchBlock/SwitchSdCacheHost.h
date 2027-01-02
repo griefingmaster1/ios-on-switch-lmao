@@ -435,6 +435,8 @@ public:
             const uint64_t sealed = cache.sealBarrierEpoch();
             const bool willDirtyCard = args.cardWritesDirty || cache.dirtySlots() != 0 || cache.flushingSlots() != 0;
             const uint64_t deadline = policy.noteBarrierSealed(args.nowNs, willDirtyCard);
+            if (args.cardWritesDirty && cache.dirtySlots() == 0 && cache.flushingSlots() == 0)
+                policy.noteCardFence();
             out.targetEpoch = sealed;
             out.armTimer = (act == SwitchSdSyncAction::kSealAsync) && !hadDeadline;
             out.timerDeadlineNs = deadline;
@@ -480,6 +482,11 @@ public:
     SwitchSdFlushDecision evaluateFlush(uint64_t nowNs, bool lowBattery, bool cardWritesDirty)
     {
         IOLockLock(lock);
+        if (!cardWritesDirty) {
+            policy.clearCardFence();
+            directPreDrainCardFlush = false;
+            syncAtomicsLocked();
+        }
         SwitchSdFlushContext ctx = {};
         ctx.nowNs = nowNs;
         ctx.dirtyBlocks = cache.dirtySlots() + cache.flushingSlots();
@@ -488,6 +495,7 @@ public:
         ctx.hasDrainingSlabs = cache.hasDrainingSlabs();
         ctx.hasWaiters = waiterCount != 0;
         ctx.hasDirectPreDrain = (directDrainTargetEpoch > cache.flushedEpochId()) || directPreDrainCardFlush;
+        ctx.cardFence = policy.isCardFenced() || (directPreDrainCardFlush && !ctx.hasSealedEpochs);
         ctx.lowBattery = lowBattery;
         ctx.cardWritesDirty = cardWritesDirty;
         const SwitchSdFlushDecision dec = policy.evaluateFlush(ctx);
@@ -554,6 +562,7 @@ public:
     void noteCardFlushedAndWake(bool ok, uint64_t nowNs)
     {
         IOLockLock(lock);
+        policy.clearCardFence();
         if (ok) {
             if (cache.flushedEpochId() == cache.flushBarrierEpochId()) {
                 policy.noteCardFlushed();
@@ -565,6 +574,7 @@ public:
             wakeWaitersLocked(kIOReturnSuccess, cache.flushedEpochId(), false);
         } else {
             (void)policy.backoffDeadline(nowNs);
+            directDrainTargetEpoch = cache.flushedEpochId();
             directPreDrainCardFlush = false;
             wakeWaitersLocked(kIOReturnIOError, cache.flushBarrierEpochId(), true);
         }
@@ -717,6 +727,8 @@ public:
         return __atomic_load_n(&approxDirty, __ATOMIC_ACQUIRE) != 0 || __atomic_load_n(&approxSealed, __ATOMIC_ACQUIRE);
     }
 
+    // A write that bypasses the cache is queued behind a barrier whose older writes are not on the card yet: no queued
+    // write may go before they are.
     bool needsDirectPreDrain() const
     {
         return __atomic_load_n(&approxDirectPreDrain, __ATOMIC_ACQUIRE);
