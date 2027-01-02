@@ -59,19 +59,38 @@ TEST_P(GiveUp, AWithdrawBeforeTheDefaultBoundLetsItsReaderGo)
 	EXPECT_FALSE(fake::call.pending);
 }
 
-// An arm after the reader parked replaces the default bound with the holder's own
-TEST_P(GiveUp, AnArmReplacesTheDefaultBound)
+// An arm after the reader parked replaces the default bound with the holder's own, but a present job waits no longer than
+// its limit: the display panics at 10 s. The holder's command buffer has not failed then, so its keep is accepted.
+TEST_P(GiveUp, AnArmReplacesTheDefaultBoundUpToAPresentJobsLimit)
 {
+	const uint64_t bound = GetParam().present ? 7000 : 11000;
 	readerSubmits();
 	const uint64_t parked = fake::now;
 	until(parked + 1000 * kMs);
 	holderArms(10000);
-	until(parked + 10999 * kMs);
+	until(parked + (bound - 1) * kMs);
 	EXPECT_TRUE(lines.empty())
 		<< "given up at the default bound after the holder armed its own";
-	until(parked + 11000 * kMs);
+	until(parked + bound * kMs);
 	ASSERT_EQ(lines.size(), 1u);
-	EXPECT_NE(lines[0].find("waited 11000 ms"), std::string::npos) << lines[0];
+	EXPECT_NE(lines[0].find("waited " + std::to_string(bound) + " ms"), std::string::npos)
+		<< lines[0];
+	EXPECT_EQ(reader.fence, reader.submitted);
+	EXPECT_EQ(tgm_promise_unhold(kOffset, kValue), GetParam().present ? 0 : 1);
+}
+
+// The holder armed ten minutes before the reader came
+TEST_P(GiveUp, APresentJobsLimitHoldsForABoundArmedBeforeItParked)
+{
+	holderArms(600000);
+	until(fake::now + 1000 * kMs);
+	readerSubmits();
+	const uint64_t parked = fake::now;
+	until(parked + 6999 * kMs);
+	EXPECT_TRUE(lines.empty());
+	until(parked + 7000 * kMs);
+	EXPECT_EQ(lines.size(), GetParam().present ? 1u : 0u);
+	EXPECT_EQ(reader.fence == reader.submitted, GetParam().present);
 }
 
 // A keep at the instant of the default bound, taken first under the call's simple lock, ends the bound: the call due

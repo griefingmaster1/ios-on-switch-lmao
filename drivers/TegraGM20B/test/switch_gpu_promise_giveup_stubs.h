@@ -33,6 +33,7 @@ typedef int32_t s32;
 #define TGM_FENCE_PROMISE_WORD TegraGM20BPromiseWord
 #define TGM_FENCE_PROMISES TegraGM20BMaxPromises
 #define TGM_HANG_NS (2000ull * 1000 * 1000)
+#define TGM_PRESENT_DROP_NS (7000ull * 1000 * 1000)
 
 // gpu_internal.h's fences_state: the raise/remake guard
 inline struct {

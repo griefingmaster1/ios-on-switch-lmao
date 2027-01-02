@@ -46,6 +46,7 @@ host_test(
     name = "switch_panic_save_test",
     srcs = ["switch_panic_save_test.cpp"],
     data = [
+        "//diagnostics/switch:SwitchDiag.c",
         "//diagnostics/switch:SwitchPanicEarly.c",
         "//diagnostics/switch:SwitchPanicSave.c",
     ],

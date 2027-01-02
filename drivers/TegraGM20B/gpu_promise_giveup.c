@@ -13,6 +13,8 @@ _Static_assert(SWITCH_GPU_GIVEUP_PAGES == TGM_FENCE_USER_PAGES &&
 	       "a give-up record for every promise slot that can exist");
 _Static_assert(SWITCH_GPU_GIVEUP_LOOK_NS == TGM_HANG_NS,
 	       "a kept promise's look is the hang rule's");
+_Static_assert(SWITCH_GPU_GIVEUP_PRESENT_NS == TGM_PRESENT_DROP_NS,
+	       "a present job's promises are given up when a watched present is dropped");
 
 /* The promise slot whose word is at `offset` (page by page), -1 for any other word */
 static int promise_slot(uint32_t offset)
@@ -334,7 +336,7 @@ int switch_gpu_promise_park_locked(uint32_t offset, uint32_t value, const char *
 	if (e && !e->kept) {
 		spin_lock_irqsave(&giveup_lock, flags);
 		recalled = switch_gpu_giveup_recall(&giveups, e);
-		if (!recalled && !e->due_ns)
+		if (!recalled)
 			e->due_ns = switch_gpu_giveup_bound(
 				&giveups, e, e->parked_ns + TegraGM20BPromiseBoundNs);
 		spin_unlock_irqrestore(&giveup_lock, flags);
@@ -371,7 +373,7 @@ void tgm_promise_hold(uint32_t offset, uint32_t value, uint64_t ns, int fails)
 	spin_lock_irqsave(&giveup_lock, flags);
 	switch_gpu_giveup_hold(&giveups, slot, value, owner, due, fails);
 	if (e->offset == offset && e->value == value && e->owner == owner && !e->kept)
-		e->due_ns = due;
+		e->due_ns = switch_gpu_giveup_bound(&giveups, e, due);
 	spin_unlock_irqrestore(&giveup_lock, flags);
 	giveup_arm();
 	mutex_unlock(&giveup_table_lock);

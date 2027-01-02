@@ -14,6 +14,10 @@
  * a keep after that is accepted, and its job writes the surface for the frames after. A keep under way ends the bound
  * (keeping) until the job is kept or refused (switch_gpu_giveup_rehold), and a release ends it.
  *
+ * A present job cannot be taken back once kicked, and the display panics when a present takes 10 s. A promise it waits on
+ * is given up SWITCH_GPU_GIVEUP_PRESENT_NS after it parked even where the holder armed a later bound; a keep before that
+ * bound is then still accepted.
+ *
  * A kept promise is never given up by time. Its job's end releases the word (its fence interrupt's pass finds it
  * moved); a job that does not end is the hang rule's (tgm_chan_check_progress: TGM_HANG_NS without progress, then the
  * channel's recovery or kill), and a kill's retirement releases the promise (AGXDeviceUserClient::releasePromises).
@@ -33,6 +37,8 @@
 /* The hang rule's interval (TGM_HANG_NS; gpu_promise_giveup.c asserts they agree): a kept promise is first looked at
  * one interval after its keep, since the rule finds no stall sooner */
 #define SWITCH_GPU_GIVEUP_LOOK_NS (2000ull * 1000 * 1000)
+/* TGM_PRESENT_DROP_NS (gpu_promise_giveup.c asserts they agree) */
+#define SWITCH_GPU_GIVEUP_PRESENT_NS (7000ull * 1000 * 1000)
 /* armed_ns while the direct present alone waits, on an unkept promise: the interrupt pass looks for its word to move
  * (a keep the present never heard of) and no call is scheduled */
 #define SWITCH_GPU_GIVEUP_WATCHING 1ull
@@ -65,6 +71,8 @@ struct switch_gpu_giveup {
 	/* deferred: the promised job's channel fence and the seqno of the job ahead of it */
 	const volatile uint32_t *ahead;
 	uint64_t parked_ns, due_ns;
+	uint64_t
+		limit_ns; /* the first present job's park and SWITCH_GPU_GIVEUP_PRESENT_NS; 0: none waits */
 	const char *who;
 	uint32_t offset; /* 0: free (no promise word is at offset 0) */
 	uint32_t value, owner;
@@ -256,7 +264,8 @@ static inline uint32_t switch_gpu_giveup_prune(struct switch_gpu_giveups *g,
 static inline void switch_gpu_giveup_add(struct switch_gpu_giveups *g,
 					 const struct switch_gpu_giveup_ops *ops,
 					 struct switch_gpu_giveup *e,
-					 const struct switch_gpu_giveup_job *reader, int display)
+					 const struct switch_gpu_giveup_job *reader, int display,
+					 uint64_t now)
 {
 	struct switch_gpu_giveup_readers *r = 0;
 
@@ -265,6 +274,8 @@ static inline void switch_gpu_giveup_add(struct switch_gpu_giveups *g,
 		e->display |= (uint8_t)(display != 0);
 		return;
 	}
+	if (display && !e->limit_ns)
+		e->limit_ns = now + SWITCH_GPU_GIVEUP_PRESENT_NS;
 	if (!e->readers)
 		e->readers = switch_gpu_giveup_reader_set_take(g);
 	r = switch_gpu_giveup_readers_of(g, e);
@@ -317,7 +328,7 @@ static inline int switch_gpu_giveup_recall(const struct switch_gpu_giveups *g,
 	return 1;
 }
 
-/* A reader parks on the promise at `now`: a GPU job (reader), or a waiter that leaves itself. Its caller gives a new
+/* A reader parks on the promise at `now`: a GPU job (reader; `display`: a present job), or a waiter that leaves itself. Its caller gives a new
  * entry its due: the promise's bound (switch_gpu_giveup_bound), or the hang rule's look once kept. The entry, or -1 when
  * there is nothing to wait for (no promise slot's word, the word moved, or its page has another owner). A record an
  * earlier promise of the slot left is dropped: its word moved or its page changed hands, or the slot could not have been
@@ -337,7 +348,7 @@ static inline int switch_gpu_giveup_park(struct switch_gpu_giveups *g,
 	if (e->offset && (e->value != value || e->owner != owner))
 		switch_gpu_giveup_drop_moved(g, ops, e);
 	if (e->offset) {
-		switch_gpu_giveup_add(g, ops, e, reader, display);
+		switch_gpu_giveup_add(g, ops, e, reader, display, now);
 		return slot;
 	}
 	__builtin_memset(e, 0, sizeof(*e));
@@ -347,7 +358,7 @@ static inline int switch_gpu_giveup_park(struct switch_gpu_giveups *g,
 	e->who = who;
 	for (uint32_t i = 0; waiter && i < sizeof(e->waiter) - 1 && waiter[i]; ++i)
 		e->waiter[i] = waiter[i];
-	switch_gpu_giveup_add(g, ops, e, reader, display);
+	switch_gpu_giveup_add(g, ops, e, reader, display, now);
 	__atomic_store_n(&e->offset, offset, __ATOMIC_RELEASE);
 	switch_gpu_giveup_use(g, slot, 1);
 	return slot;
@@ -407,17 +418,18 @@ static inline void switch_gpu_giveup_hold(struct switch_gpu_giveups *g, int slot
 }
 
 /* The call's simple lock held: when the entry's unkept promise is given up: its holder's bound, else `fallback` (its
- * first reader's park and the default bound); 0 while a keep is under way */
+ * first reader's park and the default bound), neither past a present job's limit; 0 while a keep is under way */
 static inline uint64_t switch_gpu_giveup_bound(const struct switch_gpu_giveups *g,
 					       const struct switch_gpu_giveup *e, uint64_t fallback)
 {
 	const struct switch_gpu_giveup_held *h = &g->held[e - g->entry];
 
-	if (h->value != e->value || h->owner != e->owner)
-		return fallback;
-	if (h->keeping)
+	const int held = h->value == e->value && h->owner == e->owner;
+	const uint64_t due = held && h->armed ? h->due_ns : fallback;
+
+	if (held && h->keeping)
 		return 0;
-	return h->armed ? h->due_ns : fallback;
+	return e->limit_ns && (int64_t)(e->limit_ns - due) < 0 ? e->limit_ns : due;
 }
 
 /* The call's simple lock held: a keep of slot `slot`'s promise of `value` on `owner`'s page at `now`, or its release,
@@ -457,11 +469,14 @@ static inline int switch_gpu_giveup_held_expire(struct switch_gpu_giveups *g,
 		e->due_ns = 0;
 		return 0;
 	}
-	if (!g->drain_gpu && h->armed && (int64_t)(now - h->due_ns) < 0) {
-		e->due_ns = h->due_ns;
+	const int early = h->armed && (int64_t)(now - h->due_ns) < 0;
+	const int limited = e->limit_ns && (int64_t)(now - e->limit_ns) >= 0;
+
+	if (!g->drain_gpu && early && !limited) {
+		e->due_ns = switch_gpu_giveup_bound(g, e, h->due_ns);
 		return 0;
 	}
-	if (!g->drain_gpu || (h->armed && (int64_t)(now - h->due_ns) >= 0))
+	if (!early && (!g->drain_gpu || h->armed))
 		h->given_up = 1;
 	return 1;
 }

@@ -98,3 +98,10 @@ TEST(SwitchPanicSave, T210B01ProgramsBootromPmicResetCommands)
     const CodeText early = Block(source, "void switch_panic_save_early(");
     EXPECT_TRUE(early.before("t210b01 = detect_t210b01(", "program_t210b01_bootrom_reset();"));
 }
+
+TEST(SwitchPanicSave, TheFirstCpuToPanicTakesTheRecordBeforeTheDisplaysHook)
+{
+    const CodeText panic = Block(SourceText("../SwitchDiag.c"), "void switch_diag_panic(const char *format");
+    EXPECT_TRUE(panic.before("__atomic_exchange_n(&switch_diag_record.panicked,", "display(format);"));
+    EXPECT_TRUE(panic.has("if (first) (void)switch_panic_begin("));
+}

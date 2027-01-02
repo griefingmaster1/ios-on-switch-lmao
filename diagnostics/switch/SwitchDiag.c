@@ -184,12 +184,14 @@ void (*volatile switch_display_panic_hook)(const char *message);
 
 __attribute__((no_stack_protector)) void switch_diag_panic(const char *format, va_list *args, unsigned long caller)
 {
+    /* Before the display's hook, which takes long enough for another CPU's later panic to take the record. */
+    const int first = native_profile && !__atomic_exchange_n(&switch_diag_record.panicked, 1u, __ATOMIC_ACQ_REL);
     void (*const display)(const char *) = switch_display_panic_hook;
     if (display)
         display(format);
     if (switch_early_record[0]) {
         __asm__ volatile("msr daifset, #15" ::: "memory");
-        if (switch_early_record[2] || switch_diag_record.panicked) {
+        if (switch_early_record[2] || (switch_diag_record.panicked && !first)) {
             for (;;)
                 __asm__ volatile("wfe" ::: "memory");
         }
@@ -220,7 +222,6 @@ __attribute__((no_stack_protector)) void switch_diag_panic(const char *format, v
     }
     if (native_profile) {
         const uint32_t prev = __atomic_exchange_n(&display_state, kDisplayPanicked, __ATOMIC_ACQ_REL);
-        const int first = !__atomic_exchange_n(&switch_diag_record.panicked, 1u, __ATOMIC_ACQ_REL);
         /* Once the GUI began releasing or owns the screen, SwitchPanicSave.c draws the panic itself (and saves the
          * record): taking XNU's console back has gc_enable kalloc its text buffers with interrupts off, which
          * zalloc_ext's MACH_ASSERT turns into a nested panic that leaves console output disabled. Before the GUI,

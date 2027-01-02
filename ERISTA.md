@@ -97,8 +97,9 @@ it was queued. The buffers IOUSBHostFamily shares with a process are uncached no
 the headset plays cleanly on a v1. The thermal shutdown limits stay the OLED's, which are lower than the T210's.
 
 chronod, the widget daemon, aborted once on nearly every start: QuartzCore gives up when backboardd's window server
-doesn't answer within 5 s, and it took 1.8 to 11.5 s to come up. launchd restarts chronod at once. `boot_band.c` now
-holds eight more daemons that start in those seconds at background priority; not booted yet.
+doesn't answer within 5 s, and it took 1.8 to 11.5 s to come up. launchd restarts chronod at once. Holding
+eight more daemons at background priority in those seconds was not enough: on 2 January chronod still aborted on both
+starts, once within a second of the window server coming up. `boot_band.c` now holds fifteen more; not booted yet.
 
 The kernel scans a third-party app's whole executable before its first start after a boot, and read one over 32 MB twice:
 Geekbench 7, 103 MB, took 4.2 s to spawn. Pages with nothing to translate now skip the second pass, which halves the scan
@@ -118,12 +119,14 @@ times the load: 3138 mV at 51% under Geekbench. `SwitchPowerBudget.h` now caps t
 voltage alert; the same v1 then ran from 48% to 30% without a cut.
 
 On 2 January the same v1 panicked at 88% in a YouTube video, 517 s after boot, with the CPU at 1989 MHz and memory at 1996.8.
-The saved record opens with `Unhandled implementation specific error`, an SError on CPU 0, but the display's panic came
-1.3 s earlier: a GPU present had waited 10 s and the GPU's own hang recovery had not ended it. The likely cause is a frame
-waiting for a command buffer the app had not submitted. The GPU driver put no limit on that wait, and an app may hold
-one for 10 minutes. The driver now drops such a frame after 7 s, keeps the previous one on screen and logs what the frame
-was waiting for. A frame that waits on several producers at once takes another path and has no such limit. The SError panic
-now prints ESR and the A57's cache error registers. None of this has booted yet.
+The saved record opens with `Unhandled implementation specific error`, an SError on CPU 0. Within 20 ms of it the display
+panicked on CPU 2: a GPU present had waited 10 s and the GPU's own hang recovery had not ended it. The likely cause is a
+frame waiting for a command buffer the app had not submitted; what raised the SError is not known. The GPU driver put no
+limit on that wait, and an app may hold one for 10 minutes. The driver now drops such a frame after 7 s, keeps the
+previous one on screen and logs what the frame was waiting for. A frame that waits on several producers at once is a GPU
+job and cannot be dropped, so the driver gives the unsubmitted command buffer up after the same 7 s. The SError panic
+now prints ESR and the A57's cache error registers, and the record keeps the first CPU to panic. None of this has booted
+yet.
 
 YouTube at 30 fps shows one or two frames 16 ms late every 6 s. The decoder keeps up; drawing the screen takes about 17.1 ms
 on those frames and the panel's period is 16.7. A late frame in steady 30 Hz video now raises the CPU clock for a second,

@@ -19,7 +19,7 @@ void switch_gpu_chan_park_promises_locked(struct tgm_chan *chan,
 			switch_gpu_promise_park_locked(
 				tokens[i].queue, (u32)tokens[i].value, chan->owner,
 				chan == tgm_present.chan ? "a present job" : "a GPU job", &reader,
-				0);
+				chan == tgm_present.chan);
 		}
 }
 

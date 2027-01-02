@@ -95,8 +95,29 @@ TEST(SwitchBootBand, HoldsTheDaemonsThatStartWithIOS27sWindowServer)
 {
     const auto rules_27 = BandRules(true);
     const auto rules_17 = BandRules(false);
-    for (const char *name : {"calaccessd", "nfcd", "passd", "rapportd", "fitnesscoachingd", "mobilerepaird",
-                             "PowerUIAgent", "remotepairingdeviced"}) {
+    for (const char *name : {"calaccessd",
+                             "nfcd",
+                             "passd",
+                             "rapportd",
+                             "fitnesscoachingd",
+                             "mobilerepaird",
+                             "PowerUIAgent",
+                             "remotepairingdeviced",
+                             "navd",
+                             "OTACrashCopier",
+                             "accessoryupdaterd",
+                             "askpermissiond",
+                             "atc",
+                             "batteryintelligenced",
+                             "fmflocatord",
+                             "peopled",
+                             "ptpd",
+                             "safetyalertsd",
+                             "softwareupdated",
+                             "spotlightknowledged.updater",
+                             "studentd",
+                             "uarpassetmanagerd",
+                             "uarpd"}) {
         EXPECT_TRUE(rules_27.contains(name)) << name;
         EXPECT_FALSE(rules_17.contains(name)) << name;
     }
