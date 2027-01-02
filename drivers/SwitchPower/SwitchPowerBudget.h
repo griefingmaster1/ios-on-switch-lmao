@@ -20,10 +20,11 @@ extern "C" {
 #define SWITCH_BUDGET_TIER_MAX 3u
 
 // What the battery can feed without the cell falling to the MAX77620's 2.8 V low-battery cutoff, which takes the power
-// away with no warning. A v1's pack read 3138 mV at 51 % under a four-core benchmark at 1989 MHz and was cut off at 42 %
-// and 45 %. Tier 1 caps the CPU at 1581 MHz (1131 mV, two thirds of 1989's power), tier 2 at 1224 MHz (under half) and
-// the GPU at 460.8 MHz. Charge sets the tier ahead of the load, as the cutoff comes faster than any reading; a low
-// reading raises it, charger or not, and holds it until the average recovers.
+// away with no warning. A v1's pack read 3138 mV at 51 % under a four-core benchmark at 1989 MHz and was cut off at 42
+// % and 45 % at 1989 MHz. Tier 1 caps the CPU at 1581 MHz (1131 mV, two thirds of 1989's power), tier 2 at 1224 MHz
+// (under half) and the GPU at 460.8 MHz. Under video that pack averaged 3440..3660 mV in tier 1. Charge sets the tier
+// ahead of the load, as the cutoff comes faster than any reading; a low reading raises it, charger or not, and holds it
+// until the average recovers.
 #define SWITCH_BATTERY_TIER_MAX     2u
 #define SWITCH_BATTERY_RECOVERED_MV 3700u
 
@@ -40,7 +41,7 @@ static inline uint8_t switch_power_battery_tier(uint8_t prev, bool power_in, uin
         tier = 0;
     if (mv && tier < SWITCH_BATTERY_TIER_MAX && mv <= switch_power_battery_low_mv(tier))
         ++tier;
-    const uint8_t charge = power_in || percent > 60 ? 0 : percent > 30 ? 1 : 2;
+    const uint8_t charge = power_in || percent > 60 ? 0 : percent > 20 ? 1 : 2;
     return tier > charge ? tier : charge;
 }
 

@@ -124,6 +124,11 @@ black playing video at 42%, and the next boot read `main battery low (MBLSD)` fr
 times the load: 3138 mV at 51% under Geekbench. `SwitchPowerBudget.h` now caps the CPU by charge and by the gauge's
 voltage alert; the same v1 then ran from 48% to 30% without a cut.
 
+On 2 January that v1 played YouTube from 83% to 5% in 113 minutes at 1600 MHz memory, about 0.7% a minute, and iOS shut it
+down when the average voltage reached 3300 mV. iPads warn at 10% and 5% (`+[UIStatusBar lowBatteryLevel]`, 20% is the
+iPhone's), so the shutdown came at the same moment as the second warning. The average's limit is now 3200 mV and the
+1224 MHz step starts at 20% instead of 30%; not booted yet.
+
 On 2 January the same v1 panicked at 88% in a YouTube video, 517 s after boot, with the CPU at 1989 MHz and memory at 1996.8.
 The saved record opens with `Unhandled implementation specific error`, an SError on CPU 0. Within 20 ms of it the display
 panicked on CPU 2: a GPU present had waited 10 s and the GPU's own hang recovery had not ended it. The likely cause is a

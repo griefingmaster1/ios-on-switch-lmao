@@ -2244,7 +2244,8 @@ static void policy()
     check(sleepVoltageAlertThreshold(false, 3140) == 0xff00u, "below hard floor margin disables VAlrt");
 
     check(!batteryCritical(false, 59, 3286, 3620), "a sag under load is not an empty battery");
-    check(batteryCritical(false, 20, 3290, 3300), "a low average is");
+    check(!batteryCritical(false, 5, 3302, 3300), "5 % is left for iOS's last warning");
+    check(batteryCritical(false, 20, 3190, 3200), "a low average is");
     check(batteryCritical(false, 59, 3100, 3620), "so is the hard floor");
     check(batteryCritical(false, 2, 3700, 3700), "so is 2 %");
     check(!batteryCritical(true, 1, 3000, 3000), "never on external power");

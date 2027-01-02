@@ -49,7 +49,8 @@ TEST(SwitchPowerBudget, ABatteryThatSagsIsAskedForLess)
 {
     EXPECT_EQ(switch_power_battery_tier(0, false, 90, 3830, 3850), 0u);
     EXPECT_EQ(switch_power_battery_tier(0, false, 60, 3650, 3650), 1u);
-    EXPECT_EQ(switch_power_battery_tier(0, false, 30, 3650, 3650), 2u);
+    EXPECT_EQ(switch_power_battery_tier(1, false, 21, 3430, 3440), 1u);
+    EXPECT_EQ(switch_power_battery_tier(1, false, 20, 3450, 3450), 2u);
     EXPECT_EQ(switch_power_battery_tier(2, true, 30, 3800, 3750), 0u);
 
     EXPECT_EQ(switch_power_battery_tier(0, false, 89, 3400, 3550), 1u);
