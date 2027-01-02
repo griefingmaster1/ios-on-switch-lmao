@@ -93,6 +93,31 @@ py_binary(
     deps = [":aea"],
 )
 
+# `bazel run //ipsw:repin_pretranslated --config=ios27`: pins this Mac's translation, after a change to what goes into it.
+_PRETRANSLATED_FILES = [
+    "//install:delta_app_cryptex_trustcache",
+    "//install:delta_os_trustcache",
+    "//install:delta_system_cryptex_cache_list",
+    "//install:delta_system_cryptex_trustcache",
+]
+
+py_library(
+    name = "repin_pretranslated_lib",
+    srcs = ["repin_pretranslated.py"],
+)
+
+py_binary(
+    name = "repin_pretranslated",
+    srcs = ["repin_pretranslated.py"],
+    args = select({
+        ":" + kind: ["--kind=" + kind]
+        for kind, ipsw in IPSWS.items()
+        if ipsw.get("derived", {}).get("pretranslated")
+    }) + ["$(rootpath {})".format(label) for label in _PRETRANSLATED_FILES],
+    data = _PRETRANSLATED_FILES,
+    tags = ["manual"],
+)
+
 py_library(
     name = "aea",
     srcs = ["aea.py"],

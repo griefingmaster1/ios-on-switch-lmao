@@ -336,12 +336,12 @@ _PRETRANSLATED_KINDS = sorted([
     "translated_system_cryptex",
 )]
 
-filegroup(
-    name = "delta_system_cryptex_trustcache",
-    srcs = [":delta_system_cryptex"],
+[filegroup(
+    name = "delta_{}_trustcache".format(role),
+    srcs = [":delta_" + role],
     output_group = "trustcache",
     tags = ["manual"],
-)
+) for role in ("app_cryptex", "os", "system_cryptex")]
 
 filegroup(
     name = "delta_system_cryptex_cache_list",
